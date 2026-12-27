@@ -105,7 +105,7 @@ const NGOBROL_PATTERNS = [
 ];
 
 const AMBIGUOUS_PATTERNS = [
-  /^(bantu saya|help me|tolong|halo|hi|test|cek|mulai|apa saja|\?+)$/i,
+  /^(bantu saya|help me|tolong|test|cek|mulai|apa saja|\?+)$/i,
 ];
 
 /**
@@ -744,6 +744,14 @@ export function buildThinkingSteps(params: {
     });
   }
 
+  if (atts.length > 0 || params.toolMode) {
+    steps.push({
+      id: 'step-4',
+      kind: 'compose',
+      title: 'Memvalidasi hasil sebelum ditampilkan',
+      detail: 'Memeriksa kelengkapan dan kesesuaian hasil dengan permintaan.',
+    });
+  }
   return steps;
 }
 

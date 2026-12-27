@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SMART_AGENT_SUBTEXT } from '../services/smartAgent';
+import { UnifiedThoughtTimeline } from './UnifiedThoughtTimeline';
+import { timelineEventsFromThinkingSteps, timelineSummary } from '../services/timeline';
 import {
   AlertCircle,
   Archive,
@@ -1874,60 +1876,14 @@ export const NgobrolView: React.FC = () => {
                           </div>
                         ) : (
                           <>
-                            {/* Compact Collapsible Thinking Row for Ngobrol */}
-                            {msg.thinkingSteps && msg.thinkingSteps.length > 0 && (() => {
-                              const isThinkingOpen = Boolean(expandedThinkingMap[msg.id]);
-                              return (
-                                <div className="bg-transparent">
-                                  <button
-                                    type="button"
-                                    aria-expanded={isThinkingOpen}
-                                    onClick={() => {
-                                      void triggerHapticLight(reducedMotion);
-                                      setExpandedThinkingMap((prev) => ({
-                                        ...prev,
-                                        [msg.id]: !prev[msg.id],
-                                      }));
-                                    }}
-                                    style={{ color: 'var(--nawak-thinking-fg)' }}
-                                    className="inline-flex items-center gap-1.5 py-1 pr-2 rounded-lg text-xs font-medium hover:opacity-100 opacity-95 m3-transition touch-manipulation"
-                                  >
-                                    <span>
-                                      {isThinkingOpen
-                                        ? 'Sembunyikan proses berpikir'
-                                        : 'Tampilkan proses berpikir'}
-                                    </span>
-                                    <ChevronDown
-                                      className={`w-3.5 h-3.5 shrink-0 opacity-80 transition-transform duration-200 ${
-                                        isThinkingOpen ? 'rotate-0' : '-rotate-90'
-                                      }`}
-                                    />
-                                  </button>
-
-                                  {isThinkingOpen && (
-                                    <div
-                                      style={{
-                                        borderColor: 'var(--md-outline-variant)',
-                                        color: 'var(--md-on-surface-variant)',
-                                      }}
-                                      className="mt-1.5 mb-1 pl-3 border-l-2 space-y-2"
-                                    >
-                                      {msg.thinkingSteps.map((step) => (
-                                        <div key={step.id} className="text-xs leading-relaxed">
-                                          <div
-                                            style={{ color: 'var(--md-on-surface)' }}
-                                            className="font-medium"
-                                          >
-                                            {step.title}
-                                          </div>
-                                          <div className="opacity-85">{step.detail}</div>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })()}
+                            {msg.thinkingSteps && msg.thinkingSteps.length > 0 && (
+                              <UnifiedThoughtTimeline
+                                events={timelineEventsFromThinkingSteps(msg.thinkingSteps, { complete: true })}
+                                summaryText={msg.thinkingSummary || timelineSummary(timelineEventsFromThinkingSteps(msg.thinkingSteps, { complete: true }))}
+                                isComplete
+                                reducedMotion={reducedMotion}
+                              />
+                            )}
 
                             {/* Pure Background-Free Unboxed Prose, Tables, Code Blocks & Checklists */}
                             <GeminiRichContent
@@ -2861,8 +2817,8 @@ export const NgobrolView: React.FC = () => {
                               </span>
                             </div>
                             <div
-                              style={{ borderColor: 'var(--md-outline-variant)' }}
-                              className="nawak-media-shimmer w-full max-w-sm aspect-[4/3] rounded-[24px] border flex flex-col justify-end p-4"
+                              style={{ backgroundColor: 'var(--md-surface-container-low)' }}
+                              className="nawak-media-shimmer w-full max-w-sm aspect-[4/3] rounded-[24px] flex flex-col justify-end p-4"
                             >
                               <div className="relative z-10 flex items-center gap-2 text-xs font-medium opacity-75">
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -2875,77 +2831,13 @@ export const NgobrolView: React.FC = () => {
                             </div>
                           </div>
                         )}
-                        <button
-                          type="button"
-                          aria-expanded={liveThinkingExpanded}
-                          onClick={() => {
-                            void triggerHapticLight(reducedMotion);
-                            setLiveThinkingExpanded((prev) => !prev);
-                          }}
-                          style={{ color: 'var(--nawak-thinking-fg)' }}
-                          className="inline-flex items-center gap-2 py-1 pr-2 rounded-lg text-xs sm:text-[13px] font-medium hover:opacity-100 transition-opacity touch-manipulation"
-                        >
-                          <span className="truncate">
-                            {activeStep?.title || 'Memahami permintaan...'}
-                          </span>
-                          <ChevronDown
-                            className={`w-3.5 h-3.5 shrink-0 opacity-80 transition-transform duration-200 ${
-                              liveThinkingExpanded ? 'rotate-0' : '-rotate-90'
-                            }`}
+                        {liveThinkingSteps.length > 0 && (
+                          <UnifiedThoughtTimeline
+                            events={timelineEventsFromThinkingSteps(liveThinkingSteps, { activeIndex: safeActiveIdx })}
+                            summaryText={activeStep?.title || 'Memahami permintaan...'}
+                            defaultExpanded
+                            reducedMotion={reducedMotion}
                           />
-                        </button>
-
-                        {liveThinkingExpanded && revealedSteps.length > 0 && (
-                          <div className="relative pl-6 pt-0.5 space-y-2 before:content-[''] before:absolute before:left-[8px] before:top-1.5 before:bottom-1.5 before:w-[1.5px] before:bg-[var(--md-outline-variant)]">
-                            {revealedSteps.map((step, idx) => {
-                              const isCurrent = idx === safeActiveIdx;
-                              return (
-                                <motion.div
-                                  key={step.id}
-                                  initial={reducedMotion ? false : { opacity: 0, y: 4 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  transition={{
-                                    duration: reducedMotion ? 0 : 0.18,
-                                    ease: [0.22, 1, 0.36, 1],
-                                  }}
-                                  style={{
-                                    color: isCurrent
-                                      ? 'var(--md-on-surface)'
-                                      : 'var(--md-on-surface-variant)',
-                                  }}
-                                  className="relative text-xs leading-relaxed"
-                                >
-                                  <span
-                                    style={{ backgroundColor: 'var(--md-background)' }}
-                                    className="absolute -left-[24px] top-[2px] w-4 h-4 rounded-full flex items-center justify-center"
-                                  >
-                                    {isCurrent ? (
-                                      <Loader2
-                                        style={{ color: 'var(--md-primary)' }}
-                                        className="w-3.5 h-3.5 animate-spin"
-                                      />
-                                    ) : (
-                                      <Check
-                                        style={{ color: 'var(--md-primary)' }}
-                                        className="w-3 h-3 stroke-[2.4]"
-                                      />
-                                    )}
-                                  </span>
-                                  <div className={isCurrent ? 'font-medium' : 'opacity-90'}>
-                                    {step.title}
-                                  </div>
-                                  {isCurrent && step.detail && (
-                                    <div
-                                      style={{ color: 'var(--md-on-surface-variant)' }}
-                                      className="text-[11px] opacity-80 mt-0.5"
-                                    >
-                                      {step.detail}
-                                    </div>
-                                  )}
-                                </motion.div>
-                              );
-                            })}
-                          </div>
                         )}
                       </div>
                     );

@@ -1595,14 +1595,7 @@ export function createBffRouter(): express.Router {
     sendEvent('steps', { steps });
     sendEvent('step', { index: 0, label: steps[0], status: 'active' });
 
-    const intervalMs = steps.length > 5 ? 650 : 1000;
-    const progressTimer = setInterval(() => {
-      if (currentIndex + 1 < steps.length - 1) {
-        sendEvent('step', { index: currentIndex, label: steps[currentIndex], status: 'done' });
-        currentIndex += 1;
-        sendEvent('step', { index: currentIndex, label: steps[currentIndex], status: 'active' });
-      }
-    }, intervalMs);
+    // Langkah hanya maju dari fase nyata orchestrator (onPhase), tanpa interval palsu.
 
     const conversationHistory = sanitizeConversationHistory(
       req.body?.conversationHistory ?? req.body?.history,
@@ -1624,17 +1617,22 @@ export function createBffRouter(): express.Router {
         conversationHistory,
         activeProjectContext,
         onPhase: (phase) => {
-          if (phase === 'qa' && steps.length >= 2) {
-            const qaIdx = steps.length - 1;
-            for (let i = currentIndex; i < qaIdx; i += 1) {
-              sendEvent('step', { index: i, label: steps[i], status: 'done' });
-            }
-            currentIndex = qaIdx;
-            sendEvent('step', { index: qaIdx, label: steps[qaIdx], status: 'active' });
+          const phaseIdx =
+            phase === 'qa'
+              ? steps.length - 1
+              : phase === 'specialist'
+                ? Math.min(2, steps.length - 1)
+                : phase === 'planner'
+                  ? Math.min(1, steps.length - 1)
+                  : 0;
+          if (phaseIdx <= currentIndex && phase !== 'qa') return;
+          for (let i = currentIndex; i < phaseIdx; i += 1) {
+            sendEvent('step', { index: i, label: steps[i], status: 'done' });
           }
+          currentIndex = phaseIdx;
+          sendEvent('step', { index: phaseIdx, label: steps[phaseIdx], status: 'active' });
         },
       });
-      clearInterval(progressTimer);
       for (let i = currentIndex; i < steps.length; i += 1) {
         sendEvent('step', { index: i, label: steps[i], status: 'done' });
       }
@@ -1644,7 +1642,6 @@ export function createBffRouter(): express.Router {
         durationMs: Date.now() - startedAt,
       });
     } catch (err) {
-      clearInterval(progressTimer);
       const message = scrubInternalText(
         err instanceof Error ? err.message : 'Gagal memproses di server Studio.'
       );

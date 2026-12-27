@@ -36,7 +36,7 @@ export interface EyeShapeSpec {
   lid?: number;
 }
 
-/** Koleksi lengkap 27 file WebP mata transparan (webp-white/) di /assets/nawak-eyes/ */
+/** Koleksi lengkap 27 file WebP mata transparan — lokasi resmi tunggal /assets/nawakai/eyes/webp-white/ */
 export const NAWAK_EYE_ASSETS = [
   '01_happy_squish.webp',
   '02_curious_lean.webp',
@@ -70,7 +70,7 @@ export const NAWAK_EYE_ASSETS = [
 export type NawakEyeFile = (typeof NAWAK_EYE_ASSETS)[number];
 
 export function nawakEyeUrl(file: NawakEyeFile): string {
-  return `/assets/nawak-eyes/${file}`;
+  return `/assets/nawakai/eyes/webp-white/${file}`;
 }
 
 /** Mapping 10 intent thought bubble -> pasangan mata WebP asli (Patched Spec v14 §7) */

@@ -1,0 +1,303 @@
+{
+  "count": 27,
+  "source": "NawakAi_Mascot_Complete_Pack.zip",
+  "eyes": [
+    {
+      "id": "01_happy_squish",
+      "width": 681,
+      "height": 191,
+      "aspectRatio": 3.565,
+      "components": 2,
+      "pngNavy": "png-navy/01_happy_squish.png",
+      "pngWhite": "png-white/01_happy_squish.png",
+      "webpNavy": "webp-navy/01_happy_squish.webp",
+      "webpWhite": "webp-white/01_happy_squish.webp"
+    },
+    {
+      "id": "02_curious_lean",
+      "width": 494,
+      "height": 392,
+      "aspectRatio": 1.26,
+      "components": 2,
+      "pngNavy": "png-navy/02_curious_lean.png",
+      "pngWhite": "png-white/02_curious_lean.png",
+      "webpNavy": "webp-navy/02_curious_lean.webp",
+      "webpWhite": "webp-white/02_curious_lean.webp"
+    },
+    {
+      "id": "03_excited_tall",
+      "width": 473,
+      "height": 416,
+      "aspectRatio": 1.137,
+      "components": 2,
+      "pngNavy": "png-navy/03_excited_tall.png",
+      "pngWhite": "png-white/03_excited_tall.png",
+      "webpNavy": "webp-navy/03_excited_tall.webp",
+      "webpWhite": "webp-white/03_excited_tall.webp"
+    },
+    {
+      "id": "04_cheeky_wink",
+      "width": 564,
+      "height": 394,
+      "aspectRatio": 1.431,
+      "components": 2,
+      "pngNavy": "png-navy/04_cheeky_wink.png",
+      "pngWhite": "png-white/04_cheeky_wink.png",
+      "webpNavy": "webp-navy/04_cheeky_wink.webp",
+      "webpWhite": "webp-white/04_cheeky_wink.webp"
+    },
+    {
+      "id": "05_goofy_cross_eyes",
+      "width": 499,
+      "height": 487,
+      "aspectRatio": 1.025,
+      "components": 2,
+      "pngNavy": "png-navy/05_goofy_cross_eyes.png",
+      "pngWhite": "png-white/05_goofy_cross_eyes.png",
+      "webpNavy": "webp-navy/05_goofy_cross_eyes.webp",
+      "webpWhite": "webp-white/05_goofy_cross_eyes.webp"
+    },
+    {
+      "id": "06_focused_squint",
+      "width": 594,
+      "height": 230,
+      "aspectRatio": 2.583,
+      "components": 2,
+      "pngNavy": "png-navy/06_focused_squint.png",
+      "pngWhite": "png-white/06_focused_squint.png",
+      "webpNavy": "webp-navy/06_focused_squint.webp",
+      "webpWhite": "webp-white/06_focused_squint.webp"
+    },
+    {
+      "id": "07_dancing_happy",
+      "width": 563,
+      "height": 259,
+      "aspectRatio": 2.174,
+      "components": 2,
+      "pngNavy": "png-navy/07_dancing_happy.png",
+      "pngWhite": "png-white/07_dancing_happy.png",
+      "webpNavy": "webp-navy/07_dancing_happy.webp",
+      "webpWhite": "webp-white/07_dancing_happy.webp"
+    },
+    {
+      "id": "08_alert_peek",
+      "width": 515,
+      "height": 466,
+      "aspectRatio": 1.105,
+      "components": 2,
+      "pngNavy": "png-navy/08_alert_peek.png",
+      "pngWhite": "png-white/08_alert_peek.png",
+      "webpNavy": "webp-navy/08_alert_peek.webp",
+      "webpWhite": "webp-white/08_alert_peek.webp"
+    },
+    {
+      "id": "09_cozy_half_lidded",
+      "width": 658,
+      "height": 179,
+      "aspectRatio": 3.676,
+      "components": 2,
+      "pngNavy": "png-navy/09_cozy_half_lidded.png",
+      "pngWhite": "png-white/09_cozy_half_lidded.png",
+      "webpNavy": "webp-navy/09_cozy_half_lidded.webp",
+      "webpWhite": "webp-white/09_cozy_half_lidded.webp"
+    },
+    {
+      "id": "10_joyful_hop",
+      "width": 635,
+      "height": 193,
+      "aspectRatio": 3.29,
+      "components": 2,
+      "pngNavy": "png-navy/10_joyful_hop.png",
+      "pngWhite": "png-white/10_joyful_hop.png",
+      "webpNavy": "webp-navy/10_joyful_hop.webp",
+      "webpWhite": "webp-white/10_joyful_hop.webp"
+    },
+    {
+      "id": "11_playful_wink_tilt",
+      "width": 560,
+      "height": 390,
+      "aspectRatio": 1.436,
+      "components": 2,
+      "pngNavy": "png-navy/11_playful_wink_tilt.png",
+      "pngWhite": "png-white/11_playful_wink_tilt.png",
+      "webpNavy": "webp-navy/11_playful_wink_tilt.webp",
+      "webpWhite": "webp-white/11_playful_wink_tilt.webp"
+    },
+    {
+      "id": "12_relaxed_puddle",
+      "width": 658,
+      "height": 165,
+      "aspectRatio": 3.988,
+      "components": 2,
+      "pngNavy": "png-navy/12_relaxed_puddle.png",
+      "pngWhite": "png-white/12_relaxed_puddle.png",
+      "webpNavy": "webp-navy/12_relaxed_puddle.webp",
+      "webpWhite": "webp-white/12_relaxed_puddle.webp"
+    },
+    {
+      "id": "13_surprised_wide",
+      "width": 560,
+      "height": 466,
+      "aspectRatio": 1.202,
+      "components": 2,
+      "pngNavy": "png-navy/13_surprised_wide.png",
+      "pngWhite": "png-white/13_surprised_wide.png",
+      "webpNavy": "webp-navy/13_surprised_wide.webp",
+      "webpWhite": "webp-white/13_surprised_wide.webp"
+    },
+    {
+      "id": "14_curious_up_peek",
+      "width": 492,
+      "height": 385,
+      "aspectRatio": 1.278,
+      "components": 2,
+      "pngNavy": "png-navy/14_curious_up_peek.png",
+      "pngWhite": "png-white/14_curious_up_peek.png",
+      "webpNavy": "webp-navy/14_curious_up_peek.webp",
+      "webpWhite": "webp-white/14_curious_up_peek.webp"
+    },
+    {
+      "id": "15_proud_steady",
+      "width": 543,
+      "height": 418,
+      "aspectRatio": 1.299,
+      "components": 2,
+      "pngNavy": "png-navy/15_proud_steady.png",
+      "pngWhite": "png-white/15_proud_steady.png",
+      "webpNavy": "webp-navy/15_proud_steady.webp",
+      "webpWhite": "webp-white/15_proud_steady.webp"
+    },
+    {
+      "id": "16_laughing_out_loud",
+      "width": 551,
+      "height": 284,
+      "aspectRatio": 1.94,
+      "components": 2,
+      "pngNavy": "png-navy/16_laughing_out_loud.png",
+      "pngWhite": "png-white/16_laughing_out_loud.png",
+      "webpNavy": "webp-navy/16_laughing_out_loud.webp",
+      "webpWhite": "webp-white/16_laughing_out_loud.webp"
+    },
+    {
+      "id": "17_shy_bashful",
+      "width": 590,
+      "height": 275,
+      "aspectRatio": 2.145,
+      "components": 2,
+      "pngNavy": "png-navy/17_shy_bashful.png",
+      "pngWhite": "png-white/17_shy_bashful.png",
+      "webpNavy": "webp-navy/17_shy_bashful.webp",
+      "webpWhite": "webp-white/17_shy_bashful.webp"
+    },
+    {
+      "id": "18_excited_diagonal_jump",
+      "width": 472,
+      "height": 440,
+      "aspectRatio": 1.073,
+      "components": 2,
+      "pngNavy": "png-navy/18_excited_diagonal_jump.png",
+      "pngWhite": "png-white/18_excited_diagonal_jump.png",
+      "webpNavy": "webp-navy/18_excited_diagonal_jump.webp",
+      "webpWhite": "webp-white/18_excited_diagonal_jump.webp"
+    },
+    {
+      "id": "19_deep_thinking",
+      "width": 541,
+      "height": 336,
+      "aspectRatio": 1.61,
+      "components": 2,
+      "pngNavy": "png-navy/19_deep_thinking.png",
+      "pngWhite": "png-white/19_deep_thinking.png",
+      "webpNavy": "webp-navy/19_deep_thinking.webp",
+      "webpWhite": "webp-white/19_deep_thinking.webp"
+    },
+    {
+      "id": "20_speedy_determined",
+      "width": 496,
+      "height": 382,
+      "aspectRatio": 1.298,
+      "components": 2,
+      "pngNavy": "png-navy/20_speedy_determined.png",
+      "pngWhite": "png-white/20_speedy_determined.png",
+      "webpNavy": "webp-navy/20_speedy_determined.webp",
+      "webpWhite": "webp-white/20_speedy_determined.webp"
+    },
+    {
+      "id": "21_goofy_mismatched",
+      "width": 492,
+      "height": 410,
+      "aspectRatio": 1.2,
+      "components": 2,
+      "pngNavy": "png-navy/21_goofy_mismatched.png",
+      "pngWhite": "png-white/21_goofy_mismatched.png",
+      "webpNavy": "webp-navy/21_goofy_mismatched.webp",
+      "webpWhite": "webp-white/21_goofy_mismatched.webp"
+    },
+    {
+      "id": "22_aha_alert",
+      "width": 491,
+      "height": 433,
+      "aspectRatio": 1.134,
+      "components": 2,
+      "pngNavy": "png-navy/22_aha_alert.png",
+      "pngWhite": "png-white/22_aha_alert.png",
+      "webpNavy": "webp-navy/22_aha_alert.webp",
+      "webpWhite": "webp-white/22_aha_alert.webp"
+    },
+    {
+      "id": "23_cool_smug",
+      "width": 597,
+      "height": 286,
+      "aspectRatio": 2.087,
+      "components": 2,
+      "pngNavy": "png-navy/23_cool_smug.png",
+      "pngWhite": "png-white/23_cool_smug.png",
+      "webpNavy": "webp-navy/23_cool_smug.webp",
+      "webpWhite": "webp-white/23_cool_smug.webp"
+    },
+    {
+      "id": "24_chubby_bounce",
+      "width": 682,
+      "height": 192,
+      "aspectRatio": 3.552,
+      "components": 2,
+      "pngNavy": "png-navy/24_chubby_bounce.png",
+      "pngWhite": "png-white/24_chubby_bounce.png",
+      "webpNavy": "webp-navy/24_chubby_bounce.webp",
+      "webpWhite": "webp-white/24_chubby_bounce.webp"
+    },
+    {
+      "id": "25_sneaky_side_peek",
+      "width": 458,
+      "height": 229,
+      "aspectRatio": 2.0,
+      "components": 2,
+      "pngNavy": "png-navy/25_sneaky_side_peek.png",
+      "pngWhite": "png-white/25_sneaky_side_peek.png",
+      "webpNavy": "webp-navy/25_sneaky_side_peek.webp",
+      "webpWhite": "webp-white/25_sneaky_side_peek.webp"
+    },
+    {
+      "id": "26_laser_focused",
+      "width": 609,
+      "height": 185,
+      "aspectRatio": 3.292,
+      "components": 2,
+      "pngNavy": "png-navy/26_laser_focused.png",
+      "pngWhite": "png-white/26_laser_focused.png",
+      "webpNavy": "webp-navy/26_laser_focused.webp",
+      "webpWhite": "webp-white/26_laser_focused.webp"
+    },
+    {
+      "id": "27_blissful_smile",
+      "width": 719,
+      "height": 200,
+      "aspectRatio": 3.595,
+      "components": 2,
+      "pngNavy": "png-navy/27_blissful_smile.png",
+      "pngWhite": "png-white/27_blissful_smile.png",
+      "webpNavy": "webp-navy/27_blissful_smile.webp",
+      "webpWhite": "webp-white/27_blissful_smile.webp"
+    }
+  ]
+}

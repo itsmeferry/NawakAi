@@ -600,3 +600,23 @@ button:active, [role="button"]:active, .nav-item:active {
 .nawak-carousel-arrow:active:not(:disabled) {
   transform: scale(0.90);
 }
+
+/* TimelineEyesLoader — GPU-only transform/opacity */
+@keyframes nawakEyeLean{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(2deg)}}
+@keyframes nawakEyeThink{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(2px,-1.5px,0)}}
+@keyframes nawakEyeScan{0%,100%{transform:translate3d(-2.5px,-1px,0)}50%{transform:translate3d(2.5px,-1px,0)}}
+@keyframes nawakEyePeek{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(2px,0,0)}}
+@keyframes nawakEyeFocus{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+@keyframes nawakEyeActive{0%,100%{transform:translate3d(0,0,0) rotate(0deg)}50%{transform:translate3d(1px,-0.5px,0) rotate(2deg)}}
+@keyframes nawakEyeInspect{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+@keyframes nawakEyePop{0%{transform:scale(.92)}55%{transform:scale(1.08)}100%{transform:scale(1)}}
+.nawak-eye-lean{animation:nawakEyeLean 2.6s ease-in-out infinite}
+.nawak-eye-think{animation:nawakEyeThink 3s ease-in-out infinite}
+.nawak-eye-scan{animation:nawakEyeScan 2.2s ease-in-out infinite}
+.nawak-eye-peek{animation:nawakEyePeek 1.8s ease-in-out infinite}
+.nawak-eye-focus{animation:nawakEyeFocus 2.4s ease-in-out infinite}
+.nawak-eye-active{animation:nawakEyeActive 1.6s ease-in-out infinite}
+.nawak-eye-inspect{animation:nawakEyeInspect 1.4s ease-in-out infinite}
+.nawak-eye-pop{animation:nawakEyePop .45s ease-out 1}
+@media (prefers-reduced-motion: reduce){.nawak-eye-lean,.nawak-eye-think,.nawak-eye-scan,.nawak-eye-peek,.nawak-eye-focus,.nawak-eye-active,.nawak-eye-inspect,.nawak-eye-pop{animation:none!important}}
+:root[data-reduced-motion="true"] .nawak-eye-lean,:root[data-reduced-motion="true"] .nawak-eye-think,:root[data-reduced-motion="true"] .nawak-eye-scan,:root[data-reduced-motion="true"] .nawak-eye-peek,:root[data-reduced-motion="true"] .nawak-eye-focus,:root[data-reduced-motion="true"] .nawak-eye-active,:root[data-reduced-motion="true"] .nawak-eye-inspect,:root[data-reduced-motion="true"] .nawak-eye-pop{animation:none!important}
