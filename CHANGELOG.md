@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.99-beta] - 2026-12-27 (Build 132)
+
+### Diperbaiki (Buat Prompt & suara interview)
+- **@BuatPrompt tidak bocor (PR #162):** mention memilih template pasti; output satu prompt siap salin, tanpa arsitektur/workflow/JSON/email yang tidak diminta; "AI Studio" dibedakan dari Nawak Studio; verifier menolak kebocoran.
+- **Suara interview konsisten (PR #162):** identitas suara dikunci selama sesi NawakVoice, provider diputuskan sekali, satu retry sebelum pindah, dan perpindahan provider diumumkan — tidak lagi bergantian dengan suara perangkat per kalimat.
+
 ## [0.11.98-beta] - 2026-12-27 (Build 131)
 
 ### Ditambahkan (Adaptasi prompts.chat tahap 1–5)
