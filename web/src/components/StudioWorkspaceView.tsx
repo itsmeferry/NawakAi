@@ -1211,7 +1211,10 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         let output = '';
         let routeSource = '';
 
-        const doFetchWithTimeout = async (url: string, body: string) => {
+        // Semua kandidat host (utama + fallback native) dan kedua
+        // endpoint (stream + run) lewat helper BFF ber-auth yang sama:
+        // refresh proaktif single-flight + Authorization selalu terkirim.
+        const doFetchWithTimeout = async (path: string, body: string) => {
           const reqCtrl = new AbortController();
           const onExternalAbort = () => reqCtrl.abort(ctrl.signal.reason);
           if (ctrl.signal.aborted) {
@@ -1222,20 +1225,19 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
             reqCtrl.abort(new Error('TIMEOUT_45S'));
           }, 45000);
           try {
-            if (url === `${getBffBaseUrl()}/orchestrator/stream`) {
-              return await fetchBffStream('/orchestrator/stream', {
+            return await fetchBffStream(
+              path,
+              {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+                headers: {
+                  'Content-Type': 'application/json',
+                  Accept: path.endsWith('/stream') ? 'text/event-stream' : 'application/json',
+                },
                 body,
                 signal: reqCtrl.signal,
-              });
-            }
-            return await fetch(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body,
-              signal: reqCtrl.signal,
-            });
+              },
+              { baseUrl, timeoutMs: 45000 }
+            );
           } finally {
             window.clearTimeout(perReqTimer);
             ctrl.signal.removeEventListener('abort', onExternalAbort);
@@ -1259,7 +1261,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         let streamRes: Response | null = null;
         for (let attempt = 0; attempt < 2; attempt += 1) {
           try {
-            const candidateRes = await doFetchWithTimeout(`${baseUrl}/orchestrator/stream`, streamBody);
+            const candidateRes = await doFetchWithTimeout('/orchestrator/stream', streamBody);
             if ((candidateRes.status === 502 || candidateRes.status === 503 || candidateRes.status === 504) && attempt === 0) {
               setConnectionStatus('Membangunkan server Studio (mencoba ulang)...');
               await new Promise((r) => window.setTimeout(r, 900));
@@ -1378,7 +1380,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
         });
         for (let attempt = 0; attempt < 2; attempt += 1) {
           try {
-            const runRes = await doFetchWithTimeout(`${baseUrl}/orchestrator/run`, runBody);
+            const runRes = await doFetchWithTimeout('/orchestrator/run', runBody);
             if ((runRes.status === 502 || runRes.status === 503 || runRes.status === 504) && attempt === 0) {
               await new Promise((r) => window.setTimeout(r, 900));
               continue;

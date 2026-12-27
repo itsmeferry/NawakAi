@@ -285,6 +285,34 @@ let warmupInFlight: Promise<void> | null = null;
 
 interface RawFetchOptions {
   timeoutMs?: number;
+  /** Base BFF tepercaya eksplisit (sudah divalidasi pemanggil internal). */
+  baseUrl?: string;
+}
+
+/** Refresh proaktif bila access token kedaluwarsa dalam jendela ini. */
+export const ACCESS_TOKEN_REFRESH_SKEW_MS = 60_000;
+
+/**
+ * Base URL yang boleh menerima header Authorization: base aktif hasil
+ * konfigurasi/override/native, atau host native resmi sebagai fallback
+ * eksplisit (mis. Studio di web yang jatuh ke server native). Base lain
+ * ditolak agar token tidak bocor ke host sembarang.
+ */
+export function isTrustedBffBaseUrl(baseUrl: string): boolean {
+  const normalized = baseUrl.trim().replace(/\/+$/, '');
+  return (
+    normalized === getBffBaseUrl() ||
+    normalized === `${DEFAULT_NATIVE_BFF_URL}/api/bff/v1`
+  );
+}
+
+function normalizeTrustedBffBaseUrl(baseUrl?: string): string {
+  if (baseUrl === undefined) return getBffBaseUrl();
+  const normalized = baseUrl.trim().replace(/\/+$/, '');
+  if (!isTrustedBffBaseUrl(normalized)) {
+    throw new Error('UNTRUSTED_BFF_BASE_URL');
+  }
+  return normalized;
 }
 
 interface BffRequestOptions {
@@ -371,7 +399,7 @@ async function rawFetch(
   }, timeoutMs);
 
   try {
-    return await fetch(`${getBffBaseUrl()}${path}`, {
+    return await fetch(`${options.baseUrl ?? getBffBaseUrl()}${path}`, {
       ...init,
       headers,
       signal: controller.signal,
@@ -435,24 +463,136 @@ export async function warmUpServer(force = false): Promise<void> {
   return warmupInFlight;
 }
 
-async function refreshSessionIfPossible(): Promise<string | null> {
+/**
+ * Refresh sesi single-flight: pemanggil konkuren dengan refresh token yang
+ * sama berbagi satu request rotasi, sehingga yang kalah tidak menembak
+ * token lama yang sudah dirotasi pemenang lalu menghapus sesi pemenang.
+ *
+ * Aturan penghapusan sesi (jujur & aman):
+ * - Jaringan putus / timeout / 5xx / 429 / 404: sesi TIDAK dihapus; server
+ *   belum menyatakan token tidak valid, percobaan berikutnya masih bisa.
+ * - Penolakan definitif (400/401/403) hanya menghapus sesi bila token
+ *   tersimpan masih token yang kita coba. Bila tersimpan sudah berubah
+ *   (rotasi pemenang dari tab/proses lain, atau login baru), sesi baru itu
+ *   dipertahankan dan access token-nya yang dipakai.
+ * - Penolakan dari host fallback non-otoritatif tidak menghapus sesi:
+ *   sesi diterbitkan host utama, host fallback bukan hakimnya.
+ * - Rotasi sukses tidak menimpa sesi yang berubah selama request berjalan
+ *   (logout/login lain/rotasi pemenang), agar sesi tidak bangkit lagi.
+ */
+let refreshInFlight: Promise<string | null> | null = null;
+let refreshInFlightFor: string | null = null;
+
+async function refreshSessionIfPossible(baseUrl?: string): Promise<string | null> {
   const current = loadStoredBffSession();
   if (!current?.refreshToken) return null;
-  try {
-    const res = await rawFetch('/auth/refresh', {
-      method: 'POST',
-      body: JSON.stringify({ refreshToken: current.refreshToken }),
-    });
-    if (!res.ok) {
-      saveStoredBffSession(null);
+  const attemptedRefreshToken = current.refreshToken;
+
+  if (refreshInFlight) {
+    if (refreshInFlightFor === attemptedRefreshToken) {
+      return refreshInFlight;
+    }
+    // Sesi berubah selagi refresh lama berjalan: tunggu selesai, lalu
+    // nilai ulang dari sesi tersimpan terbaru (jangan pakai hasil lama).
+    // Bila sesi pemenang masih segar, pakai langsung tanpa rotasi ulang.
+    const reevaluate = (): Promise<string | null> => {
+      const latest = loadStoredBffSession();
+      const expiresAtMs = Date.parse(latest?.accessExpiresAt ?? '');
+      if (
+        latest?.accessToken &&
+        Number.isFinite(expiresAtMs) &&
+        expiresAtMs - Date.now() > ACCESS_TOKEN_REFRESH_SKEW_MS
+      ) {
+        return Promise.resolve(latest.accessToken);
+      }
+      return refreshSessionIfPossible(baseUrl);
+    };
+    return refreshInFlight.then(reevaluate, reevaluate);
+  }
+
+  const authoritative = baseUrl === undefined || baseUrl === getBffBaseUrl();
+  const run = (async (): Promise<string | null> => {
+    try {
+      const res = await rawFetch(
+        '/auth/refresh',
+        {
+          method: 'POST',
+          body: JSON.stringify({ refreshToken: attemptedRefreshToken }),
+        },
+        undefined,
+        { baseUrl }
+      );
+      if (!res.ok) {
+        const definitive = res.status === 400 || res.status === 401 || res.status === 403;
+        const latest = loadStoredBffSession();
+        if (latest && latest.refreshToken !== attemptedRefreshToken) {
+          // Rotasi pemenang / login baru sudah tersimpan: jangan hapus.
+          return latest.accessToken;
+        }
+        if (definitive && authoritative && latest?.refreshToken === attemptedRefreshToken) {
+          saveStoredBffSession(null);
+        }
+        return null;
+      }
+      const next = (await res.json().catch(() => null)) as BffSessionResponse | null;
+      if (!next?.accessToken || !next?.refreshToken || !next?.user?.id) {
+        // Respons rusak bukan bukti sesi tidak valid: jangan hapus sesi.
+        return null;
+      }
+      const latest = loadStoredBffSession();
+      if (!latest || latest.refreshToken !== attemptedRefreshToken) {
+        // Sesi berubah selama refresh (logout/login/rotasi pemenang):
+        // jangan timpa/bangkitkan; pakai sesi tersimpan saat ini.
+        return latest?.accessToken ?? null;
+      }
+      saveStoredBffSession(next);
+      return next.accessToken;
+    } catch {
+      // Jaringan/timeout: sesi dipertahankan untuk percobaan berikutnya.
       return null;
     }
-    const next = (await res.json()) as BffSessionResponse;
-    saveStoredBffSession(next);
-    return next.accessToken;
-  } catch {
-    return null;
+  })();
+
+  refreshInFlight = run;
+  refreshInFlightFor = attemptedRefreshToken;
+  try {
+    return await run;
+  } finally {
+    if (refreshInFlight === run) {
+      refreshInFlight = null;
+      refreshInFlightFor = null;
+    }
   }
+}
+
+/**
+ * Access token yang masih segar untuk request berikutnya. Bila token
+ * kedaluwarsa (atau akan kedaluwarsa dalam skew 60 detik, atau waktu
+ * kedaluwarsanya tidak diketahui) refresh dilakukan proaktif lebih dulu
+ * — single-flight — sebelum request utama menabrak 401.
+ *
+ * Bila refresh gagal karena jaringan/5xx, access token lama tetap
+ * dikembalikan (mungkin masih diterima server). Bila refresh ditolak
+ * definitif dan sesi dibersihkan, hasilnya undefined. Tanpa sesi,
+ * hasilnya undefined (request anonim tetap boleh jalan di endpoint
+ * optional-auth).
+ */
+export async function ensureFreshAccessToken(options: { baseUrl?: string } = {}): Promise<string | undefined> {
+  const baseUrl =
+    options.baseUrl === undefined ? undefined : normalizeTrustedBffBaseUrl(options.baseUrl);
+  const stored = loadStoredBffSession();
+  if (!stored?.accessToken) return undefined;
+  const expiresAtMs = Date.parse(stored.accessExpiresAt ?? '');
+  const stillFresh =
+    Number.isFinite(expiresAtMs) && expiresAtMs - Date.now() > ACCESS_TOKEN_REFRESH_SKEW_MS;
+  if (stillFresh || !stored.refreshToken) {
+    return stored.accessToken;
+  }
+  const refreshed = await refreshSessionIfPossible(baseUrl);
+  if (refreshed) return refreshed;
+  // Gagal jaringan/5xx: sesi lama masih tersimpan, pakai token lamanya.
+  // Ditolak definitif: sesi sudah dibersihkan, jangan pakai token mati.
+  return loadStoredBffSession()?.accessToken;
 }
 
 async function bffRequest<T>(
@@ -469,8 +609,17 @@ async function bffRequest<T>(
   const maxRetries = Math.max(opts.retries ?? 0, 1);
   const externalSignal = init.signal ?? undefined;
 
-  const stored = loadStoredBffSession();
-  let token = stored?.accessToken;
+  // Endpoint penerbit kredensial tidak perlu (dan tidak boleh menunggu)
+  // refresh sesi lama; endpoint lain refresh proaktif sebelum 401.
+  const issuesCredentials =
+    path === '/auth/login' ||
+    path === '/auth/register' ||
+    path === '/auth/guest' ||
+    path === '/auth/refresh' ||
+    path === '/auth/logout';
+  let token = issuesCredentials
+    ? loadStoredBffSession()?.accessToken
+    : await ensureFreshAccessToken();
 
   if (requireToken && !token) {
     throw new Error('AUTH_REQUIRED');
@@ -487,9 +636,9 @@ async function bffRequest<T>(
 
       try {
         let res = await rawFetch(path, init, token, { timeoutMs });
-        if (res.status === 401 && stored?.refreshToken) {
+        if (res.status === 401 && loadStoredBffSession()?.refreshToken) {
           const refreshed = await refreshSessionIfPossible();
-          if (refreshed) {
+          if (refreshed && refreshed !== token) {
             token = refreshed;
             res = await rawFetch(path, init, token, { timeoutMs });
           }
@@ -543,12 +692,37 @@ async function bffRequest<T>(
   }
 }
 
-export async function fetchBffStream(path: string, init: RequestInit = {}): Promise<Response> {
-  const stored = loadStoredBffSession();
-  let res = await rawFetch(path, init, stored?.accessToken, { timeoutMs: 120_000 });
-  if (res.status === 401 && stored?.refreshToken) {
-    const refreshed = await refreshSessionIfPossible();
-    if (refreshed) res = await rawFetch(path, init, refreshed, { timeoutMs: 120_000 });
+export interface FetchBffStreamOptions {
+  /**
+   * Base BFF tepercaya eksplisit, mis. fallback host native resmi saat
+   * base utama relatif di web. Hanya base aktif atau host native resmi
+   * yang diterima (lihat isTrustedBffBaseUrl); selain itu ditolak agar
+   * Authorization tidak terkirim ke host sembarang.
+   */
+  baseUrl?: string;
+  timeoutMs?: number;
+}
+
+/**
+ * Fetch streaming ber-auth ke BFF: access token disegarkan proaktif
+ * (skew 60 detik, single-flight), dan 401 diulang sekali dengan token
+ * hasil rotasi. Dipakai jalur stream Voice/Studio termasuk fallback
+ * host native — tidak ada lagi fetch mentah tanpa Authorization.
+ */
+export async function fetchBffStream(
+  path: string,
+  init: RequestInit = {},
+  options: FetchBffStreamOptions = {}
+): Promise<Response> {
+  const baseUrl = normalizeTrustedBffBaseUrl(options.baseUrl);
+  const timeoutMs = options.timeoutMs ?? 120_000;
+  const token = await ensureFreshAccessToken({ baseUrl });
+  let res = await rawFetch(path, init, token, { timeoutMs, baseUrl });
+  if (res.status === 401 && loadStoredBffSession()?.refreshToken) {
+    const refreshed = await refreshSessionIfPossible(baseUrl);
+    if (refreshed && refreshed !== token) {
+      res = await rawFetch(path, init, refreshed, { timeoutMs, baseUrl });
+    }
   }
   return res;
 }
@@ -745,17 +919,25 @@ export const bffClient = {
     style: 'santai' | 'fokus' | 'malam';
     signal?: AbortSignal;
   }): Promise<{ blob: Blob; cache: string; provider: string; volume: number }> {
-    const token = loadStoredBffSession()?.accessToken;
-    const res = await rawFetch(
+    const body = JSON.stringify({ text: params.text, voice: params.voice, style: params.style });
+    const token = await ensureFreshAccessToken();
+    let res = await rawFetch(
       '/voice/tts',
-      {
-        method: 'POST',
-        body: JSON.stringify({ text: params.text, voice: params.voice, style: params.style }),
-        signal: params.signal,
-      },
+      { method: 'POST', body, signal: params.signal },
       token,
       { timeoutMs: 30_000 }
     );
+    if (res.status === 401 && loadStoredBffSession()?.refreshToken) {
+      const refreshed = await refreshSessionIfPossible();
+      if (refreshed && refreshed !== token) {
+        res = await rawFetch(
+          '/voice/tts',
+          { method: 'POST', body, signal: params.signal },
+          refreshed,
+          { timeoutMs: 30_000 }
+        );
+      }
+    }
     if (!res.ok) {
       const detail = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
       const err = new Error(detail?.message || `Generate suara gagal (HTTP ${res.status}).`);
