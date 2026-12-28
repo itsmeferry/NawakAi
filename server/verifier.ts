@@ -485,6 +485,149 @@ export function annotateUnsupportedClaims(
     : { output, annotated: 0 };
 }
 
+function isUnsupportedClaimSentence(sentence: string, validCitationCount: number): boolean {
+  return (
+    FACTUAL_CLAIM_PATTERN.test(sentence) &&
+    !isSupportedClaimSentence(sentence, validCitationCount)
+  );
+}
+
+/** Buang penanda [n] yatim (di luar daftar sumber) dari kalimat yang dipertahankan. */
+function stripOrphanMarkers(sentence: string, validCitationCount: number): string {
+  return sentence
+    .replace(CITATION_MARKER_PATTERN, (whole, n) =>
+      Number(n) >= 1 && Number(n) <= validCitationCount ? whole : ''
+    )
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([.!?,;:])/g, '$1')
+    .trim();
+}
+
+/**
+ * Penghapusan kalimat klaim tak tertandai — gerbang terakhir riset
+ * setelah penandaan deterministik dan satu iterasi perbaikan penandaan
+ * LLM. Model terbukti tidak selalu patuh format hitungan, jadi kalimat
+ * angka/tanggal yang tetap tanpa rujukan sah dihapus server sebelum
+ * jawaban dikirim: tidak ada angka tanpa sumber yang lolos dan tidak
+ * ada catatan degraded untuk kasus ini. Trade-off sadar: informasi
+ * berkurang, tetapi yang tersisa seluruhnya tertelusur ke sumber.
+ *
+ * Penghapusan per baris agar struktur markdown utuh: bullet/nomor yang
+ * kalimatnya habis ikut dibuang (tanpa bullet kosong), baris data tabel
+ * yang memuat klaim tak tertandai dibuang utuh dan tabel tanpa baris
+ * data tersisa dibuang seluruhnya, judul bagian tanpa isi dibuang.
+ * Klaim tertandai valid dan klaim hitungan sah tidak ikut terhapus.
+ * Bila sisa jawaban nyaris kosong, fallback ringkasan jujur dari
+ * sumber yang tertandai saja.
+ */
+export function stripUnsupportedClaims(
+  output: string,
+  citations: VerifierCitation[] = []
+): { output: string; removed: number; usedFallback: boolean } {
+  const valid = citations.filter(isValidCitation);
+  if (!output || valid.length === 0) return { output, removed: 0, usedFallback: false };
+  const validCount = valid.length;
+  let removed = 0;
+
+  const cleanLineSentences = (text: string): string => {
+    const sentences = text.split(/(?<=[.!?])\s+/).filter((s) => s.trim());
+    const kept: string[] = [];
+    for (const sentence of sentences) {
+      if (isUnsupportedClaimSentence(sentence, validCount)) {
+        removed += 1;
+      } else {
+        kept.push(stripOrphanMarkers(sentence, validCount));
+      }
+    }
+    return kept.filter(Boolean).join(' ');
+  };
+
+  const lines = output.split('\n');
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed) {
+      out.push('');
+      continue;
+    }
+    // Blok tabel markdown: pertahankan hanya baris data tanpa klaim tak
+    // tertandai; header+separator hanya bila ada baris data tersisa.
+    if (/^\|.*\|$/.test(trimmed)) {
+      const block: string[] = [];
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
+        block.push(lines[i]);
+        i += 1;
+      }
+      i -= 1;
+      const isSeparator = (row: string) => /^\|?[\s:|-]+\|?$/.test(row.trim()) && row.includes('-');
+      const header = block.length > 1 && isSeparator(block[1]) ? block.slice(0, 2) : [];
+      const dataRows = block.slice(header.length);
+      const keptRows = dataRows.filter((row) => {
+        const cells = row.split('|').map((cell) => cell.trim()).filter(Boolean);
+        const bad = cells.some((cell) =>
+          cell
+            .split(/(?<=[.!?])\s+/)
+            .some((sentence) => isUnsupportedClaimSentence(sentence, validCount))
+        );
+        if (bad) removed += 1;
+        return !bad;
+      });
+      if (keptRows.length > 0) out.push(...header, ...keptRows);
+      continue;
+    }
+    const bullet = trimmed.match(/^([-*+]|\d+[.)])\s+(.*)$/);
+    if (bullet) {
+      const cleaned = cleanLineSentences(bullet[2]);
+      if (cleaned) out.push(`${bullet[1]} ${cleaned}`);
+      continue;
+    }
+    if (/^#{1,6}\s/.test(trimmed)) {
+      if (!isUnsupportedClaimSentence(trimmed, validCount)) out.push(line);
+      else removed += 1;
+      continue;
+    }
+    const cleaned = cleanLineSentences(trimmed);
+    if (cleaned) out.push(cleaned);
+  }
+
+  // Judul bagian yang isinya habis terhapus ikut dibuang.
+  const pruned = out.filter((line, index) => {
+    if (!/^#{1,6}\s/.test(line.trim())) return true;
+    const next = out.slice(index + 1).find((candidate) => candidate.trim());
+    return Boolean(next) && !/^#{1,6}\s/.test(next!.trim());
+  });
+  const cleanedOutput = pruned.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+
+  if (removed === 0) return { output, removed: 0, usedFallback: false };
+
+  const meaningful = cleanedOutput.replace(/^#{1,6}\s.*$/gm, '').trim();
+  if (meaningful.length >= 60) {
+    return { output: cleanedOutput, removed, usedFallback: false };
+  }
+  // Sisa jawaban nyaris kosong: ringkasan jujur dari sumber tertandai.
+  const bullets = valid.slice(0, 5).map((citation, index) => {
+    const snippet = (citation.snippet ?? '')
+      .replace(/[#>*_`[\]]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 200)
+      .replace(/[.!?]+$/, '');
+    const title = (citation.title ?? citation.domain ?? `Sumber ${index + 1}`).trim();
+    return snippet
+      ? `- ${title}: ${snippet} [${index + 1}]`
+      : `- ${title} [${index + 1}]`;
+  });
+  return {
+    output:
+      'Sebagian klaim pada jawaban awal tidak dapat ditelusur ke sumber, ' +
+      'jadi yang ditampilkan hanya ringkasan dari sumber yang tersedia:\n\n' +
+      bullets.join('\n'),
+    removed,
+    usedFallback: true,
+  };
+}
+
 /**
  * Instruksi perbaikan QA yang spesifik: menyebut klaim yang belum
  * tertandai dan meminta penandaan ulang saja, bukan tulis ulang bebas.
@@ -532,7 +675,10 @@ export function finalizeChatOutput(params: {
 }): FinalizedOutput & { qaNotes: string[] } {
   const annotatedOutput =
     params.intent === 'research'
-      ? annotateUnsupportedClaims(params.output, params.citations).output
+      ? stripUnsupportedClaims(
+          annotateUnsupportedClaims(params.output, params.citations).output,
+          params.citations
+        ).output
       : params.output;
   const result = verifyOutput({
     output: annotatedOutput,

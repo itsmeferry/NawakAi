@@ -17,6 +17,7 @@ import {
   annotateUnsupportedClaims,
   buildCitationRepairInstruction,
   finalizeVerifiedOutput,
+  stripUnsupportedClaims,
   verifyOutput,
   type QaStatus,
 } from './verifier.ts';
@@ -850,6 +851,32 @@ export async function runMultiAgentOrchestrator(params: {
         status: qaResult.approved ? 'done' : 'retried',
         durationMs: Math.max(1, Date.now() - tRepair),
       });
+    }
+    if (
+      intent === 'research' &&
+      !qaResult.approved &&
+      citations?.length &&
+      qaResult.issues.some((issue) => issue.code === 'research_claims_unsupported') &&
+      !qaResult.issues.some((issue) => issue.code === 'secret_leak')
+    ) {
+      // Gerbang terakhir: kalimat klaim yang tetap tak tertandai setelah
+      // penandaan deterministik + perbaikan LLM dihapus server, lalu QA
+      // ulang. Tidak ada angka tanpa sumber yang lolos dan tidak ada
+      // catatan degraded untuk kasus ini; informasi berkurang adalah
+      // trade-off sadar dibanding angka tak tertelusur.
+      const stripped = stripUnsupportedClaims(output, citations);
+      if (stripped.removed > 0) {
+        output = stripped.output;
+        qaResult = verifyOutput({ output, intent, executionMode: mode, citations, templateSlug: enrichedSystem.appliedTemplateSlug, userPrompt: params.prompt });
+        trace.push({
+          agent: 'QA Reviewer',
+          action: stripped.usedFallback
+            ? `Penghapusan klaim tak tertandai: ${stripped.removed} kalimat dihapus, jawaban diganti ringkasan sumber tertandai.`
+            : `Penghapusan klaim tak tertandai: ${stripped.removed} kalimat dihapus sebelum jawaban dikirim.`,
+          status: qaResult.approved ? 'done' : 'retried',
+          durationMs: 1,
+        });
+      }
     }
     trace.push({
       agent: 'QA Reviewer',
