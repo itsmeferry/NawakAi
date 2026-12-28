@@ -1339,7 +1339,35 @@ export const VoiceView: React.FC = () => {
     setSessionSeconds(0);
     setLivePhase('connecting');
     setHandsFreeMode(true);
-    void startListeningSession();
+    // Sapaan idle harus bersuara, bukan cuma teks hero: ucapkan greeting
+    // combo terpilih (cache/ElevenLabs/suara perangkat) lalu mulai dengar.
+    // Speaker mati = langsung dengar seperti sebelumnya.
+    if (!speakerOnRef.current) {
+      void startListeningSession();
+      return;
+    }
+    const { effectiveRate, effectivePitch, locale, combo } = computeEffectiveSpeechParams();
+    setAssistantSpeech(combo.greeting);
+    setVoiceState('SPEAKING');
+    speechQueueRef.current.reset();
+    speechQueueRef.current.configure({
+      lang: locale,
+      rate: effectiveRate,
+      pitch: effectivePitch,
+      volume: combo.volume,
+      voiceUri: settings.voiceTtsVoiceUri,
+      characterVoice: settings.voicePreset ?? 'nadia',
+      characterStyle: settings.voicePersona,
+      playbackRate: settings.speechRate || 1,
+      onChunkStart: (chunk) => { if (mountedRef.current) setAssistantSpeech(chunk); },
+      onDrain: () => {
+        if (mountedRef.current && voiceStateRef.current === 'SPEAKING') {
+          void startListeningSessionRef.current();
+        }
+      },
+    });
+    speechQueueRef.current.enqueue(combo.greeting);
+    speechQueueRef.current.markStreamComplete();
   };
 
   const handleEndSession = () => {
