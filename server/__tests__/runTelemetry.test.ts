@@ -93,7 +93,7 @@ test('readiness dry-run tanpa panggilan provider', () => {
   const readiness = buildReadiness({
     providers: [
       { name: 'groq', configured: true },
-      { name: 'requesty', configured: false },
+      { name: 'openrouter', configured: false },
       { name: 'gemini', configured: true, coolingDown: true },
     ],
     tools: [
@@ -106,7 +106,7 @@ test('readiness dry-run tanpa panggilan provider', () => {
   const byName = Object.fromEntries(readiness.entries.map((e) => [e.name, e.state]));
   assert.deepEqual(byName, {
     groq: 'ready',
-    requesty: 'blocked',
+    openrouter: 'blocked',
     gemini: 'warning',
     'riset-web': 'ready',
     'buat-gambar': 'blocked',

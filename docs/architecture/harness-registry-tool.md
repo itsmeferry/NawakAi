@@ -52,7 +52,7 @@ sama tidak di-charge dobel pada iterasi perbaikan QA.
 Pagar loop: batas iterasi, deteksi doom-loop untuk panggilan identik
 berulang, anggaran waktu total 90 detik, dan trace langkah tool di
 trace orchestrator (nama tool, iterasi, status — tanpa isi prompt).
-Provider OpenAI-compatible (Groq, OpenRouter, Requesty, Cloudflare,
+Provider OpenAI-compatible (Groq, OpenRouter, Cloudflare,
 OpenAI) dan Gemini menerima definisi tool yang sama; provider yang
 gagal atau tidak mendukung tool calling dilewati ke provider
 berikutnya. Bila tidak ada provider yang menjawab tool-aware atau
