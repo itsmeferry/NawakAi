@@ -248,6 +248,39 @@ export interface SynthesizeResult {
   spokenText: string;
 }
 
+/**
+ * Fase 4 hub: cek cache suara TANPA generate. Dipakai endpoint TTS hub
+ * agar cache hit tidak memotong kuota; miss lanjut synthesizeVoice.
+ */
+export async function getCachedVoice(params: {
+  text: string;
+  voice?: string;
+  style?: string;
+}): Promise<SynthesizeResult | null> {
+  const voice: VoiceCharacterId =
+    params.voice === 'arga' || params.voice === 'sena' ? params.voice : 'nadia';
+  const style: VoiceStyleId =
+    params.style === 'fokus' || params.style === 'malam' ? params.style : 'santai';
+  const combo = VOICE_COMBOS[voice][style];
+  const spokenText = cleanSpokenText(params.text);
+  if (!spokenText) return null;
+  const key = ttsCacheKey({
+    text: spokenText,
+    voice,
+    style,
+    voiceId: resolveVoiceId(voice),
+    model: elevenLabsModel(),
+    combo,
+  });
+  const mem = memoryGet(key);
+  if (mem) return { audio: mem.audio, cache: 'memory', provider: mem.provider, combo, spokenText };
+  const stored = await supabaseCacheGet(key);
+  if (!stored) return null;
+  const provider = await supabaseCacheProvider(key);
+  memorySet(key, stored, provider);
+  return { audio: stored, cache: 'supabase', provider, combo, spokenText };
+}
+
 export async function synthesizeVoice(params: {
   text: string;
   voice?: string;

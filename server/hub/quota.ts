@@ -18,6 +18,9 @@ export const HUB_SELECTED_RECORDS_CHARGE = 3;
 // Fase 3b: ekstraksi foto nota yang menghasilkan usulan valid =
 // 3 unit kolam gabungan; gagal/tidak terbaca tanpa charge.
 export const HUB_DOCUMENT_EXTRACT_CHARGE = 3;
+// Fase 4: sapaan suara yang baru di-generate = 1 unit kolam gabungan;
+// cache hit teks+suara = 0 (tidak ada biaya provider). Gagal tanpa charge.
+export const HUB_TTS_GENERATE_CHARGE = 1;
 export const HUB_RATE_LIMITS = {
   tenantPerMinute: 20,
   userPerMinute: 5,

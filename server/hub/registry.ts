@@ -5,7 +5,7 @@
 export interface HubSkill {
   id: string;
   label: string;
-  surface: 'chat' | 'research' | 'documents';
+  surface: 'chat' | 'research' | 'documents' | 'tts';
   scopes: string[];
   instruction: string;
 }
@@ -52,6 +52,14 @@ export const HUB_SKILLS: HubSkill[] = [
       'Baca foto nota menjadi usulan pencatatan kas terstruktur; jangan mengarang nominal, tanggal, atau jenis transaksi.',
   },
   {
+    id: 'sapaan-suara',
+    label: 'Sapaan Suara',
+    surface: 'tts',
+    scopes: ['tts'],
+    instruction:
+      'Susun sapaan suara pendek dari jam, nama, tenant, dan konteks; satu suara penuh per sapaan, teks dan audio selalu cocok.',
+  },
+  {
     id: 'riset-web',
     label: 'Riset Web',
     surface: 'research',
@@ -74,7 +82,7 @@ export const HUB_SURFACES = [
   { id: 'research', label: 'Riset Web', enabled: true, scopes: ['research'] },
   { id: 'actions', label: 'Usulan Aksi Berapproval', enabled: true, scopes: ['actions'] },
   { id: 'image', label: 'Gambar', enabled: false, scopes: ['image'] },
-  { id: 'tts', label: 'Suara (TTS)', enabled: false, scopes: ['tts'] },
+  { id: 'tts', label: 'Suara (TTS)', enabled: true, scopes: ['tts'] },
   { id: 'documents', label: 'Dokumen', enabled: true, scopes: ['documents'] },
   { id: 'agent', label: 'Tugas Agent', enabled: false, scopes: ['agent'] },
 ] as const;
