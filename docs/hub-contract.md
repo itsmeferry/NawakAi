@@ -92,6 +92,15 @@ Body maksimal 64 KB:
 - `context.kind` hanya `none`, `aggregate`, atau `selected_records`
   (maksimal 50 record). Konteks yang memuat NIK, tanggal lahir,
   alamat lengkap, atau nomor HP ditolak `422 CONTEXT_TOO_BROAD`.
+  `selected_records` hanya boleh pseudonim (mis. `kk_ref: "KK-01"`,
+  nominal, bulan menunggak, kategori, klasifikasi, bulan bayar
+  terakhir); field nama/anggota keluarga juga ditolak. Nama asli
+  tidak pernah dikirim ke master — draf memakai placeholder
+  `{nama}` yang diisi aplikasi pemanggil secara lokal. Charge
+  `selected_records` 3 per request dari kolam gabungan (menggantikan
+  charge chat biasa, bukan tambahan di atas Tier 3); sisa kuota di
+  bawah 3 ditolak `429 QUOTA_EXCEEDED` sebelum model berjalan, dan
+  kegagalan provider tidak ter-charge.
 - Skill yang diekspos ada di registry server (`chat-umum`,
   `draf-surat-dokumen`, `ringkasan`, `analisis-tabel`); skill asing
   ditolak `422 VALIDATION_ERROR`, tidak dialihkan diam-diam.
@@ -186,9 +195,10 @@ aplikasi — hanya query, karena query dikirim ke penyedia pencarian:
 
 - Kuota awal satu kolam gabungan: 400/hari per aplikasi, 200/hari per
   tenant, 50/hari per user. Charge chat 1 per request (Tier 3 charge
-  3), charge research 5 per request dari kolam yang sama — riset
-  menggerus jatah chat. Sisa kuota di bawah 5 ditolak
-  `429 QUOTA_EXCEEDED` sebelum riset berjalan.
+  3), charge konteks `selected_records` 3 per request, dan charge
+  research 5 per request, semuanya dari kolam yang sama. Sisa kuota
+  di bawah charge yang dibutuhkan ditolak `429 QUOTA_EXCEEDED`
+  sebelum model/riset berjalan.
 - Reset 00.00 zona `HUB_QUOTA_TIMEZONE` (bawaan `Asia/Jakarta`).
 - Rate limit 20 request/menit per tenant, 5/menit per user, maksimal
   3 stream bersamaan per tenant (batas proses lokal).

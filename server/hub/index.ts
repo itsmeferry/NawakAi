@@ -24,6 +24,7 @@ import {
   HUB_CHAT_LIMITS,
   HUB_RATE_LIMITS,
   HUB_RESEARCH_CHARGE,
+  HUB_SELECTED_RECORDS_CHARGE,
   secondsUntilQuotaReset,
   type HubStore,
   type HubUsageSnapshot,
@@ -217,6 +218,8 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
           chat_user_day: HUB_CHAT_LIMITS.userDay,
           research_charge: HUB_RESEARCH_CHARGE,
           research_quota_pool: 'shared',
+          selected_records_charge: HUB_SELECTED_RECORDS_CHARGE,
+          selected_records_quota_pool: 'shared',
           tenant_per_minute: HUB_RATE_LIMITS.tenantPerMinute,
           user_per_minute: HUB_RATE_LIMITS.userPerMinute,
           max_concurrent_streams_per_tenant: HUB_RATE_LIMITS.maxConcurrentStreamsPerTenant,
@@ -251,12 +254,17 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
           chat_user_day: HUB_CHAT_LIMITS.userDay,
           research_charge: HUB_RESEARCH_CHARGE,
           research_quota_pool: 'shared',
+          selected_records_charge: HUB_SELECTED_RECORDS_CHARGE,
+          selected_records_quota_pool: 'shared',
         },
       });
     } catch (err) {
       sendError(res, err, requestId);
     }
   });
+
+  const isSelectedRecords = (request: HubChatRequest | HubResearchRequest): boolean =>
+    'context' in request && request.context?.kind === 'selected_records';
 
   const prepareChat = async (
     req: express.Request,
@@ -319,7 +327,12 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
       tenantId: request.tenant_id,
       userHash,
     });
-    const minRemaining = scope === 'research' ? HUB_RESEARCH_CHARGE : 1;
+    const minRemaining =
+      scope === 'research'
+        ? HUB_RESEARCH_CHARGE
+        : isSelectedRecords(request)
+          ? HUB_SELECTED_RECORDS_CHARGE
+          : 1;
     if (
       usage.app_day_remaining < minRemaining ||
       usage.tenant_day_remaining < minRemaining ||
@@ -331,7 +344,9 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
         'QUOTA_EXCEEDED',
         scope === 'research'
           ? 'Kuota hub hari ini tidak cukup untuk satu riset (butuh 5).'
-          : 'Kuota chat hub hari ini habis.',
+          : isSelectedRecords(request)
+            ? 'Kuota hub hari ini tidak cukup untuk konteks per KK (butuh 3).'
+            : 'Kuota chat hub hari ini habis.',
         secondsUntilQuotaReset(now(), config.quotaTimezone)
       );
     }
@@ -358,9 +373,12 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
     surface: string
   ): Promise<Record<string, unknown>> => {
     const isResearch = surface === 'research';
+    const selectedRecords = !isResearch && isSelectedRecords(prepared.request);
     const charge = isResearch
       ? HUB_RESEARCH_CHARGE
-      : chargeForTier((result as HubChatResult).tier);
+      : selectedRecords
+        ? Math.max(HUB_SELECTED_RECORDS_CHARGE, chargeForTier((result as HubChatResult).tier))
+        : chargeForTier((result as HubChatResult).tier);
     const charged = await store.charge({
       day: prepared.day,
       appId: prepared.request.app_id,
@@ -376,7 +394,11 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
       throw new HubError(
         429,
         'QUOTA_EXCEEDED',
-        isResearch ? 'Kuota hub hari ini tidak cukup untuk satu riset (butuh 5).' : 'Kuota chat hub hari ini habis.',
+        isResearch
+          ? 'Kuota hub hari ini tidak cukup untuk satu riset (butuh 5).'
+          : selectedRecords
+            ? 'Kuota hub hari ini tidak cukup untuk konteks per KK (butuh 3).'
+            : 'Kuota chat hub hari ini habis.',
         secondsUntilQuotaReset(now(), config.quotaTimezone)
       );
     }
@@ -396,6 +418,7 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
       proposed_actions: [],
       usage: {
         surface,
+        ...(selectedRecords ? { context_kind: 'selected_records' } : {}),
         charged: charge,
         day: prepared.day,
         quota: quotaPayload(charged.usage),
@@ -410,6 +433,7 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
       tenant_id: prepared.request.tenant_id,
       user_hash: prepared.userHash,
       surface,
+      ...(selectedRecords ? { context_kind: 'selected_records' } : {}),
       tier: isResearch ? 3 : (result as HubChatResult).tier,
       ...(isResearch
         ? {
