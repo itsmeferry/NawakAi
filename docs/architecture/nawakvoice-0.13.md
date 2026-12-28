@@ -2,8 +2,7 @@
 
 Audit awal: NawakVoice ±70% (jalur jawab 80%, subtitle 75%, jalur
 dengar 70%, tugas langsung 70%, barge-in 65%, approval voice 55%).
-Cold start Render terbukti nyata (502 lalu 200 setelah ±40 detik),
-Azure fallback belum aktif.
+Cold start Render terbukti nyata (502 lalu 200 setelah ±40 detik).
 
 ## Tahap 1 — ukur latensi voice (server, tanpa bump)
 
@@ -13,7 +12,7 @@ migration 013), tanpa isi percakapan/PII:
 - `first_token_ms`: token/chunk pertama LLM pada jalur stream voice.
 - `first_tts_ms`: chunk TTS pertama siap di server (`/voice/tts`).
 - `voice_total_ms`: total jawaban stream / total TTS.
-- `tts_source`: `cache`, `elevenlabs`, `azure`, atau `device`
+- `tts_source`: `cache`, `elevenlabs`, atau `device`
   (server gagal, klien jatuh ke suara perangkat).
 - `cold_start`: run pertama sejak proses hidup atau setelah idle
   lebih dari 10 menit.
@@ -30,7 +29,7 @@ voice agar pencatatan lama tetap persisten.
 - p95 token pertama tinggi, TTS pertama rendah: masalah di LLM/stream
   atau cold start, bukan TTS.
 - TTS pertama tinggi dan hit rate cache rendah: kuota/generate
-  ElevenLabs jadi titik lambat; pertimbangkan Azure fallback aktif.
+  ElevenLabs jadi titik lambat; perbanyak cache sapaan/kalimat umum.
 - Cold start sering: mitigasi pemanasan BFF atau pindah hosting
   (Oracle) lebih berdampak daripada optimasi kode voice.
 - Total tinggi padahal token pertama rendah: jawaban terlalu panjang
@@ -61,8 +60,16 @@ bukan menghilangkan cold start. Solusi tuntas: hosting selalu
 hidup (Oracle VM yang sedang diwar / tier berbayar) atau
 keep-alive eksternal yang Ferry pasang sendiri.
 
+## Tahap 3 — Azure resmi tidak dipakai (tanpa bump)
+
+Keputusan Ferry 2026-12-28: Azure Speech tidak dipakai. Kode Azure
+dihapus dari server (generate SSML, env `AZURE_SPEECH_*`, field
+health `azureSpeechConfigured`, label sumber TTS `azure`), janji
+UI/docs dibersihkan. Jalur suara resmi: cache -> ElevenLabs
+Nadia/Arga/Sena -> suara perangkat. Env Azure tidak lagi diminta
+di Render. Perubahan web masuk APK berikutnya.
+
 ## Tahap berikutnya (belum dikerjakan)
 
-3. Keputusan Azure fallback aktif atau resmi tidak dipakai.
 4. Klien v0.13.0-rc: UI approval menyatu permission server,
    audio-device routing, polish subtitle. Bump terakhir.

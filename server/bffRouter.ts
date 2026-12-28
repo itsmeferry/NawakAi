@@ -39,7 +39,6 @@ import {
 import { generateDocumentArtifact, type ExportDocFormat } from './docGenerator.ts';
 import { extractAttachmentBuffer, MAX_EXTRACT_BYTES } from './attachmentExtract.ts';
 import {
-  hasAzureSpeechConfig,
   hasElevenLabsConfig,
   loadCachedVoiceGreetings,
   prewarmVoiceGreetings,
@@ -340,7 +339,6 @@ export function createBffRouter(): express.Router {
       cloudflareTextConfigured: hasCloudflareTextConfig(),
       videoProviderConfigured: hasVideoProviderConfig(),
       elevenLabsConfigured: hasElevenLabsConfig(),
-      azureSpeechConfigured: hasAzureSpeechConfig(),
       geminiFallbackConfigured: Boolean(serverConfig.geminiApiKey),
       openaiFallbackConfigured: hasOpenAiFallbackConfig(),
       uptimeSec: getColdStartState().uptimeSec,
@@ -1043,7 +1041,7 @@ export function createBffRouter(): express.Router {
   });
 
   // Ekstraksi teks lampiran (PDF/DOCX/XLSX) tanpa menyimpan berkas.
-  // Suara hasil generate NawakVoice: cache -> ElevenLabs -> Azure Speech.
+  // Suara hasil generate NawakVoice: cache -> ElevenLabs -> suara perangkat.
   // Klien mengirim satu kalimat per permintaan dan memutar berurutan,
   // jadi kalimat pertama terdengar sambil berikutnya disiapkan.
   const voiceTtsSchema = z.object({

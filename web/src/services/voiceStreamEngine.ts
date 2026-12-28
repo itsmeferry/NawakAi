@@ -1035,7 +1035,7 @@ export class VoiceSpeechQueue {
           if (result === 'interrupted' || signal.aborted) { this.active = false; return; }
           played = true;
         } else {
-          // Cache kosong dan ElevenLabs+Azure gagal/belum terkonfigurasi:
+          // Cache kosong dan ElevenLabs gagal/belum terkonfigurasi:
           // suara perangkat untuk kalimat ini, server tidak dicoba
           // berulang dalam sesi (cache tetap dipakai untuk kalimat lain).
           this.generatedDisabled = true;
