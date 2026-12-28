@@ -1,4 +1,4 @@
-# Harness NawakAi — Registry Tool dan Loop Tool Tier 3 (Tahap 1–2)
+# Harness NawakAi — Registry Tool, Loop Tool Tier 3, Compaction Konteks (Tahap 1–3)
 
 BFF NawakAi adalah harness-nya NawakAgent: model LLM adalah otaknya,
 sedangkan BFF menyediakan routing provider, konteks, memory opt-in,
@@ -65,9 +65,32 @@ berubah perilaku. Stream orchestrator memakai hasil akhir yang sama
 (loop tool berjalan sebelum event selesai dikirim), jadi tidak ada
 delta token selama loop tool berjalan.
 
-## Yang belum (tahap berikutnya)
+## Tahap 3 — compaction konteks percakapan panjang
 
-- **Tahap 3:** context compaction untuk percakapan panjang.
+`server/contextCompaction.ts` meringkas history yang melebihi ambang
+(14 turn atau ±40 ribu karakter) secara ekstraktif dan deterministik
+— tanpa panggilan LLM tambahan, jadi tanpa kuota dan tanpa latensi
+provider, termasuk untuk NawakVoice cepat. Turn lama menjadi satu
+turn ringkasan terstruktur (tujuan awal, keputusan yang sudah
+diambil, fakta penting, pekerjaan belum selesai, sumber riset yang
+pernah dipakai), lalu konteks ke model adalah ringkasan itu + turn
+terbaru utuh. Di bawah ambang perilaku persis seperti sebelumnya.
+
+Compaction berjalan di sanitasi history satu pintu
+(`server/inputSanitize.ts`), jadi jalur chat/stream/orchestrator
+sama-sama mendapatkannya; hub aplikasi eksternal tidak berubah.
+Pasangan tool call/tool result tidak dipisah oleh batas ringkas,
+hasil tool lama diprune menjadi URL sitasi saja, dan ringkasan
+melewati redaksi PII/secret yang sama dengan kandidat backtest.
+Trace orchestrator mencatat compaction terjadi (jumlah turn
+diringkas, tanpa isi).
+
+Batas jujurnya: ringkasan ekstraktif berbasis kata kunci dan skor
+kalimat bisa kehilangan detail halus yang tidak tertangkap pola
+itu. Ringkasan juga tidak disimpan persisten per percakapan —
+dihitung ulang dari history yang dikirim klien tiap request.
+
+## Yang belum (tahap berikutnya)
 - **Tahap 4:** permission per tool dan approval keras di server.
 - **Tahap 5:** trace persisten dan accounting biaya per request.
 - **Tahap 6:** skill/@mention masuk registry yang sama sebagai tool.

@@ -84,8 +84,11 @@ test('sanitasi history satu pintu: system dibuang, null/non-string aman, cap ber
     Array.from({ length: 40 }, (_, i) => ({ role: 'user', content: `turn ${i}` })),
     { maxTurns: 10 }
   );
+  // Harness tahap 3: turn lama diringkas, bukan dibuang.
   assert.equal(many.length, 10);
-  assert.equal(many[0].content, 'turn 30');
+  assert.match(many[0].content, /Ringkasan konteks percakapan sebelumnya/);
+  assert.equal(many[1].content, 'turn 31');
+  assert.equal(many[9].content, 'turn 39');
   assert.deepEqual(sanitizeHistory('bukan array'), []);
   assert.deepEqual(sanitizeHistory(undefined), []);
 });
