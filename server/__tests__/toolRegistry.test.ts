@@ -39,7 +39,8 @@ test('flag baca-saja, approval, dan kuota per tool', () => {
 
   const gambar = getTool('buat-gambar')!;
   assert.equal(gambar.readOnly, false);
-  assert.equal(gambar.requiresApproval, true);
+  // Approval otomatis 0.13 tahap 4: tanpa UI Setujui/Tolak.
+  assert.equal(gambar.requiresApproval, false);
   assert.equal(gambar.quotaKind, 'image');
 
   const video = getTool('buat-video')!;

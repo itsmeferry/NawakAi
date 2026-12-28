@@ -4,7 +4,7 @@ import { executeTool, getTool, listToolsWithPermission } from '../toolRegistry.t
 import { evaluateToolPermission, isToolOfferable } from '../toolPermission.ts';
 import { researchFunctionTool } from '../toolLoop.ts';
 
-test('default permission per tool: baca-saja allow, berdampak ask, blueprint deny', () => {
+test('tanpa konteks terdaftar: baca-saja allow, berdampak ask, blueprint deny', () => {
   const efek = Object.fromEntries(listToolsWithPermission().map((t) => [t.id, t.permission.effect]));
   assert.deepEqual(efek, {
     'riset-web': 'allow',
@@ -39,7 +39,15 @@ test('aturan terakhir yang cocok menang', () => {
 test('konteks role/tenant/surface/tier berbeda hasil berbeda', () => {
   const gambar = getTool('buat-gambar')!;
   const riset = getTool('riset-web')!;
-  assert.equal(evaluateToolPermission(gambar, { role: 'user', tier: 'agentic_full' }).effect, 'ask');
+  assert.equal(evaluateToolPermission(gambar, { role: 'user', tier: 'agentic_full' }).effect, 'allow');
+  assert.equal(evaluateToolPermission(gambar, { role: 'member' }).effect, 'allow');
+  assert.equal(evaluateToolPermission(getTool('buat-dokumen')!, { role: 'member', surface: 'Voice' }).effect, 'allow');
+  assert.equal(evaluateToolPermission(getTool('suara-tts')!, { role: 'member' }).effect, 'allow');
+  assert.equal(evaluateToolPermission(getTool('skill-mention')!, { role: 'developer' }).effect, 'allow');
+  // Batasan lama tetap menang atas approval otomatis.
+  assert.equal(evaluateToolPermission(gambar, { role: 'member', tier: 'fast_agent' }).effect, 'deny');
+  assert.equal(evaluateToolPermission(gambar, { role: 'member', surface: 'hub', tenantId: 'rt17' }).effect, 'deny');
+  assert.equal(evaluateToolPermission(getTool('buat-video')!, { role: 'member' }).effect, 'deny');
   assert.equal(evaluateToolPermission(gambar, { role: 'guest' }).effect, 'deny');
   assert.equal(evaluateToolPermission(gambar, { tier: 'fast_agent' }).effect, 'deny');
   assert.equal(evaluateToolPermission(gambar, { surface: 'hub', tenantId: 'rt17' }).effect, 'deny');
@@ -84,8 +92,18 @@ test('ask berhenti approval-required terstruktur; persetujuan yang sudah ada dih
     // Ringkasan dampak tidak menggemakan isi input pengguna.
     assert.doesNotMatch(minta.approvalRequired?.impact ?? '', /rahasia/);
   }
-  // Sudah disetujui lewat gerbang yang ada: tidak diminta dobel, lanjut
-  // ke status jujur executor belum disambungkan.
+  // User terdaftar: otomatis allow tanpa UI approval, lanjut ke
+  // status jujur executor registry belum disambungkan.
+  const otomatis = await executeTool(
+    'buat-gambar',
+    { prompt: 'kucing burgundy' },
+    { permission: { role: 'member', surface: 'Ngobrol' } }
+  );
+  assert.equal(otomatis.ok, false);
+  if (!otomatis.ok) {
+    // Bukan TOOL_APPROVAL_REQUIRED: gerbang approval terlewati otomatis.
+    assert.equal(otomatis.error.code, 'TOOL_NOT_CONNECTED');
+  }
   const disetujui = await executeTool('buat-gambar', { prompt: 'kucing burgundy' }, { approved: true });
   assert.equal(disetujui.ok, false);
   if (!disetujui.ok) assert.equal(disetujui.error.code, 'TOOL_NOT_CONNECTED');

@@ -372,8 +372,8 @@ export function createBffRouter(): express.Router {
       requestyModels: serverConfig.requestyModels,
       cloudflareTextConfigured: hasCloudflareTextConfig(),
       cloudflareTextModels: serverConfig.cloudflareTextModels,
-      tools: listToolsWithPermission(),
-      skills: listSkillsWithPermission(),
+      tools: listToolsWithPermission({ role: 'member' }),
+      skills: listSkillsWithPermission({ role: 'member' }),
       runTelemetry: getRunTelemetryAggregate(),
       readiness: buildReadiness({
         providers: [
@@ -384,7 +384,7 @@ export function createBffRouter(): express.Router {
           { name: 'cloudflare', configured: hasCloudflareTextConfig(), coolingDown: getProviderCooldowns().cloudflare?.coolingDown },
           { name: 'openai', configured: hasOpenAiFallbackConfig(), coolingDown: getProviderCooldowns().openai?.coolingDown },
         ],
-        tools: listToolsWithPermission().map((t) => ({
+        tools: listToolsWithPermission({ role: 'member' }).map((t) => ({
           id: t.id,
           status: t.status,
           permissionEffect: t.permission.effect,

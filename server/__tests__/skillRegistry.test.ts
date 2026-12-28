@@ -60,6 +60,9 @@ test('skill kustom tidak menimpa bawaan dan tidak membuka tool berdampak', () =>
     assert.deepEqual(ok.entry.scopes, ['chat']);
     assert.equal(ok.entry.hubAllowed, false);
     assert.equal(evaluateSkillPermission(ok.entry, {}).effect, 'ask');
+    assert.equal(evaluateSkillPermission(ok.entry, { role: 'member' }).effect, 'allow');
+    assert.equal(evaluateSkillPermission(ok.entry, { role: 'guest' }).effect, 'deny');
+    assert.equal(evaluateSkillPermission(ok.entry, { role: 'member', tier: 'fast_agent' }).effect, 'deny');
     assert.equal(evaluateSkillPermission(ok.entry, { surface: 'hub' }).effect, 'deny');
   }
   assert.equal(
@@ -83,6 +86,14 @@ test('hub hanya subset skill yang diizinkan scope, diagnostics permission efekti
   const withPermission = listSkillsWithPermission();
   assert.equal(withPermission.length, 16);
   assert.ok(withPermission.every((s) => s.permission.effect === 'ask'));
+  const member = listSkillsWithPermission({ role: 'member' });
+  assert.ok(member.every((s) => s.permission.effect === 'allow'));
+  assert.equal(
+    listSkillsWithPermission({ surface: 'hub', tenantId: 'RT17' }).find(
+      (s) => s.id === 'skill-doc-writer'
+    )?.permission.effect,
+    'ask'
+  );
   const hub = listSkillsWithPermission({ surface: 'hub', tenantId: 'RT17' });
   assert.equal(hub.find((s) => s.id === 'skill-nawak-clone')?.permission.effect, 'deny');
   assert.equal(getSkill('tidak-ada'), null);
