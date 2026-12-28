@@ -46,6 +46,7 @@ import {
   VoiceTtsError,
 } from './voiceTts.ts';
 import { cleanMediaPrompt, generateOrEditImage, ImageGenerationError } from './imagePipeline.ts';
+import { listTools } from './toolRegistry.ts';
 import { generateVideoArtifact, type VideoAspectRatio } from './videoPipeline.ts';
 import {
   cancelJob,
@@ -357,6 +358,7 @@ export function createBffRouter(): express.Router {
       requestyModels: serverConfig.requestyModels,
       cloudflareTextConfigured: hasCloudflareTextConfig(),
       cloudflareTextModels: serverConfig.cloudflareTextModels,
+      tools: listTools(),
       providerCooldowns: getProviderCooldowns(),
       modelHealth: getModelHealthStatuses(),
       omniRouteTimeoutMs: serverConfig.omniRouteTimeoutMs,

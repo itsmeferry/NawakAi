@@ -29,6 +29,7 @@ import {
   type HubUsageSnapshot,
 } from './quota.ts';
 import { findHubResearchSkill, findHubSkill, HUB_SKILLS, HUB_SURFACES, type HubSkill } from './registry.ts';
+import { listTools } from '../toolRegistry.ts';
 import {
   hubErrorBody,
   HubError,
@@ -197,6 +198,15 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
           granted: s.scopes.some((sc) => credential.scopes.includes(sc as HubScope)),
         })),
         skills: HUB_SKILLS.map(({ id, label, surface, scopes }) => ({ id, label, surface, scopes })),
+        // Inventaris tool registry satu pintu (aditif; kontrak lama utuh).
+        tools: listTools().map(({ id, label, status, readOnly, requiresApproval, scopes }) => ({
+          id,
+          label,
+          status,
+          read_only: readOnly,
+          requires_approval: requiresApproval,
+          scopes,
+        })),
         limits: {
           chat_app_day: HUB_CHAT_LIMITS.appDay,
           chat_tenant_day: HUB_CHAT_LIMITS.tenantDay,
