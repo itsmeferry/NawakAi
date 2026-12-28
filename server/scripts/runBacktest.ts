@@ -14,6 +14,7 @@ import {
   redactCandidateText,
   type DatasetCandidate,
 } from '../backtestCandidates.ts';
+import { buildCandidateSummaryLine, buildLiveFailureSummaryLine } from '../backtestSummary.ts';
 
 /** Jeda antar skenario dan sebelum retry cold-start, agar backtest tidak membebani server. */
 export const BACKTEST_SCENARIO_DELAY_MS = 4500;
@@ -572,6 +573,8 @@ function buildMarkdownReport(params: {
 - **Skor Golden Dataset:** **${golden.passed}/${golden.total} (${golden.scorePercent}%)** — baseline \`server/backtest-baseline.json\`
 - **Skor Live Backtest:** **${passedLive}/${totalLive} (${passRate}%)**
 - **Rata-rata Latensi Live:** **${avgLatency} ms**
+- **${buildCandidateSummaryLine(candidates)}**
+- **${buildLiveFailureSummaryLine(failures)}**
 
 ## Skor per Kategori
 
@@ -607,7 +610,7 @@ ${suggestions}
 
 - **Kandidat Dataset Baru:** **${candidates.filter((c) => c.status === 'pending').length} pending** dari ${candidates.length} total (\`docs/reports/backtest-candidates.json\`)
 
-${candidates.length === 0 ? '_Belum ada kandidat._' : candidates.map((c) => `- \`${c.id}\` [${c.status}] ${c.source}/${c.category} x${c.occurrences}: ${safeReportText(c.prompt)} → ${safeReportText(c.suggestedAction)}`).join('\n')}
+${candidates.length === 0 ? '_Belum ada kandidat._' : candidates.map((c) => `- \`${c.id}\` [${c.status}] ${c.source}/${c.category} x${c.occurrences}`).join('\n')}
 `;
 }
 
@@ -735,6 +738,8 @@ export function buildFatalBacktestReport(err: unknown, ranAt = new Date().toISOS
 - **Skor Golden Dataset:** **-**
 - **Skor Live Backtest:** **0/0 (0%)**
 - **Rata-rata Latensi Live:** **0 ms**
+- **Kandidat Pending:** -
+- **Kegagalan Live:** -
 
 ## Fatal
 
