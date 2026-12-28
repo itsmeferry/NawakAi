@@ -116,7 +116,29 @@ Masuk APK berikutnya. Tes HP Ferry: speaker saja, Bluetooth,
 headset kabel bila ada, bicara menyela saat TTS bicara, cabut
 device tengah sesi lalu pasang lagi.
 
+## Tahap 6 — polish subtitle sync (tanpa bump)
+
+Audit menemukan jalur ngobrol utama belum memasang `onChunkStart`,
+jadi subtitle tidak mengikuti chunk audio yang diputar. Polish
+konservatif, tampilan dipertahankan:
+
+- Jalur stream utama + preview suara memasang `onChunkStart`;
+  subtitle berganti mengikuti chunk yang benar-benar diputar,
+  bukan teks stream yang datang lebih dulu.
+- Audio generated mengumumkan chunk pada event `playing` (audio
+  benar-benar bunyi), bukan saat fetch selesai; suara perangkat
+  tetap diumumkan saat chunk mulai diucapkan.
+- Karaoke kata pertama tanpa jeda buatan dan tempo kata mengikuti
+  `speechRate` user (0.8x-1.4x) selain tempo persona.
+- Animasi masuk chunk/cue sebelumnya diperkecil ke fade 12px
+  (aturan fade maks 20px) dan lebih singkat agar tidak kedip/
+  lompat; posisi di atas mata, safe-area, chunk maks 7 kata,
+  dan tanda baca tidak dibacakan tetap seperti sebelumnya.
+
+Masuk APK berikutnya. Tes HP Ferry: jawaban panjang subtitle
+berganti seiring suara, ganti kecepatan bicara, speaker mati,
+barge-in di tengah kalimat, jawaban tugas (gambar/dokumen).
+
 ## Tahap berikutnya (belum dikerjakan)
 
-6. Polish subtitle dari tes HP, lalu bump v0.13.0-rc terakhir
-   setelah verifikasi.
+Bump v0.13.0-rc terakhir setelah verifikasi dan tes HP tahap 5-6.
