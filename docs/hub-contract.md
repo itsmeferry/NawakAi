@@ -1,4 +1,4 @@
-# Kontrak NawakAi Hub v1 (Fase 0 chat, Fase 1b research)
+# Kontrak NawakAi Hub v1 (Fase 0 chat, Fase 1b research, Fase 3a usulan agenda)
 
 NawakAi master menjadi hub untuk aplikasi Ferry lain; WargaKITA adalah
 penerapan perdana (tenant `rt17` dan `rt15`). Namespace `/hub/v1`
@@ -10,8 +10,9 @@ pengerasan hub tidak mengubah perilaku aplikasi utama.
 - Master tidak menyimpan isi percakapan aplikasi pemanggil dan tidak
   menulis langsung ke database aplikasi pemanggil.
 - Aksi tulis selalu dieksekusi sisi aplikasi pemanggil dengan
-  persetujuan pengguna; `proposed_actions` selalu ada di respons dan
-  kosong sampai fase aksi berapproval.
+  persetujuan pengguna. Sejak fase 3a `proposed_actions` dapat berisi
+  maksimal satu usulan `create_event` (lihat bagian Usulan aksi);
+  tanpa `allowed_actions` dan scope `actions` isinya tetap kosong.
 - Secret hub hanya hidup di environment server master dan secret
   adapter server aplikasi pemanggil. Secret tidak pernah masuk
   repo, chat, atau APK, dan dibuat sendiri oleh pemilik server.
@@ -135,6 +136,56 @@ Stream SSE mengirim event berurutan `meta` → `token`* → `citations` →
 dengan heartbeat `: ping` tiap 15 detik. Token dikirim sebagai potongan
 jawaban akhir orchestrator; ini belum token-streaming dari penyedia.
 
+## Usulan aksi (fase 3a)
+
+Chat dapat membawa `allowed_actions: ["create_event"]` hanya bila
+aplikasi pemanggil mendeteksi niat agenda eksplisit dan kredensial
+tenant memiliki scope `actions`; tanpa scope itu request ditolak
+`403 SCOPE_NOT_GRANTED` sebelum model berjalan. Tipe aksi lain di
+`allowed_actions` dibuang dan tidak pernah menjadi usulan.
+
+Bila pesan user terakhir memuat judul, tanggal, dan jam yang jelas,
+respons membawa maksimal satu usulan:
+
+```json
+{
+  "version": 1,
+  "action_id": "uuid",
+  "type": "create_event",
+  "summary": "Kerja bakti — 3 Januari 2027 pukul 07.00 WIB di balai RT",
+  "params": {
+    "title": "Kerja bakti",
+    "event_date": "2027-01-03",
+    "event_time": "07:00",
+    "location": "balai RT",
+    "description": ""
+  },
+  "risk": "low",
+  "requires_approval": true,
+  "expires_at": "2026-12-28T04:22:00.000Z"
+}
+```
+
+- Tanggal relatif ("besok", "Minggu depan", "Senin depan") diselesaikan
+  menurut Asia/Jakarta menjadi `event_date` eksplisit; tanggal lampau
+  atau lebih dari 2 tahun tidak diusulkan.
+- Judul/tanggal/jam ambigu (mis. "nanti saja", "jam 7" tanpa
+  pagi/malam) tidak dikarang: `proposed_actions: []` dan pesan meminta
+  klarifikasi.
+- Usulan kedaluwarsa 15 menit (`expires_at`). Master tidak
+  mengeksekusi dan tidak menulis database pemanggil; aplikasi
+  pemanggil wajib menampilkan preview tanggal eksplisit yang bisa
+  diedit, meminta persetujuan pengguna, memvalidasi ulang, dan
+  mengeksekusi lokal dengan JWT + RLS serta idempotency/audit
+  miliknya. `action_id` adalah kunci idempotency eksekusi itu.
+- Charge tetap chat 1 dari kolam gabungan (tier dibatasi 1/2 untuk
+  request ber-`allowed_actions`); persetujuan/penolakan di aplikasi
+  pemanggil tidak berbiaya hub. `capabilities` mengumumkan `actions`
+  dan `limits.action_charge: 1`.
+- Aktivasi: pemilik server menambahkan `"actions"` ke `scopes` kedua
+  kredensial tenant di `HUB_CREDENTIALS_JSON` Render setelah kode
+  ter-deploy dan aplikasi pemanggil siap. Tidak ada secret baru.
+
 ## Research (fase 1b)
 
 `POST /hub/v1/research` selalu menjawab SSE dengan urutan event yang
@@ -231,7 +282,7 @@ model, atau isi environment.
 2. Buat secret acak sendiri per tenant, misalnya `openssl rand -base64 32`
    di terminal sendiri. Jangan kirim hasilnya ke chat atau repo.
 3. Isi environment Render: `HUB_ENABLED=true`, `HUB_CREDENTIALS_JSON`
-   (daftar kredensial per tenant, scope awal `chat` + `chat:stream`; tambah `research` untuk fase 1b),
+   (daftar kredensial per tenant, scope awal `chat` + `chat:stream`; tambah `research` untuk fase 1b dan `actions` untuk fase 3a),
    `HUB_SIGNATURE_TOLERANCE_SEC=300`, `HUB_QUOTA_TIMEZONE=Asia/Jakarta`.
 4. Verifikasi hemat kuota: health 200 tanpa auth; capabilities dengan
    kredensial tenant menunjukkan scope chat saja dan kuota penuh;

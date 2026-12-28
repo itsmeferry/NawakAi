@@ -64,6 +64,7 @@ export const HUB_SURFACES = [
   { id: 'chat', label: 'Chat', enabled: true, scopes: ['chat'] },
   { id: 'chat:stream', label: 'Chat Stream', enabled: true, scopes: ['chat:stream'] },
   { id: 'research', label: 'Riset Web', enabled: true, scopes: ['research'] },
+  { id: 'actions', label: 'Usulan Aksi Berapproval', enabled: true, scopes: ['actions'] },
   { id: 'image', label: 'Gambar', enabled: false, scopes: ['image'] },
   { id: 'tts', label: 'Suara (TTS)', enabled: false, scopes: ['tts'] },
   { id: 'documents', label: 'Dokumen', enabled: false, scopes: ['documents'] },

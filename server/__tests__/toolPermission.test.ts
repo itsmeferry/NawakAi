@@ -8,6 +8,7 @@ test('default permission per tool: baca-saja allow, berdampak ask, blueprint den
   const efek = Object.fromEntries(listToolsWithPermission().map((t) => [t.id, t.permission.effect]));
   assert.deepEqual(efek, {
     'riset-web': 'allow',
+    'hub-create-event': 'ask',
     'buat-gambar': 'ask',
     'buat-dokumen': 'ask',
     'suara-tts': 'ask',

@@ -64,6 +64,7 @@ export async function startHubTestServer(
     store?: HubStore;
     runner?: HubChatRunner;
     researchRunner?: HubResearchRunner;
+    now?: () => number;
   } = {}
 ): Promise<{ base: string; store: HubStore; close: () => Promise<void> }> {
   const store = deps.store ?? createMemoryHubStore();
@@ -76,6 +77,7 @@ export async function startHubTestServer(
       runner: deps.runner ?? okRunner,
       researchRunner: deps.researchRunner ?? okResearchRunner,
       logger: () => undefined,
+      ...(deps.now ? { now: deps.now } : {}),
     })
   );
   const server: Server = await new Promise((resolve) => {
