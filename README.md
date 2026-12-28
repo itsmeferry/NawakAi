@@ -82,11 +82,15 @@ Pengguna cukup menyampaikan tujuan. **NawakAgent** menganalisis maksud, memilih 
 - **Tier 0 · Balasan Instan:** sapaan singkat murni seperti *hai*, *hi*, dan *halo* dijawab langsung tanpa timeline dan tanpa membuat tugas.
 - **Tier 1 · Cepat:** percakapan dan pekerjaan ringan melalui BFF.
 - **Tier 2 · Berpikir:** membandingkan, menghitung, dan memutuskan dengan loop pemeriksaan terbatas.
-- **Tier 3 · Agentik:** riset, tool, NawakStudio, dan Clone dengan loop Plan → Eksekusi → Cek.
-- **BFF · Satu Pintu:** routing LLM, memory opt-in, endpoint media, dan status tugas otomatis melewati server yang sama; kunci provider tidak disimpan di aplikasi.
+- **Tier 3 · Agentik:** riset, tool, NawakStudio, dan Clone dengan loop Plan → Eksekusi → Cek; tool loop riset maksimal 3 panggilan dengan penjaga doom-loop.
+- **BFF · Satu Pintu:** Ngobrol, Studio, dan Voice masuk melalui server yang sama; kunci provider tidak disimpan di aplikasi. Di dalamnya berjalan harness: tool registry, permission otomatis untuk tool aman bagi pengguna terdaftar (tanpa UI tambahan; video tetap ditolak sebagai blueprint), context compaction, skill registry, telemetry latensi/biaya tanpa isi percakapan, serta warmup dan retry gateway agar sapaan pertama setelah idle terasa lebih cepat.
+- **Router LLM:** Groq → Gemini → OpenRouter → Cloudflare Workers AI → OpenAI, dengan health dan cooldown per provider/model.
+- **Riset web:** Tavily → Jina → Gemini grounding → Bing, melewati gerbang relevansi sitasi sebelum kuota dikenakan; klaim angka/tanggal harus tertandai sumbernya.
 - **NawakImage:** generate dan edit gambar melalui BFF ke Cloudflare.
 - **NawakVideo:** storyboard dan director blueprint melalui BFF; render video menunggu provider aktif.
-- **Review · QA · Safety:** hasil teks, kode, gambar, dan blueprint diperiksa, dengan maksimal satu perbaikan otomatis serta persetujuan owner untuk tindakan sensitif.
+- **Suara:** cache → ElevenLabs (Nadia, Arga, Sena) → suara perangkat, dengan subtitle sinkron mengikuti audio nyata dan audio-device routing speaker/Bluetooth/headset.
+- **Hub WargaKITA:** aplikasi WargaKITA terhubung lewat `/hub/v1` fase 1–4 — chat, riset bersitasi, data agregat dan draft pengingat, usulan aksi agenda/nota yang tetap menunggu persetujuan di WargaKITA, serta sapaan suara dari master. Konteks yang dikirim diminimalkan dan master tidak menyimpan isi percakapan hub.
+- **Review · QA · Safety:** hasil teks, kode, gambar, dan blueprint diperiksa, dengan maksimal satu perbaikan otomatis serta persetujuan owner untuk tindakan sensitif. Backtest harian berjalan pukul 08.07 WIB dengan laporan Live/Golden.
 
 ---
 
@@ -101,6 +105,33 @@ Pengguna cukup menyampaikan tujuan. **NawakAgent** menganalisis maksud, memilih 
 - **Creative & Media:** NawakImage live serta blueprint NawakVideo, keduanya melalui BFF.
 - **Developer:** Android, Web, game, debugging, build, dan pratinjau melalui NawakStudio.
 - **QA & Safety:** validasi hasil dan persetujuan sebelum tindakan penting.
+
+Katalog resmi berisi **16 skill** yang terdaftar di skill registry server; metadata selalu terlihat, instruksi lengkap hanya dimuat saat skill dipilih atau disebut dengan @mention. Skill kustom dapat ditambah pengguna dengan batas aman dan tidak bisa menimpa skill bawaan.
+
+**Skill NawakNgobrol (9):**
+
+- **Social & Brand Copywriter** — caption, pengumuman produk, dan variasi nada komunikasi.
+- **Bahasa Daerah & Walikan** — Walikan Malangan, Jawa, Sunda, Betawi, dan bahasa santai.
+- **Structured Document Drafter** — catatan mentah menjadi proposal, memo, atau dokumen rapi.
+- **PDF & File Summarizer** — inti keputusan, risiko, dan tindak lanjut dari lampiran.
+- **Topic & Market Explorer** (`@RisetWeb`) — peta konsep, perbandingan opsi, dan riset bersitasi.
+- **Poster & Visual Concept** (`@BuatGambar`) — arahan visual, palet warna, dan tata letak poster.
+- **Daily Focus & Task Breakdown** (`@RencanaTugas`) — target besar menjadi langkah harian realistis.
+- **Table & KPI Structurer** — data mentah menjadi ringkasan metrik dan tabel perbandingan.
+- **Buat Prompt** (`@BuatPrompt`) — tujuan menjadi prompt siap pakai yang jelas dan terstruktur.
+
+**Skill NawakStudio (4):**
+
+- **Nawak Clone** — panduan 11 aspek menganalisis, membangun ulang, mengetes, dan merilis aplikasi.
+- **Android Compose Scaffolder** — struktur layar Kotlin dan Jetpack Compose Material 3.
+- **Responsive Web Workspace** (`@StudioBuilder`) — web app, toko online, atau portofolio multi-file.
+- **Multi-File Bug Investigator** — akar masalah dan rencana perbaikan lintas file.
+
+**Skill NawakVoice (3):**
+
+- **Voice-to-Workflow Router** — mulai tugas lewat suara, diarahkan otomatis ke Ngobrol atau Studio.
+- **Accessible Audio Summary** — bacakan ringkasan hasil kerja dengan kontrol jeda dan kecepatan.
+- **Karier & Wawancara** (`@Wawancara`) — latihan wawancara satu pertanyaan sekali jalan dengan umpan balik dan skor, plus CV dan surat lamaran.
 
 ---
 
