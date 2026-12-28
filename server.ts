@@ -23,6 +23,7 @@ import { isAllowedCorsOrigin, parseAllowedOrigins } from './server/cors.ts';
 import { startMemoryConsolidationScheduler } from './server/memoryScheduler.ts';
 import { warmupBff } from './server/coldStart.ts';
 import { loadCachedVoiceGreetings } from './server/voiceTts.ts';
+import { registerSpaFallback } from './server/spaFallback.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -254,14 +255,7 @@ export class ErrorOverlay extends HTMLElement {}
         ? rootDist
         : null;
     if (distDir) {
-      app.use(express.static(distDir));
-      app.get('*', (req, res, next) => {
-        if (req.path.startsWith('/api/') || req.path.startsWith('/hub/')) {
-          next();
-          return;
-        }
-        res.sendFile(path.resolve(distDir, 'index.html'));
-      });
+      registerSpaFallback(app, distDir);
     } else {
       console.log('NawakAi running in API-only mode (no static dist folder found).');
     }
