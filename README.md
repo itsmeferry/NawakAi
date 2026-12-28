@@ -105,6 +105,7 @@ Pengguna cukup menyampaikan tujuan. **NawakAgent** menganalisis maksud, memilih 
 - **Suara:** cache → ElevenLabs (Nadia, Arga, Sena) → suara perangkat, dengan subtitle sinkron mengikuti audio nyata dan audio-device routing speaker/Bluetooth/headset.
 
 <p align="center"><img src="docs/branding/readme/voices-trio.svg" alt="Pilihan suara: Nadia (Matilda · hangat &amp; natural), Arga (Charlie · ngobrol santai), Sena (River · rileks &amp; teduh)" width="100%" /></p>
+
 - **Hub WargaKITA:** aplikasi WargaKITA terhubung lewat `/hub/v1` fase 1–4 — chat, riset bersitasi, data agregat dan draft pengingat, usulan aksi agenda/nota yang tetap menunggu persetujuan di WargaKITA, serta sapaan suara dari master. Konteks yang dikirim diminimalkan dan master tidak menyimpan isi percakapan hub.
 
 <p align="center"><img src="docs/branding/readme/wf-group-qa.svg" alt="5 · Review, QA, dan Safety" width="100%" /></p>
@@ -128,7 +129,7 @@ Pengguna cukup menyampaikan tujuan. **NawakAgent** menganalisis maksud, memilih 
 
 Katalog resmi berisi **16 skill** yang terdaftar di skill registry server; metadata selalu terlihat, instruksi lengkap hanya dimuat saat skill dipilih atau disebut dengan @mention. Skill kustom dapat ditambah pengguna dengan batas aman dan tidak bisa menimpa skill bawaan.
 
-*Rincian 16 skill ditampilkan langsung di bawah masing-masing pengalaman (**NawakNgobrol**, **NawakStudio**, dan **NawakVoice**) pada bagian [Tiga Pengalaman Utama](#tiga-pengalaman-utama).*
+<p align="center"><a href="#tiga-pengalaman-utama"><img src="docs/branding/readme/skills-ref-link.svg" alt="Lihat rincian 16 skill pada Tiga Pengalaman Utama" width="100%" /></a></p>
 
 ---
 
