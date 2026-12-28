@@ -285,6 +285,9 @@ import {
   getVoicePersonaConfig,
   getVoicePresetConfig,
   summarizeForSpeech,
+  voiceAutoCommitSilenceMs,
+  voiceWaitingOpener,
+  VOICE_ORCHESTRATOR_OPENER_DELAY_MS,
 } from '../services/voiceStreamEngine';
 import type { RouteId, SettingsState } from '../types/nawakai';
 
@@ -358,6 +361,34 @@ describe('NawakAi v0.11.42-beta Verbatim Reformat, History & Share OG Parity', (
     assert.equal(early.chunks[0], 'Baik Ferry siap bantu');
     const patient = extractSpeakableChunks('Baik Ferry siap bantu, saya siapkan sekarang', false);
     assert.equal(patient.chunks.length, 0);
+
+    // Tahap 3 latensi: klausa pertama pendek (>=12) langsung chunk,
+    // dan kalimat pembuka panjang tanpa koma dipotong di batas kata.
+    const shortClause = extractSpeakableChunks('Oke siap Ferry, aku cek dulu sekarang ya', false, { firstChunk: true });
+    assert.equal(shortClause.chunks[0], 'Oke siap Ferry');
+    const longOpening = extractSpeakableChunks(
+      'Baik aku bantu carikan informasi harga beras terbaru untuk wilayahmu hari ini juga',
+      false,
+      { firstChunk: true }
+    );
+    assert.equal(longOpening.chunks.length, 1);
+    assert.ok(longOpening.chunks[0].length <= 40);
+    assert.ok(longOpening.remainder.length > 0);
+    // Tanpa firstChunk kalimat tanpa tanda akhir tetap ditunggu.
+    const patientLong = extractSpeakableChunks(
+      'Baik aku bantu carikan informasi harga beras terbaru untuk wilayahmu hari ini juga',
+      false
+    );
+    assert.equal(patientLong.chunks.length, 0);
+
+    // Endpointing lebih singkat + pembuka orchestrator cacheable.
+    assert.equal(voiceAutoCommitSilenceMs('isolation'), 450);
+    assert.equal(voiceAutoCommitSilenceMs('default'), 550);
+    assert.equal(voiceAutoCommitSilenceMs(undefined), 550);
+    assert.equal(VOICE_ORCHESTRATOR_OPENER_DELAY_MS, 1200);
+    assert.match(voiceWaitingOpener('bff_research', 'id') ?? '', /carikan/);
+    assert.match(voiceWaitingOpener('bff_thinking', 'id') ?? '', /pikirkan/);
+    assert.equal(voiceWaitingOpener('direct_fast', 'id'), null);
 
     const themeAction = detectVoiceMcpAction('Tolong ubah ke dark mode sekarang', 'id');
     assert.equal(themeAction?.themeModeSwitch, 'dark');

@@ -180,17 +180,28 @@ export function extractSpeakableChunks(
     }
   }
 
-  // Chunk pertama sengaja lebih kecil (klausa koma >=18 char / buffer >=28)
-  // agar TTS mulai generate jauh sebelum kalimat pertama selesai ditulis LLM;
-  // chunk berikutnya tetap >=52/36 demi prosodi alami.
-  const clauseBufferMin = opts?.firstChunk && chunks.length === 0 ? 28 : 52;
-  const clauseMin = opts?.firstChunk && chunks.length === 0 ? 18 : 36;
+  // Tahap 3 latensi: chunk pertama jauh lebih kecil (klausa koma >=12
+  // char / buffer >=20) agar TTS mulai generate selagi LLM baru menulis
+  // pembuka kalimat; chunk berikutnya >=44/30 demi prosodi alami.
+  const isFirst = Boolean(opts?.firstChunk) && chunks.length === 0;
+  const clauseBufferMin = isFirst ? 20 : 44;
+  const clauseMin = isFirst ? 12 : 30;
   if (!forceFlush && working.length >= clauseBufferMin) {
     const clauseMatch = new RegExp(`^(.{${clauseMin},}?[,;:])\\s+(.*)$`, 's').exec(working);
     if (clauseMatch) {
       const cleaned = cleanSpeechChunk(clauseMatch[1]);
       if (cleaned) chunks.push(cleaned);
       working = clauseMatch[2].trimStart();
+    } else if (isFirst && working.length >= 48) {
+      // Kalimat pembuka panjang tanpa koma/titik: potong di batas kata
+      // terdekat <=40 char agar suara pertama tidak menunggu kalimat
+      // utuh. Sisa kalimat menyusul sebagai chunk berikutnya.
+      const cut = working.lastIndexOf(' ', 40);
+      if (cut >= 24) {
+        const cleaned = cleanSpeechChunk(working.slice(0, cut));
+        if (cleaned) chunks.push(cleaned);
+        working = working.slice(cut + 1).trimStart();
+      }
     }
   }
 
@@ -267,6 +278,37 @@ export function decideVoiceRoute(prompt: string, opts?: { engine?: string; webSe
     label: 'NawakAgent · Tier 1 Cepat · NawakVoice · BFF',
     reason: 'Prompt ringan memakai stream BFF demi latensi.',
   };
+}
+
+/**
+ * Tahap 3 latensi: jeda endpointing STT. Interim yang stabil selama
+ * jeda ini langsung commit; lebih singkat dari 550/650ms lama agar
+ * giliran terasa realtime, tetap memberi ruang jeda napas pendek.
+ */
+export function voiceAutoCommitSilenceMs(activationMode?: string): number {
+  return activationMode === 'isolation' ? 450 : 550;
+}
+
+/**
+ * Kalimat pembuka saat jalur orchestrator (Tier 2/riset) belum menjawab
+ * melewati ambang ini: pengguna mendengar suara, bukan hening sampai
+ * jawaban utuh datang (bisa belasan detik). Frasa tetap = cache TTS
+ * server, kuota hanya terbakar sekali per suara/gaya. Pembuka hanya
+ * dibacakan (onSentenceChunk), tidak masuk transkrip jawaban.
+ */
+export const VOICE_ORCHESTRATOR_OPENER_DELAY_MS = 1200;
+
+export function voiceWaitingOpener(
+  path: VoiceRoutePath,
+  language: ResolvedLanguageCode
+): string | null {
+  if (path === 'bff_research') {
+    return language === 'en' ? 'One moment, let me look that up.' : 'Sebentar ya, aku carikan dulu.';
+  }
+  if (path === 'bff_thinking') {
+    return language === 'en' ? 'One moment, let me think that through.' : 'Sebentar ya, aku pikirkan dulu.';
+  }
+  return null;
 }
 
 /**
@@ -637,6 +679,14 @@ export async function streamVoiceReply(params: {
     // Batas suara lebih ketat dari timeout BFF umum: lewat 30 detik,
     // lebih baik jatuh ke jalur langsung daripada membiarkan hening.
     const bffTimer = window.setTimeout(() => timeoutCtrl.abort(new Error('Voice BFF timeout')), 30_000);
+    // Pembuka lisan bila orchestrator belum menjawab >1,2 dtk; jawaban
+    // cepat (< ambang) tidak disela basa-basi.
+    const opener = voiceWaitingOpener(voiceRoute.path, params.language);
+    const openerTimer = opener
+      ? window.setTimeout(() => {
+          if (!params.signal.aborted) params.onSentenceChunk(opener);
+        }, VOICE_ORCHESTRATOR_OPENER_DELAY_MS)
+      : null;
     try {
       const spokenInstruction =
         '[NawakVoice] Pengguna berbicara lewat suara. Jawab dengan kesimpulan/inti lebih dulu, ringkas dan alami untuk dibacakan (sekitar 100-140 kata), tanpa tabel dan tanpa membacakan URL; sitasi tetap cantumkan di teks bila riset.\n\n';
@@ -700,6 +750,7 @@ export async function streamVoiceReply(params: {
       bffFallbackNote = `Catatan: jalur ${voiceRoute.label} tidak terjangkau, jadi jawaban ini dari jalur suara cepat.`;
     } finally {
       window.clearTimeout(bffTimer);
+      if (openerTimer !== null) window.clearTimeout(openerTimer);
       params.signal.removeEventListener('abort', onExternalAbort);
     }
   }

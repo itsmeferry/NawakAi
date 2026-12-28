@@ -272,6 +272,41 @@ export interface SynthesizeResult {
 }
 
 /**
+ * Cari cache satu kalimat termasuk kunci era Multilingual v2, agar
+ * sapaan/kalimat lama tetap terpakai sesudah pindah Flash dan warmup
+ * tidak melaporkan 0 termuat padahal cache lama ada di Supabase.
+ */
+async function lookupCachedVoice(params: {
+  spokenText: string;
+  voice: VoiceCharacterId;
+  style: VoiceStyleId;
+  combo: VoiceCombo;
+}): Promise<{ audio: Buffer; cache: 'memory' | 'supabase'; provider: TtsProvider | 'cache' } | null> {
+  const voiceId = resolveVoiceId(params.voice);
+  const models = [elevenLabsModel()];
+  if (models[0] !== 'eleven_multilingual_v2') models.push('eleven_multilingual_v2');
+  for (const model of models) {
+    const key = ttsCacheKey({
+      text: params.spokenText,
+      voice: params.voice,
+      style: params.style,
+      voiceId,
+      model,
+      combo: params.combo,
+    });
+    const mem = memoryGet(key);
+    if (mem) return { audio: mem.audio, cache: 'memory', provider: mem.provider };
+    const stored = await supabaseCacheGet(key);
+    if (stored) {
+      const provider = await supabaseCacheProvider(key);
+      memorySet(key, stored, provider);
+      return { audio: stored, cache: 'supabase', provider };
+    }
+  }
+  return null;
+}
+
+/**
  * Fase 4 hub: cek cache suara TANPA generate. Dipakai endpoint TTS hub
  * agar cache hit tidak memotong kuota; miss lanjut synthesizeVoice.
  */
@@ -287,21 +322,9 @@ export async function getCachedVoice(params: {
   const combo = VOICE_COMBOS[voice][style];
   const spokenText = cleanSpokenText(params.text);
   if (!spokenText) return null;
-  const key = ttsCacheKey({
-    text: spokenText,
-    voice,
-    style,
-    voiceId: resolveVoiceId(voice),
-    model: elevenLabsModel(),
-    combo,
-  });
-  const mem = memoryGet(key);
-  if (mem) return { audio: mem.audio, cache: 'memory', provider: mem.provider, combo, spokenText };
-  const stored = await supabaseCacheGet(key);
-  if (!stored) return null;
-  const provider = await supabaseCacheProvider(key);
-  memorySet(key, stored, provider);
-  return { audio: stored, cache: 'supabase', provider, combo, spokenText };
+  const hit = await lookupCachedVoice({ spokenText, voice, style, combo });
+  if (!hit) return null;
+  return { ...hit, combo, spokenText };
 }
 
 export async function synthesizeVoice(params: {
@@ -323,30 +346,10 @@ export async function synthesizeVoice(params: {
   const model = elevenLabsModel();
   const key = ttsCacheKey({ text: spokenText, voice, style, voiceId, model, combo });
 
-  // 1) Cache selalu dicek pertama, sebelum provider mana pun.
-  const mem = memoryGet(key);
-  if (mem) return { audio: mem.audio, cache: 'memory', provider: mem.provider, combo, spokenText };
-
-  const stored = await supabaseCacheGet(key);
-  if (stored) {
-    const provider = await supabaseCacheProvider(key);
-    memorySet(key, stored, provider);
-    return { audio: stored, cache: 'supabase', provider, combo, spokenText };
-  }
-
-  // Cache era Multilingual v2 tetap dipakai sesudah pindah Flash:
-  // sapaan/kalimat lama tidak di-generate ulang dan kuota tidak terbakar.
-  if (model !== 'eleven_multilingual_v2') {
-    const legacyKey = ttsCacheKey({ text: spokenText, voice, style, voiceId, model: 'eleven_multilingual_v2', combo });
-    const legacyMem = memoryGet(legacyKey);
-    if (legacyMem) return { audio: legacyMem.audio, cache: 'memory', provider: legacyMem.provider, combo, spokenText };
-    const legacyStored = await supabaseCacheGet(legacyKey);
-    if (legacyStored) {
-      const provider = await supabaseCacheProvider(legacyKey);
-      memorySet(legacyKey, legacyStored, provider);
-      return { audio: legacyStored, cache: 'supabase', provider, combo, spokenText };
-    }
-  }
+  // 1) Cache selalu dicek pertama (termasuk era Multilingual v2),
+  // sebelum provider mana pun: kalimat lama tidak di-generate ulang.
+  const hit = await lookupCachedVoice({ spokenText, voice, style, combo });
+  if (hit) return { ...hit, combo, spokenText };
 
   const doFetch = params.fetchImpl ?? fetch;
   const failures: string[] = [];
@@ -400,7 +403,11 @@ async function generateElevenLabs(
   spokenText: string, combo: VoiceCombo
 ): Promise<Buffer> {
   const res = await doFetch(
-    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128&optimize_streaming_latency=1`,
+    // Endpoint /stream + optimize_streaming_latency=2: provider mulai
+    // mengirim audio lebih awal sehingga total generate per chunk
+    // lebih singkat. Jujur: server masih menampung audio utuh untuk
+    // cache/blob klien, ini bukan streaming putar per potong di HP.
+    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}/stream?output_format=mp3_44100_128&optimize_streaming_latency=2`,
     {
       method: 'POST',
       headers: { 'xi-api-key': apiKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
@@ -482,29 +489,15 @@ async function generateCartesia(
 export async function loadCachedVoiceGreetings(): Promise<{ checked: number; loaded: number }> {
   let checked = 0;
   let loaded = 0;
-  const model = elevenLabsModel();
   for (const voice of Object.keys(VOICE_COMBOS) as VoiceCharacterId[]) {
     for (const style of Object.keys(VOICE_COMBOS[voice]) as VoiceStyleId[]) {
       checked += 1;
       const combo = VOICE_COMBOS[voice][style];
       const spokenText = cleanSpokenText(combo.greeting);
-      const key = ttsCacheKey({
-        text: spokenText,
-        voice,
-        style,
-        voiceId: resolveVoiceId(voice),
-        model,
-        combo,
-      });
-      if (memoryGet(key)) {
-        loaded += 1;
-        continue;
-      }
-      const stored = await supabaseCacheGet(key);
-      if (stored) {
-        memorySet(key, stored, await supabaseCacheProvider(key));
-        loaded += 1;
-      }
+      // Termasuk kunci era Multilingual v2: warmup live sempat
+      // melaporkan 0/9 termuat padahal sapaan lama ada di cache.
+      const hit = await lookupCachedVoice({ spokenText, voice, style, combo });
+      if (hit) loaded += 1;
     }
   }
   return { checked, loaded };

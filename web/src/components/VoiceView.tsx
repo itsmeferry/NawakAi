@@ -40,8 +40,10 @@ import {
   getVoicePresetConfig,
   streamVoiceReply,
   summarizeForSpeech,
+  voiceAutoCommitSilenceMs,
 } from '../services/voiceStreamEngine';
 import { detectVoiceTask } from '../services/voiceTaskEngine';
+import { warmUpServer } from '../services/bffClient';
 import { routeIntent } from '../services/intentRouter';
 import {
   buildVoiceInterviewInstruction,
@@ -243,7 +245,7 @@ export const VoiceView: React.FC = () => {
   } = useSpeechDictation({
     language: activeLanguage,
     reducedMotion,
-    autoCommitSilenceMs: settings.voiceActivationMode==='isolation'?550:650,
+    autoCommitSilenceMs: voiceAutoCommitSilenceMs(settings.voiceActivationMode),
     activationMode: settings.voiceActivationMode ?? 'default',
     onStopCommit: (captured) => {
       if (!mountedRef.current) return;
@@ -287,6 +289,9 @@ export const VoiceView: React.FC = () => {
   }, []);
 
   const startListeningSession = useCallback(async () => {
+    // Jaga server tetap hangat antar-giliran (cooldown warmUpServer
+    // mencegah ping berlebihan); cold start tetap batas hosting.
+    void warmUpServer();
     clearTimers();
     await stopAllSpeechAndStreams();
     if (!mountedRef.current) return;
@@ -1232,6 +1237,13 @@ export const VoiceView: React.FC = () => {
       }
     };
   }, [clearTimers, stopAllSpeechAndStreams]);
+
+  // Tahap 3 latensi: Voice dibuka = bangunkan BFF sekarang (health +
+  // /warmup pemuat cache sapaan), jangan menunggu ketukan orb pertama
+  // menanggung cold start Render sendirian.
+  useEffect(() => {
+    void warmUpServer(true);
+  }, []);
 
   // Accept handoff draft text from other views
   useEffect(() => {

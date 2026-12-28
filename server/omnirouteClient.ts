@@ -1845,7 +1845,10 @@ export async function generateChatCompletionStream(
   };
 
   const attempts: Record<LlmRouterProvider, () => Promise<{ text: string; model: string; routeSource: LlmProvider } | null>> = {
-    groq: async () => { const r = await streamOpenAiCompatible({ provider: 'groq', label: 'groq', baseUrl: serverConfig.groqBaseUrl, apiKey: serverConfig.groqApiKey, models: serverConfig.groqModels }); return r && { ...r, routeSource: 'groq' as const }; },
+    // Jalur stream ini khusus NawakVoice: gpt-oss adalah reasoning
+    // model, effort rendah memangkas waktu token pertama (live terukur
+    // 3,49 dtk untuk jawaban satu kata) tanpa mengganti model/suara.
+    groq: async () => { const r = await streamOpenAiCompatible({ provider: 'groq', label: 'groq', baseUrl: serverConfig.groqBaseUrl, apiKey: serverConfig.groqApiKey, models: serverConfig.groqModels, extraBodyForModel: (model) => model.includes('gpt-oss') ? { reasoning_effort: 'low' } : undefined }); return r && { ...r, routeSource: 'groq' as const }; },
     gemini: async () => { const r = await streamGemini(); return r && { ...r, routeSource: 'gemini-fallback' as const }; },
     openrouter: async () => { const r = await streamOpenAiCompatible({ provider: 'openrouter', label: 'openrouter', baseUrl: serverConfig.openRouterBaseUrl, apiKey: serverConfig.openRouterApiKey, models: serverConfig.openRouterModels, extraHeaders: { 'HTTP-Referer': serverConfig.appUrl, 'X-Title': 'NawakAi' } }); return r && { ...r, routeSource: 'openrouter' as const }; },
     cloudflare: async () => { const r = await streamOpenAiCompatible({ provider: 'cloudflare', label: 'cloudflare', baseUrl: serverConfig.cloudflareTextBaseUrl, apiKey: serverConfig.cloudflareApiToken || null, models: serverConfig.cloudflareTextModels, extraBodyForModel: (model) => model.includes('gemma-4') ? { chat_template_kwargs: { enable_thinking: false } } : undefined }); return r && { ...r, routeSource: 'cloudflare' as const }; },
