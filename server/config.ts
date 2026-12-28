@@ -202,6 +202,12 @@ export const serverConfig = {
     return key;
   },
 
+  get tavilyApiKey(): string | null {
+    const key = process.env.TAVILY_API_KEY?.trim();
+    if (!key || key === 'MY_TAVILY_API_KEY') return null;
+    return key;
+  },
+
   get openaiApiKey(): string | null {
     const key = process.env.OPENAI_API_KEY?.trim();
     if (!key || key === 'MY_OPENAI_API_KEY') return null;

@@ -21,7 +21,7 @@ export interface ResearchSearchResult {
   query: string;
   summary: string;
   citations: VerifiedCitation[];
-  routeSource: 'omniroute' | 'gemini-grounding' | 'bing-rss' | 'local-safe';
+  routeSource: 'tavily' | 'omniroute' | 'gemini-grounding' | 'bing-rss' | 'local-safe';
   relevantCitationCount?: number;
 }
 
@@ -154,6 +154,134 @@ export function parseBingRssItems(xml: string, limit = 5): BingRssItem[] {
   return items;
 }
 
+
+async function summarizeSearchItems(params: {
+  userId?: string;
+  query: string;
+  items: Array<{ title: string; url: string; snippet: string }>;
+  logTag: string;
+}): Promise<string> {
+  let summary = '';
+  try {
+    const sourceList = params.items
+      .map((item, i) => `[${i + 1}] ${item.title} (${extractDomain(item.url)})\n${item.snippet}`)
+      .join('\n\n');
+    const completion = await generateChatCompletion({
+      userId: params.userId,
+      prompt:
+        `Susun ringkasan riset web dalam Bahasa Indonesia untuk pertanyaan: "${params.query}".\n` +
+        `Gunakan HANYA sumber berikut, jangan menambah fakta di luar sumber. ` +
+        `Tulis poin-poin temuan utama dan sebut nomor sumber seperti [1] di tiap poin.\n\n${sourceList}`,
+      comboTier: 'combo-structured',
+    });
+    summary = (completion.text ?? '').trim();
+    if (completion.routeSource === 'local-safe') summary = '';
+  } catch (err) {
+    console.warn('[%s] summarizer failed reason=%s', params.logTag, sanitizeLogError(err));
+    summary = '';
+  }
+  if (!summary) {
+    summary =
+      `Hasil pencarian web untuk **"${params.query}"**:\n\n` +
+      params.items
+        .map(
+          (item, i) =>
+            `${i + 1}. **${item.title}** (${extractDomain(item.url)})` +
+            (item.snippet ? `\n   ${item.snippet}` : '')
+        )
+        .join('\n');
+  }
+  return summary;
+}
+
+async function runTavilyResearch(params: {
+  userId?: string;
+  query: string;
+  start: number;
+}): Promise<ResearchSearchResult | null> {
+  const apiKey = serverConfig.tavilyApiKey;
+  if (!apiKey) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const searchQuery = simplifyResearchQuery(params.query) || params.query;
+    const res = await fetch('https://api.tavily.com/search', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        query: searchQuery,
+        search_depth: 'basic',
+        max_results: 5,
+        include_answer: false,
+      }),
+    });
+    if (!res.ok) {
+      console.warn('[tavily] http failure status=%d', res.status);
+      return null;
+    }
+    const json = (await res.json()) as {
+      results?: Array<{ title?: string; url?: string; content?: string }>;
+    };
+    const seen = new Set<string>();
+    const items = (json.results ?? [])
+      .filter((r) => typeof r.url === 'string' && /^https?:\/\//i.test(r.url) && !seen.has(r.url))
+      .map((r) => {
+        seen.add(r.url!);
+        return {
+          title: (r.title || extractDomain(r.url!)).trim(),
+          url: r.url!.trim(),
+          snippet: (r.content || '').trim(),
+        };
+      })
+      .slice(0, 5);
+    if (items.length === 0) {
+      console.warn('[tavily] empty results');
+      return null;
+    }
+    const citations: VerifiedCitation[] = items.map((item) => ({
+      title: item.title,
+      url: item.url,
+      domain: extractDomain(item.url),
+      snippet: item.snippet || 'Sumber dari hasil pencarian web.',
+      verified: true,
+    }));
+    const relevantCitationCount = countRelevantCitations(params.query, citations);
+    if (relevantCitationCount === 0) {
+      console.warn('[tavily] irrelevant citations count=%d relevant=0', citations.length);
+      return null;
+    }
+    const summary = await summarizeSearchItems({
+      userId: params.userId,
+      query: params.query,
+      items,
+      logTag: 'tavily',
+    });
+    await dataStore.addAuditLog({
+      user_id: params.userId ?? null,
+      job_id: null,
+      operation: 'research.search',
+      route_source: 'tavily',
+      model_name: 'tavily-search-basic',
+      latency_ms: Date.now() - params.start,
+      status: 'ok',
+      error_code: null,
+    });
+    return { query: params.query, summary, citations, routeSource: 'tavily', relevantCitationCount };
+  } catch (err) {
+    console.warn(
+      '[tavily] request error reason=%s',
+      controller.signal.aborted ? 'TIMEOUT after 10000ms' : sanitizeLogError(err)
+    );
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function runBingRssResearch(params: {
   userId?: string;
   query: string;
@@ -194,36 +322,12 @@ async function runBingRssResearch(params: {
       return null;
     }
 
-    let summary = '';
-    try {
-      const sourceList = items
-        .map((item, i) => `[${i + 1}] ${item.title} (${extractDomain(item.url)})\n${item.snippet}`)
-        .join('\n\n');
-      const completion = await generateChatCompletion({
-        userId: params.userId,
-        prompt:
-          `Susun ringkasan riset web dalam Bahasa Indonesia untuk pertanyaan: "${params.query}".\n` +
-          `Gunakan HANYA sumber berikut, jangan menambah fakta di luar sumber. ` +
-          `Tulis poin-poin temuan utama dan sebut nomor sumber seperti [1] di tiap poin.\n\n${sourceList}`,
-        comboTier: 'combo-structured',
-      });
-      summary = (completion.text ?? '').trim();
-      if (completion.routeSource === 'local-safe') summary = '';
-    } catch (err) {
-      console.warn('[bing-rss] summarizer failed reason=%s', sanitizeLogError(err));
-      summary = '';
-    }
-    if (!summary) {
-      summary =
-        `Hasil pencarian web untuk **"${params.query}"**:\n\n` +
-        items
-          .map(
-            (item, i) =>
-              `${i + 1}. **${item.title}** (${extractDomain(item.url)})` +
-              (item.snippet ? `\n   ${item.snippet}` : '')
-          )
-          .join('\n');
-    }
+    const summary = await summarizeSearchItems({
+      userId: params.userId,
+      query: params.query,
+      items,
+      logTag: 'bing-rss',
+    });
 
     await dataStore.addAuditLog({
       user_id: params.userId ?? null,
@@ -254,7 +358,16 @@ export async function runLiveWebResearch(params: {
   const start = Date.now();
   const cleanQuery = params.query.trim();
 
-  // 1. Try OmniRoute web search endpoint if configured (strictly <= 5s timeout)
+  // 1. Tavily Search API (provider pencarian utama bila TAVILY_API_KEY ada;
+  //    free tier Researcher 1.000 kredit/bulan, search basic 1 kredit)
+  const tavilyResult = await runTavilyResearch({
+    userId: params.userId,
+    query: cleanQuery,
+    start,
+  });
+  if (tavilyResult) return tavilyResult;
+
+  // 2. Try OmniRoute web search endpoint if configured (strictly <= 5s timeout)
   if (serverConfig.omniRouteEnabled && serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey) {
     const controller = new AbortController();
     const timeoutMs = Math.min(OMNIROUTE_MAX_TIMEOUT_MS, serverConfig.omniRouteTimeoutMs);
@@ -331,7 +444,7 @@ export async function runLiveWebResearch(params: {
     }
   }
 
-  // 2. Try Gemini server-side Google Search grounding across valid free-tier models
+  // 3. Try Gemini server-side Google Search grounding across valid free-tier models
   const geminiKey = serverConfig.geminiApiKey;
   if (geminiKey) {
     const ai = new GoogleGenAI({
@@ -425,7 +538,7 @@ export async function runLiveWebResearch(params: {
     }
   }
 
-  // 3. Keyless Bing RSS fallback (tanpa API key) + ringkasan dari hasil nyata
+  // 4. Keyless Bing RSS fallback (tanpa API key) + ringkasan dari hasil nyata
   const bingResult = await runBingRssResearch({
     userId: params.userId,
     query: cleanQuery,
