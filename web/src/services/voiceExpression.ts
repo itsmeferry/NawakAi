@@ -421,6 +421,15 @@ export function chunkSubtitle(text: string, maxWords = 7): string[] {
   return chunks.map((c) => c.join(' '));
 }
 
+/** Kelas ukuran headline subtitle: chunk panjang turun satu tingkat agar tidak 3 baris penuh. */
+export function subtitleHeadlineSizeClass(chunk: string): 'size-xl' | 'size-l' | 'size-m' {
+  const clean = chunk.replace(/\s+/g, ' ').trim();
+  const words = clean ? clean.split(' ').length : 0;
+  if (words >= 7 || clean.length > 44) return 'size-m';
+  if (words <= 4 && clean.length <= 28) return 'size-xl';
+  return 'size-l';
+}
+
 /** Indeks chunk subtitle untuk posisi kata global (karaoke sinkron audio). */
 export function subtitleChunkIndexForWord(chunks: string[], wordIdx: number): number {
   if (!chunks.length) return 0;

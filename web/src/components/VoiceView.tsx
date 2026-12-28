@@ -74,7 +74,7 @@ import {
 import { CameraCaptureModal } from './CameraCaptureModal';
 import { VoiceCalibrationDrawer } from './VoiceCalibrationDrawer';
 import { VoiceOrb } from './VoiceOrb';
-import { chunkSubtitle, deriveVoiceThemeVars, detectVoiceIntent, resolveVoicePalette, stageWordDelayMs, subtitleChunkIndexForWord, thinkingChain, voiceGreeting, type ThinkingStep } from '../services/voiceExpression';
+import { chunkSubtitle, deriveVoiceThemeVars, detectVoiceIntent, resolveVoicePalette, stageWordDelayMs, subtitleChunkIndexForWord, subtitleHeadlineSizeClass, thinkingChain, voiceGreeting, type ThinkingStep } from '../services/voiceExpression';
 import { voiceCombo } from '../services/voiceCharacters';
 import { VoiceSettingsModal } from './VoiceSettingsSheet';
 
@@ -1887,7 +1887,7 @@ export const VoiceView: React.FC = () => {
                   aria-label={isEn ? 'Toggle full transcript' : 'Tampilkan atau sembunyikan transkrip lengkap'}
                   className="touch-manipulation block w-full bg-transparent border-0 p-0 cursor-pointer"
                 >
-                  <div className="nv14-teleprompter">
+                  <div className="nv14-teleprompter" data-has-prev={telePrevCue ? 'yes' : 'no'}>
                     {telePrevCue && (
                       <p key={`prev-${telePrevCue.key}`} className="nv14-cue-prev" aria-hidden="true">
                         <span className="nv14-cue-prev-tag">{telePrevCue.speaker}</span>
@@ -1896,7 +1896,7 @@ export const VoiceView: React.FC = () => {
                     )}
                     <h1
                       key={`${safeChunkIdx}-${stageChunk}`}
-                      className={`nv14-headline chunk-in ${stageChunkWords.length <= 4 ? 'size-xl' : 'size-l'}`}
+                      className={`nv14-headline chunk-in ${subtitleHeadlineSizeClass(stageChunk)}`}
                     >
                       {stageChunkWords.map((word, j) => {
                         const gIdx = stageChunkWordOffset + j;
