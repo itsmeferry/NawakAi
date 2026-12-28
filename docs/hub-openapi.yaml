@@ -3,7 +3,7 @@ info:
   title: NawakAi Hub
   version: v1
   description: >
-    Pintu aplikasi eksternal ke NawakAi master (fase 0 chat + stream, fase 1b research).
+    Pintu aplikasi eksternal ke NawakAi master (fase 0 chat + stream, fase 1b research, fase 2b selected_records charge 3).
     Kontrak lengkap di docs/hub-contract.md.
 servers:
   - url: https://nawakai.onrender.com/hub/v1
@@ -43,7 +43,7 @@ paths:
         '502': { $ref: '#/components/responses/HubError' }
   /chat:
     post:
-      summary: Chat hub (scope chat)
+      summary: Chat hub (scope chat; konteks selected_records charge 3)
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -278,6 +278,7 @@ components:
           type: object
           properties:
             surface: { type: string }
+            context_kind: { type: string, enum: [selected_records] }
             charged: { type: integer }
             day: { type: string }
             quota:
