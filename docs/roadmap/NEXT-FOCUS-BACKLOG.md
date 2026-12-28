@@ -8,7 +8,7 @@ Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.12.0-rc / Build 1
 - Mesin penalaran bertingkat aktif: `fast_agent` (Mode Cepat), `thinking_agent` (Mode Berpikir, `@Berpikir`), `agentic_full` (Mode Agentik), dengan skill registry tunggal, verifier terstruktur, dan eval per intent/mode.
 - Memori pribadi **opt-in** aktif (toggle Privasi, mati secara bawaan); migrasi Supabase `005_user_memory.sql` sudah dijalankan owner.
 - Gambar aktif via Cloudflare Workers AI (fallback Gemini/OpenAI); riset web aktif dengan sitasi (fallback Bing RSS locale Indonesia).
-- Routing chat otomatis **Groq → Gemini → OpenRouter → OpenAI** dengan circuit breaker; OmniRoute nonaktif kecuali `OMNIROUTE_ENABLED=true`.
+- Routing chat otomatis **Groq → Gemini → OpenRouter → Requesty → OpenAI** dengan circuit breaker (Requesty free-only, aktif setelah `REQUESTY_API_KEY` diisi di server); OmniRoute nonaktif kecuali `OMNIROUTE_ENABLED=true`.
 - Login Firebase live di project `nawakai-app` (Email/Password, Google native, multi-akun, AppLock); katalog 16 skill + 10 `@skill`, backtest harian + golden dataset 81 kasus.
 - `@BuatVideo` belum punya provider render (blueprint saja); adapter fal/Replicate siap, menunggu keputusan dana/provider owner.
 

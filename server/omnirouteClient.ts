@@ -146,6 +146,7 @@ export interface OmniChatResult {
   routeSource:
     | 'groq'
     | 'openrouter'
+    | 'requesty'
     | 'omniroute'
     | 'gemini-fallback'
     | 'openai-fallback'
@@ -159,23 +160,25 @@ export interface OmniChatResult {
 export type LlmProvider =
   | 'groq'
   | 'openrouter'
+  | 'requesty'
   | 'omniroute'
   | 'gemini-fallback'
   | 'openai-fallback';
 
 /** Nama provider yang tampil di diagnostics/prioritas router. */
-export type LlmRouterProvider = 'groq' | 'gemini' | 'openrouter' | 'openai' | 'omniroute';
+export type LlmRouterProvider = 'groq' | 'gemini' | 'openrouter' | 'requesty' | 'openai' | 'omniroute';
 
 const AUTO_PROVIDER_PRIORITY: LlmRouterProvider[] = [
   'groq',
   'gemini',
   'openrouter',
+  'requesty',
   'openai',
   'omniroute',
 ];
 
 /**
- * Urutan prioritas aktif. "auto": Groq -> Gemini -> OpenRouter -> OpenAI ->
+ * Urutan prioritas aktif. "auto": Groq -> Gemini -> OpenRouter -> Requesty -> OpenAI ->
  * OmniRoute. Provider utama eksplisit naik ke depan, sisanya tetap jadi
  * fallback berurutan. OmniRoute hanya masuk daftar bila diaktifkan
  * (OMNIROUTE_ENABLED=true + base URL terisi); selain itu dilewati total.
@@ -200,6 +203,7 @@ export interface LlmDiagnosticSnapshot {
   lastOpenAiErrorCode: string | null;
   lastGroqErrorCode: string | null;
   lastOpenRouterErrorCode: string | null;
+  lastRequestyErrorCode: string | null;
   lastSuccessProvider: LlmProvider | null;
   lastSuccessModel: string | null;
   lastSuccessAt: string | null;
@@ -216,6 +220,7 @@ const llmDiagnostics: LlmDiagnosticSnapshot = {
   lastOpenAiErrorCode: null,
   lastGroqErrorCode: null,
   lastOpenRouterErrorCode: null,
+  lastRequestyErrorCode: null,
   lastSuccessProvider: null,
   lastSuccessModel: null,
   lastSuccessAt: null,
@@ -236,6 +241,7 @@ export function resetLlmDiagnostics(): void {
   llmDiagnostics.lastOpenAiErrorCode = null;
   llmDiagnostics.lastGroqErrorCode = null;
   llmDiagnostics.lastOpenRouterErrorCode = null;
+  llmDiagnostics.lastRequestyErrorCode = null;
   resetProviderCircuitBreakers();
   llmDiagnostics.lastSuccessProvider = null;
   llmDiagnostics.lastSuccessModel = null;
@@ -355,6 +361,7 @@ export function getProviderCooldowns(
     groq: 'groq',
     gemini: 'gemini-fallback',
     openrouter: 'openrouter',
+    requesty: 'requesty',
     openai: 'openai-fallback',
     omniroute: 'omniroute',
   };
@@ -541,6 +548,7 @@ export function getModelHealthStatuses(now: number = Date.now()): ModelHealthSta
     ['groq', 'groq', serverConfig.groqModels],
     ['gemini', 'gemini-fallback', serverConfig.geminiFallbackModels],
     ['openrouter', 'openrouter', serverConfig.openRouterModels],
+    ['requesty', 'requesty', serverConfig.requestyModels],
     ['openai', 'openai-fallback', serverConfig.openaiFallbackModels],
   ];
   if (serverConfig.omniRouteEnabled) {
@@ -654,6 +662,8 @@ export function recordLlmDiagnosticError(
     llmDiagnostics.lastGroqErrorCode = code;
   } else if (provider === 'openrouter') {
     llmDiagnostics.lastOpenRouterErrorCode = code;
+  } else if (provider === 'requesty') {
+    llmDiagnostics.lastRequestyErrorCode = code;
   } else {
     llmDiagnostics.lastOpenAiErrorCode = code;
   }
@@ -827,7 +837,7 @@ interface OpenAiCompatibleParams {
 }
 
 /**
- * Adapter OpenAI-compatible bersama untuk Groq, OpenRouter, OpenAI, dan
+ * Adapter OpenAI-compatible bersama untuk Groq, OpenRouter, Requesty, OpenAI, dan
  * OmniRoute. Menghormati circuit breaker per provider+model: provider
  * cooldown (kredensial) atau semua model cooldown = dilewati tanpa fetch;
  * model yang gagal cooldown sendiri, model berikutnya tetap dicoba.
@@ -1051,6 +1061,30 @@ export async function callOpenRouterChatCompletion(params: {
   });
 }
 
+export async function callRequestyChatCompletion(params: {
+  messages: LlmMessage[];
+  temperature: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  responseFormatJson?: boolean;
+}): Promise<LlmAttemptResult> {
+  // Free-only: model dibatasi allowlist aman di config; tanpa
+  // REQUESTY_API_KEY adapter bersama mengembalikan NOT_CONFIGURED
+  // tanpa fetch, jadi provider ini nonaktif sampai owner mengisi key.
+  return callOpenAiCompatibleChatCompletion({
+    provider: 'requesty',
+    label: 'requesty',
+    baseUrl: serverConfig.requestyBaseUrl,
+    apiKey: serverConfig.requestyApiKey,
+    models: serverConfig.requestyModels,
+    messages: params.messages,
+    temperature: params.temperature,
+    timeoutMs: Math.max(2000, Math.min(30000, params.timeoutMs ?? 12000)),
+    signal: params.signal,
+    responseFormatJson: params.responseFormatJson,
+  });
+}
+
 export async function callOmniRouteChatCompletion(params: {
   messages: LlmMessage[];
   temperature: number;
@@ -1225,7 +1259,7 @@ export async function generateChatCompletion(params: {
   };
 
   const tryOpenAiCompatible = (
-    provider: 'groq' | 'openrouter' | 'openai-fallback',
+    provider: 'groq' | 'openrouter' | 'requesty' | 'openai-fallback',
     label: string,
     call: () => Promise<LlmAttemptResult>,
     configured: boolean,
@@ -1270,6 +1304,18 @@ export async function generateChatCompletion(params: {
       Boolean(serverConfig.openRouterApiKey),
       serverConfig.openRouterModels[0]
     ),
+    requesty: tryOpenAiCompatible(
+      'requesty',
+      'Requesty',
+      () =>
+        callRequestyChatCompletion({
+          messages,
+          temperature,
+          timeoutMs: structured ? 24000 : 12000,
+        }),
+      Boolean(serverConfig.requestyApiKey),
+      serverConfig.requestyModels[0]
+    ),
     openai: tryOpenAiCompatible(
       'openai-fallback',
       'OpenAI',
@@ -1286,7 +1332,7 @@ export async function generateChatCompletion(params: {
   };
 
   // Teks saja: urutan prioritas router (auto: Groq -> Gemini -> OpenRouter
-  // -> OpenAI -> OmniRoute hanya bila diaktifkan). Groq/OpenRouter menerima
+  // -> Requesty -> OpenAI -> OmniRoute hanya bila diaktifkan). Groq/OpenRouter/Requesty menerima
   // pesan teks saja.
   // Dengan gambar: Gemini (vision terbukti) -> OpenAI (image_url) ->
   // OmniRoute (content parts, hanya bila diaktifkan) terakhir, agar model
@@ -1314,7 +1360,7 @@ export async function generateChatCompletion(params: {
 
 /**
  * Streaming delta nyata mengikuti prioritas router yang sama
- * (auto: Groq -> Gemini -> OpenRouter -> OpenAI -> OmniRoute bila aktif).
+ * (auto: Groq -> Gemini -> OpenRouter -> Requesty -> OpenAI -> OmniRoute bila aktif).
  * Provider pertama yang mengirim delta menang; kegagalan sebelum delta
  * pertama jatuh ke provider berikutnya, kegagalan di tengah stream
  * menghentikan (tidak mengulang jawaban dari awal). Dipakai NawakVoice
@@ -1454,6 +1500,7 @@ export async function generateChatCompletionStream(
     groq: async () => { const r = await streamOpenAiCompatible({ provider: 'groq', label: 'groq', baseUrl: serverConfig.groqBaseUrl, apiKey: serverConfig.groqApiKey, models: serverConfig.groqModels }); return r && { ...r, routeSource: 'groq' as const }; },
     gemini: async () => { const r = await streamGemini(); return r && { ...r, routeSource: 'gemini-fallback' as const }; },
     openrouter: async () => { const r = await streamOpenAiCompatible({ provider: 'openrouter', label: 'openrouter', baseUrl: serverConfig.openRouterBaseUrl, apiKey: serverConfig.openRouterApiKey, models: serverConfig.openRouterModels, extraHeaders: { 'HTTP-Referer': serverConfig.appUrl, 'X-Title': 'NawakAi' } }); return r && { ...r, routeSource: 'openrouter' as const }; },
+    requesty: async () => { const r = await streamOpenAiCompatible({ provider: 'requesty', label: 'requesty', baseUrl: serverConfig.requestyBaseUrl, apiKey: serverConfig.requestyApiKey, models: serverConfig.requestyModels }); return r && { ...r, routeSource: 'requesty' as const }; },
     openai: async () => { const r = await streamOpenAiCompatible({ provider: 'openai-fallback', label: 'openai', baseUrl: serverConfig.openaiBaseUrl, apiKey: serverConfig.openaiApiKey, models: serverConfig.openaiFallbackModels }); return r && { ...r, routeSource: 'openai-fallback' as const }; },
     omniroute: async () => {
       if (!serverConfig.omniRouteEnabled) return null;

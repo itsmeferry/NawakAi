@@ -26,6 +26,7 @@ export type LlmPrimaryProvider =
   | 'groq'
   | 'gemini'
   | 'openrouter'
+  | 'requesty'
   | 'openai'
   | 'omniroute';
 
@@ -46,11 +47,36 @@ export const DEFAULT_OPENROUTER_MODELS = [
   'recursive/flint-v1.1:free',
 ] as const;
 
+export const DEFAULT_REQUESTY_BASE_URL = 'https://router.requesty.ai/v1';
+// Requesty free-only: hanya model free yang katalognya menandai TIDAK
+// dipakai training yang boleh masuk (terverifikasi 2026-12-26). Tiga
+// model free NVIDIA di katalog yang sama berlabel training-permitted,
+// jadi sengaja tidak dimasukkan. REQUESTY_MODELS hanya boleh memilih
+// dari allowlist ini; nilai lain diabaikan agar tidak diam-diam memakai
+// model berbayar atau yang melatih dari data pengguna.
+export const SAFE_REQUESTY_MODELS = ['google/gemma-4-31b-it'] as const;
+
+export function resolveRequestyModels(raw?: string): string[] {
+  const requested = parseModelList(raw, SAFE_REQUESTY_MODELS);
+  const allowed = requested.filter((m) =>
+    (SAFE_REQUESTY_MODELS as readonly string[]).includes(m)
+  );
+  const rejected = requested.filter((m) => !allowed.includes(m));
+  if (rejected.length > 0) {
+    console.warn(
+      '[config] Mengabaikan REQUESTY_MODELS di luar allowlist free-aman: %s',
+      rejected.join(',')
+    );
+  }
+  return allowed.length > 0 ? allowed : [...SAFE_REQUESTY_MODELS];
+}
+
 export function resolveLlmPrimaryProvider(raw?: string): LlmPrimaryProvider {
   const candidate = (raw ?? '').trim().toLowerCase();
   return candidate === 'groq' ||
     candidate === 'gemini' ||
     candidate === 'openrouter' ||
+    candidate === 'requesty' ||
     candidate === 'openai' ||
     candidate === 'omniroute'
     ? candidate
@@ -248,6 +274,18 @@ export const serverConfig = {
   get openRouterModels(): string[] {
     return parseModelList(process.env.OPENROUTER_MODELS, DEFAULT_OPENROUTER_MODELS);
   },
+  // Kunci Requesty hanya dibaca di server; tanpa kunci provider ini
+  // nonaktif dan dilewati router (belum live sampai owner mengisinya).
+  get requestyApiKey(): string | null {
+    const key = process.env.REQUESTY_API_KEY?.trim();
+    return key ? key : null;
+  },
+  get requestyBaseUrl(): string {
+    return getEnv('REQUESTY_BASE_URL', DEFAULT_REQUESTY_BASE_URL).replace(/\/+$/, '');
+  },
+  get requestyModels(): string[] {
+    return resolveRequestyModels(process.env.REQUESTY_MODELS);
+  },
 
   supabaseUrl: getEnv('SUPABASE_URL', '').replace(/\/+$/, ''),
   supabaseServiceRoleKey: getEnv('SUPABASE_SERVICE_ROLE_KEY', ''),
@@ -289,6 +327,10 @@ export function hasGroqConfig(): boolean {
 
 export function hasOpenRouterConfig(): boolean {
   return Boolean(serverConfig.openRouterApiKey);
+}
+
+export function hasRequestyConfig(): boolean {
+  return Boolean(serverConfig.requestyApiKey);
 }
 
 export function hasOpenAiFallbackConfig(): boolean {
