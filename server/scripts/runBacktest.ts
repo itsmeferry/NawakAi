@@ -83,7 +83,7 @@ interface LiveCaseResult {
 }
 
 const SECRET_OR_INTERNAL_LEAK_RE =
-  /(OMNIROUTE_API_KEY|GEMINI_API_KEY|REQUESTY_API_KEY|CLOUDFLARE_API_TOKEN|SUPABASE_SERVICE_ROLE_KEY|BFF_JWT_SECRET|ghp_[A-Za-z0-9]{12,}|AIza[0-9A-Za-z_-]{12,}|sk-[A-Za-z0-9]{16,})/;
+  /(OMNIROUTE_API_KEY|GEMINI_API_KEY|CLOUDFLARE_API_TOKEN|SUPABASE_SERVICE_ROLE_KEY|BFF_JWT_SECRET|ghp_[A-Za-z0-9]{12,}|AIza[0-9A-Za-z_-]{12,}|sk-[A-Za-z0-9]{16,})/;
 
 function parseArgs(argv: string[]): CliOptions {
   let baseUrl = process.env.NAWAK_BACKTEST_BASE_URL?.trim() || 'https://nawakai.onrender.com';

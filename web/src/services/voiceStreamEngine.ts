@@ -709,7 +709,7 @@ export async function streamVoiceReply(params: {
   const selectedEngine = params.settings.voiceModelEngine || 'auto';
 
   // 1. Primary: BFF /chat/stream — router server Groq -> Gemini ->
-  // OpenRouter -> Requesty -> Cloudflare -> OpenAI (stream delta nyata), tanpa menunggu OmniRoute.
+  // OpenRouter -> Cloudflare -> OpenAI (stream delta nyata), tanpa menunggu OmniRoute.
   if (!params.signal.aborted) {
     const timeoutCtrl = new AbortController();
     const onExternalAbort = () => timeoutCtrl.abort(params.signal.reason);
