@@ -118,7 +118,7 @@ export function estimateCostUsd(
   outputTokens: number
 ): { costUsd: number | null; note: string } {
   const p = provider.toLowerCase();
-  if (['groq', 'gemini', 'gemini-fallback', 'openrouter', 'cloudflare', 'local-safe', 'omniroute'].includes(p)) {
+  if (['groq', 'gemini', 'gemini-fallback', 'openrouter', 'cloudflare', 'zai', 'local-safe', 'omniroute'].includes(p)) {
     return { costUsd: 0, note: 'tier gratis provider, tanpa biaya per token' };
   }
   if ((p === 'openai' || p === 'openai-fallback') && (model ?? '').includes('gpt-4o-mini')) {

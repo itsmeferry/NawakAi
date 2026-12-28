@@ -5,6 +5,7 @@ import {
   callOmniRouteChatCompletion,
   callOpenAiChatCompletion,
   callOpenRouterChatCompletion,
+  callZaiChatCompletion,
   classifyLlmErrorCode,
   extractHttpStatus,
   getProviderCooldownRemainingMs,
@@ -34,6 +35,7 @@ export const PLANNER_TIMEOUTS_MS = {
   gemini: 6000,
   openrouter: 5000,
   cloudflare: 4000,
+  zai: 4000,
   openai: 4000,
 } as const;
 export const PLANNER_TOTAL_BUDGET_MS = 6000;
@@ -653,7 +655,7 @@ async function runLlmPlannerWithBudget(
   const errorParts: string[] = [];
 
   // Planner mengikuti prioritas router yang sama dengan chat (auto: Groq ->
-  // Gemini -> OpenRouter -> Cloudflare -> OpenAI -> OmniRoute hanya bila diaktifkan),
+  // Gemini -> OpenRouter -> Cloudflare -> Z.ai -> OpenAI -> OmniRoute hanya bila diaktifkan),
   // sehingga tidak ada lagi penantian OmniRoute 503 di jalur planner.
   const plannerMessages = [
     {
@@ -668,12 +670,12 @@ async function runLlmPlannerWithBudget(
     text: string | null;
     model: string | null;
     errorSummary: string | null;
-    diagnosticProvider: 'groq' | 'openrouter' | 'cloudflare' | 'omniroute' | 'gemini-fallback' | 'openai-fallback';
+    diagnosticProvider: 'groq' | 'openrouter' | 'cloudflare' | 'zai' | 'omniroute' | 'gemini-fallback' | 'openai-fallback';
   }>;
 
   const compatibleAttempt = (
     label: string,
-    diagnosticProvider: 'groq' | 'openrouter' | 'cloudflare' | 'omniroute' | 'openai-fallback',
+    diagnosticProvider: 'groq' | 'openrouter' | 'cloudflare' | 'zai' | 'omniroute' | 'openai-fallback',
     configured: boolean,
     fallbackModel: string,
     call: () => Promise<{ ok: boolean; text?: string; model?: string; errorSummary?: string }>
@@ -762,6 +764,19 @@ async function runLlmPlannerWithBudget(
         callCloudflareChatCompletion({
           temperature: 0.15,
           timeoutMs: PLANNER_TIMEOUTS_MS.cloudflare,
+          responseFormatJson: true,
+          messages: plannerMessages,
+        })
+    ),
+    zai: compatibleAttempt(
+      'zai',
+      'zai',
+      Boolean(serverConfig.zaiApiKey),
+      serverConfig.zaiModels[0],
+      () =>
+        callZaiChatCompletion({
+          temperature: 0.15,
+          timeoutMs: PLANNER_TIMEOUTS_MS.zai,
           responseFormatJson: true,
           messages: plannerMessages,
         })

@@ -2,6 +2,8 @@ import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   hasCloudflareTextConfig,
+  hasZaiConfig,
+  resolveZaiModels,
   parseModelList,
   resolveCloudflareTextModels,
   resolveLlmPrimaryProvider,
@@ -13,6 +15,7 @@ import {
   callGroqChatCompletion,
   callOmniRouteChatCompletion,
   callOpenRouterChatCompletion,
+  callZaiChatCompletion,
   generateChatCompletionStream,
   getLlmDiagnostics,
   cooldownMsForFailure,
@@ -46,6 +49,9 @@ const ENV_KEYS = [
   'CLOUDFLARE_ACCOUNT_ID',
   'CLOUDFLARE_API_TOKEN',
   'CLOUDFLARE_TEXT_MODEL',
+  'ZAI_API_KEY',
+  'ZAI_BASE_URL',
+  'ZAI_MODELS',
   'GEMINI_API_KEY',
   'OPENAI_API_KEY',
 ] as const;
@@ -75,6 +81,7 @@ describe('LLM router config defaults', () => {
     assert.equal(resolveLlmPrimaryProvider('Groq'), 'groq');
     assert.equal(resolveLlmPrimaryProvider('requesty'), 'auto');
     assert.equal(resolveLlmPrimaryProvider('cloudflare'), 'cloudflare');
+    assert.equal(resolveLlmPrimaryProvider('zai'), 'zai');
     assert.equal(serverConfig.llmPrimaryProvider, 'auto');
     assert.equal(serverConfig.omniRouteEnabled, false);
     assert.equal(resolveOmniRouteEnabled(undefined, 'https://omni.test/v1'), false);
@@ -106,11 +113,11 @@ describe('LLM router config defaults', () => {
 });
 
 describe('LLM provider priority', () => {
-  it('auto priority is Groq -> Gemini -> OpenRouter -> Cloudflare -> OpenAI, OmniRoute skipped when disabled', () => {
+  it('auto priority is Groq -> Gemini -> OpenRouter -> Cloudflare -> Z.ai -> OpenAI, OmniRoute skipped when disabled', () => {
     clearProviderEnv();
     process.env.OMNIROUTE_BASE_URL = 'https://omniroute.test/v1';
     process.env.OMNIROUTE_API_KEY = 'sk-omni-test';
-    assert.deepEqual(resolveLlmProviderPriority(), ['groq', 'gemini', 'openrouter', 'cloudflare', 'openai']);
+    assert.deepEqual(resolveLlmProviderPriority(), ['groq', 'gemini', 'openrouter', 'cloudflare', 'zai', 'openai']);
   });
 
   it('OmniRoute joins last only when explicitly enabled', () => {
@@ -122,6 +129,7 @@ describe('LLM provider priority', () => {
       'gemini',
       'openrouter',
       'cloudflare',
+      'zai',
       'openai',
       'omniroute',
     ]);
@@ -130,10 +138,10 @@ describe('LLM provider priority', () => {
   it('explicit primary provider goes first, rest stay as ordered fallback', () => {
     clearProviderEnv();
     process.env.LLM_PRIMARY_PROVIDER = 'openrouter';
-    assert.deepEqual(resolveLlmProviderPriority(), ['openrouter', 'groq', 'gemini', 'cloudflare', 'openai']);
+    assert.deepEqual(resolveLlmProviderPriority(), ['openrouter', 'groq', 'gemini', 'cloudflare', 'zai', 'openai']);
     process.env.LLM_PRIMARY_PROVIDER = 'omniroute';
     // OmniRoute tetap dilewati total selama belum diaktifkan.
-    assert.deepEqual(resolveLlmProviderPriority(), ['groq', 'gemini', 'openrouter', 'cloudflare', 'openai']);
+    assert.deepEqual(resolveLlmProviderPriority(), ['groq', 'gemini', 'openrouter', 'cloudflare', 'zai', 'openai']);
   });
 
   it('skips OmniRoute entirely (no fetch) when disabled, even with key+base set', async () => {
@@ -441,6 +449,7 @@ describe('Cloudflare Workers AI text provider', () => {
       'groq',
       'gemini',
       'openrouter',
+      'zai',
       'openai',
     ]);
     process.env.CLOUDFLARE_ACCOUNT_ID = 'acct-test-123';
@@ -513,6 +522,151 @@ describe('Cloudflare Workers AI text provider', () => {
     const deltas: string[] = [];
     const out = await generateChatCompletionStream({ prompt: 'Halo' }, (d) => deltas.push(d));
     assert.equal(out.routeSource, 'cloudflare');
+    assert.equal(out.text, 'Halo');
+    assert.deepEqual(deltas, ['Ha', 'lo']);
+  });
+});
+
+describe('Z.ai GLM Flash text provider', () => {
+  it('default dua model gratis + allowlist menolak varian berbayar', () => {
+    clearProviderEnv();
+    assert.deepEqual(serverConfig.zaiModels, ['glm-4.7-flash', 'glm-4.5-flash']);
+    assert.equal(serverConfig.zaiBaseUrl, 'https://api.z.ai/api/paas/v4');
+    assert.equal(hasZaiConfig(), false);
+    assert.deepEqual(resolveZaiModels('glm-4.7,glm-4.7-flashx,glm-5.3-flash'), [
+      'glm-4.7-flash',
+      'glm-4.5-flash',
+    ]);
+    process.env.ZAI_MODELS = 'glm-4.5-flash,glm-4.7';
+    assert.deepEqual(serverConfig.zaiModels, ['glm-4.5-flash']);
+  });
+
+  it('tanpa ZAI_API_KEY nonaktif tanpa fetch, fallback lanjut ke OpenAI', async () => {
+    clearProviderEnv();
+    const direct = await callZaiChatCompletion({
+      messages: [{ role: 'user', content: 'halo' }],
+      temperature: 0.2,
+    });
+    assert.equal(direct.ok, false);
+    assert.equal(direct.errorCode, 'NOT_CONFIGURED');
+    process.env.OPENAI_API_KEY = 'sk-test-openai';
+    const urls: string[] = [];
+    globalThis.fetch = async (url) => {
+      urls.push(String(url));
+      return new Response(
+        JSON.stringify({ model: 'gpt-4o-mini', choices: [{ message: { content: 'dari OpenAI' } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+    const out = await generateChatCompletion({ prompt: 'Halo' });
+    assert.equal(out.routeSource, 'openai-fallback');
+    assert.deepEqual(urls, ['https://api.openai.com/v1/chat/completions']);
+  });
+
+  it('urutan fallback: Z.ai menjawab setelah Cloudflare gagal, OpenAI tidak disentuh', async () => {
+    clearProviderEnv();
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acct-test-123';
+    process.env.CLOUDFLARE_API_TOKEN = 'cf-test-token';
+    process.env.ZAI_API_KEY = 'zai-test-key';
+    process.env.OPENAI_API_KEY = 'sk-test-openai';
+    const urls: string[] = [];
+    const bodies: Array<Record<string, unknown>> = [];
+    globalThis.fetch = async (url, init) => {
+      urls.push(String(url));
+      bodies.push(JSON.parse(String((init as RequestInit).body)) as Record<string, unknown>);
+      if (String(url).includes('api.cloudflare.com')) {
+        return new Response('upstream error', { status: 503 });
+      }
+      return new Response(
+        JSON.stringify({
+          model: 'glm-4.7-flash',
+          choices: [{ message: { content: 'dari Z.ai' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+    const out = await generateChatCompletion({ prompt: 'Halo' });
+    assert.equal(out.routeSource, 'zai');
+    assert.equal(out.text, 'dari Z.ai');
+    assert.deepEqual(urls, [
+      'https://api.cloudflare.com/client/v4/accounts/acct-test-123/ai/v1/chat/completions',
+      'https://api.z.ai/api/paas/v4/chat/completions',
+    ]);
+    assert.equal(bodies[1].model, 'glm-4.7-flash');
+  });
+
+  it('LLM_PRIMARY_PROVIDER=zai menaikkan Z.ai ke depan untuk tes live', async () => {
+    clearProviderEnv();
+    process.env.LLM_PRIMARY_PROVIDER = 'zai';
+    assert.deepEqual(resolveLlmProviderPriority(), [
+      'zai',
+      'groq',
+      'gemini',
+      'openrouter',
+      'cloudflare',
+      'openai',
+    ]);
+    process.env.ZAI_API_KEY = 'zai-test-key';
+    process.env.GROQ_API_KEY = 'gsk-test';
+    const urls: string[] = [];
+    globalThis.fetch = async (url) => {
+      urls.push(String(url));
+      return new Response(
+        JSON.stringify({
+          model: 'glm-4.7-flash',
+          choices: [{ message: { content: 'forced' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+    const out = await generateChatCompletion({ prompt: 'Halo' });
+    assert.equal(out.routeSource, 'zai');
+    assert.deepEqual(urls, ['https://api.z.ai/api/paas/v4/chat/completions']);
+  });
+
+  it('401 meng-cooldown provider Z.ai 5 menit + diagnostics tanpa key', async () => {
+    clearProviderEnv();
+    process.env.ZAI_API_KEY = 'super-secret-zai-key';
+    let fetches = 0;
+    globalThis.fetch = async () => {
+      fetches += 1;
+      return new Response('unauthorized', { status: 401 });
+    };
+    const first = await callZaiChatCompletion({
+      messages: [{ role: 'user', content: 'halo' }],
+      temperature: 0.2,
+    });
+    assert.equal(first.ok, false);
+    assert.equal(first.errorCode, 'HTTP_401');
+    assert.equal(getProviderCooldownRemainingMs('zai') > 290_000, true);
+    assert.equal(getLlmDiagnostics().lastZaiErrorCode, 'HTTP_401');
+    const second = await callZaiChatCompletion({
+      messages: [{ role: 'user', content: 'halo lagi' }],
+      temperature: 0.2,
+    });
+    assert.equal(second.errorCode, 'COOLDOWN');
+    assert.equal(fetches, 1);
+    const health = getModelHealthStatuses().filter((m) => m.provider === 'zai');
+    assert.deepEqual(health.map((m) => m.model), ['glm-4.7-flash', 'glm-4.5-flash']);
+    const diagJson = JSON.stringify([getModelHealthStatuses(), getProviderCooldowns()]);
+    assert.equal(diagJson.includes('super-secret-zai-key'), false);
+  });
+
+  it('stream delta lewat Z.ai saat dipaksa jadi provider utama', async () => {
+    clearProviderEnv();
+    process.env.LLM_PRIMARY_PROVIDER = 'zai';
+    process.env.ZAI_API_KEY = 'zai-test-key';
+    globalThis.fetch = async (url) => {
+      assert.equal(String(url), 'https://api.z.ai/api/paas/v4/chat/completions');
+      const body =
+        'data: {"choices":[{"delta":{"content":"Ha"}}]}\n\n' +
+        'data: {"choices":[{"delta":{"content":"lo"}}]}\n\n' +
+        'data: [DONE]\n\n';
+      return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    };
+    const deltas: string[] = [];
+    const out = await generateChatCompletionStream({ prompt: 'Halo' }, (d) => deltas.push(d));
+    assert.equal(out.routeSource, 'zai');
     assert.equal(out.text, 'Halo');
     assert.deepEqual(deltas, ['Ha', 'lo']);
   });
