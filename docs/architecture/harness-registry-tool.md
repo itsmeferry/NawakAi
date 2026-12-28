@@ -1,4 +1,4 @@
-# Harness NawakAi — Registry Tool, Loop Tool Tier 3, Compaction Konteks (Tahap 1–3)
+# Harness NawakAi — Registry Tool, Loop Tool Tier 3, Compaction Konteks, Permission per Tool (Tahap 1–4)
 
 BFF NawakAi adalah harness-nya NawakAgent: model LLM adalah otaknya,
 sedangkan BFF menyediakan routing provider, konteks, memory opt-in,
@@ -90,8 +90,45 @@ kalimat bisa kehilangan detail halus yang tidak tertangkap pola
 itu. Ringkasan juga tidak disimpan persisten per percakapan —
 dihitung ulang dari history yang dikirim klien tiap request.
 
+## Tahap 4 — permission per tool di server
+
+`server/toolPermission.ts` menilai setiap tool registry sebelum
+executor jalan dengan aturan terurut action (id tool) + resource
+(konteks tier/role/tenant/surface) + effect `allow`/`ask`/`deny`;
+aturan terakhir yang cocok menang. Defaultnya aman dan tidak
+permissive:
+
+| Tool | Default | Keterangan |
+|---|---|---|
+| `riset-web` | allow | Baca-saja; loop Tier 3 tahap 2 tidak berubah |
+| `buat-gambar` | ask | Berdampak, wajib persetujuan pengguna |
+| `buat-dokumen` | ask | Berdampak, wajib persetujuan pengguna |
+| `suara-tts` | ask | Berdampak (kuota suara), wajib persetujuan |
+| `skill-mention` | ask | Berdampak (kuota chat), wajib persetujuan |
+| `buat-video` | deny | Blueprint; tidak bisa dibuka aturan konteks mana pun |
+
+Aturan konteks bawaan: tamu (`guest`) ditolak tool berdampak, Tier
+0/1 ditolak tool berdampak lewat model, dan hub aplikasi eksternal
+ditolak tool berdampak sampai fase aksi disetujui per tenant dibuka
+(fondasi hub fase 3; belum ada aksi WargaKITA baru). Urutan eksekusi
+satu pintu di `executeTool`: permission → validasi skema → status
+executor → `guardCost`/kuota → executor. `deny` berhenti dengan error
+terstruktur tanpa executor jalan; `ask` berhenti dengan status
+approval-required terstruktur (tool, label, ringkasan dampak tanpa
+isi input/PII, kuota) yang bisa ditampilkan klien nanti; persetujuan
+yang sudah diberikan lewat gerbang Studio yang ada dihormati dan
+tidak diminta dobel. Tool `deny` juga tidak ditawarkan ke model di
+loop Tier 3. Diagnostics dan hub capabilities memuat efek permission
+efektif per tool secara aditif; kontrak hub fase 1/1b/2 tidak
+berubah. Trace loop tool mencatat keputusan permission (tool +
+effect, tanpa isi).
+
+Batas jujurnya: UI approval di klien/APK belum ada — status
+approval-required baru terstruktur di server dan menyusul di bump
+berikutnya. Executor gambar/dokumen/TTS/skill juga masih jalur lama;
+permission registry baru mengikat jalur yang melewati registry.
+
 ## Yang belum (tahap berikutnya)
-- **Tahap 4:** permission per tool dan approval keras di server.
 - **Tahap 5:** trace persisten dan accounting biaya per request.
 - **Tahap 6:** skill/@mention masuk registry yang sama sebagai tool.
 

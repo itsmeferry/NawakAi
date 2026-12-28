@@ -18,6 +18,7 @@ import {
   type LlmMessage,
   type ToolAwareCompletionResult,
 } from './omnirouteClient.ts';
+import { isToolOfferable, type ToolPermissionContext } from './toolPermission.ts';
 import {
   executeTool,
   getTool,
@@ -82,9 +83,13 @@ export interface ToolLoopDeps {
 }
 
 /** Skema function calling riset-web persis dari registry satu pintu. */
-export function researchFunctionTool(): LlmFunctionTool | null {
+export function researchFunctionTool(
+  permissionCtx: ToolPermissionContext = { tier: 'agentic_full' }
+): LlmFunctionTool | null {
   const tool = getTool(RESEARCH_TOOL_ID);
   if (!tool || tool.status !== 'aktif') return null;
+  // Tool deny tidak ditawarkan ke model sama sekali (tahap 4).
+  if (!isToolOfferable(tool, permissionCtx)) return null;
   return {
     type: 'function',
     function: {
@@ -156,6 +161,8 @@ export async function runResearchToolLoop(params: {
   prompt: string;
   userId: string;
   req?: ToolExecuteContext['req'];
+  /** Konteks permission tahap 4; bawaan Tier 3 Agentik. */
+  permission?: ToolPermissionContext;
   maxToolIterations?: number;
   totalTimeoutMs?: number;
   deps?: ToolLoopDeps;
@@ -182,7 +189,8 @@ export async function runResearchToolLoop(params: {
   let routeSource = 'local-safe';
   let model = 'offline-safe';
 
-  const functionTool = researchFunctionTool();
+  const permissionCtx: ToolPermissionContext = params.permission ?? { tier: 'agentic_full' };
+  const functionTool = researchFunctionTool(permissionCtx);
   if (!functionTool) {
     return {
       outcome: 'unavailable',
@@ -347,7 +355,7 @@ export async function runResearchToolLoop(params: {
       const executed = await execute(
         RESEARCH_TOOL_ID,
         input,
-        { req: params.req, userId: params.userId },
+        { req: params.req, userId: params.userId, permission: permissionCtx },
         deps.toolDeps ?? {}
       );
       if (!executed.ok) {
@@ -356,7 +364,7 @@ export async function runResearchToolLoop(params: {
           iteration,
           status: 'failed',
           durationMs: Math.max(0, now() - callStartedAt),
-          note: `Eksekusi tool gagal (${executed.error.code}).`,
+          note: `Eksekusi tool gagal (${executed.error.code}, permission ${executed.permission?.effect ?? 'allow'}).`,
         });
         if (executed.error.status === 429) {
           return finish('quota-blocked', executed.error.message, iteration);
@@ -384,7 +392,7 @@ export async function runResearchToolLoop(params: {
         iteration,
         status: 'done',
         durationMs: Math.max(0, now() - callStartedAt),
-        note: `Tool riset-web dijalankan (${added.length} sitasi baru, total ${citations.length}).`,
+        note: `Tool riset-web dijalankan (permission ${executed.permission?.effect ?? 'allow'}, ${added.length} sitasi baru, total ${citations.length}).`,
       });
       messages.push({
         role: 'tool',
