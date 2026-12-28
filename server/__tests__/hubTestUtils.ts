@@ -5,6 +5,7 @@ import { createHubRouter } from '../hub/index.ts';
 import { createMemoryHubStore, type HubStore } from '../hub/quota.ts';
 import type { HubChatRunner } from '../hub/chat.ts';
 import type { HubResearchRunner } from '../hub/research.ts';
+import type { HubDocumentRunner } from '../hub/documents.ts';
 
 export const HUB_TEST_SECRET = 'secret-test-hub-bukan-asli';
 
@@ -64,6 +65,8 @@ export async function startHubTestServer(
     store?: HubStore;
     runner?: HubChatRunner;
     researchRunner?: HubResearchRunner;
+    documentRunner?: HubDocumentRunner;
+    now?: () => number;
   } = {}
 ): Promise<{ base: string; store: HubStore; close: () => Promise<void> }> {
   const store = deps.store ?? createMemoryHubStore();
@@ -75,7 +78,9 @@ export async function startHubTestServer(
       store,
       runner: deps.runner ?? okRunner,
       researchRunner: deps.researchRunner ?? okResearchRunner,
+      ...(deps.documentRunner ? { documentRunner: deps.documentRunner } : {}),
       logger: () => undefined,
+      ...(deps.now ? { now: deps.now } : {}),
     })
   );
   const server: Server = await new Promise((resolve) => {

@@ -30,6 +30,8 @@ export interface VerifierIssue {
     | 'buat_prompt_leak';
   severity: VerifierSeverity;
   message: string;
+  /** Klaim spesifik pemicu isu (terpotong), untuk instruksi perbaikan QA. */
+  claims?: string[];
 }
 
 export interface VerifierCitation {
@@ -165,6 +167,29 @@ const INTERNAL_TERM_PATTERNS: RegExp[] = [
 ];
 
 const CITATION_MARKER_PATTERN = /\[(\d+)\]/g;
+
+/**
+ * Penanda klaim angka turunan: angka hasil hitungan/konversi dari angka
+ * bersumber (mis. per gram dari per ons, selisih/persen dua harga) tidak
+ * muncul persis di snippet sumber. Klaim seperti itu sah hanya bila
+ * dinyatakan sebagai hitungan DAN menunjuk penanda [n] sumber asalnya
+ * yang valid — bukan disajikan seolah dikutip langsung.
+ */
+const CALCULATION_CLAIM_PATTERN =
+  /(hasil hitungan|dihitung dari|perhitungan dari|konversi dari|selisih dari|dikonversi dari)/i;
+
+/** Kalimat klaim tertandai sah: URL sumber, atau [n] valid (kutipan langsung maupun hitungan dari sumber asal). */
+function isSupportedClaimSentence(sentence: string, validCitationCount: number): boolean {
+  if (/https?:\/\//i.test(sentence)) return true;
+  const markers = [...sentence.matchAll(CITATION_MARKER_PATTERN)].map((m) => Number(m[1]));
+  // Klaim hitungan tanpa penanda sumber asal sama tidak tertandainya
+  // dengan angka bebas; frasa hitungan saja bukan rujukan.
+  if (CALCULATION_CLAIM_PATTERN.test(sentence) && markers.length === 0) return false;
+  if (markers.length === 0) return false;
+  // Penanda di luar daftar sumber tidak mendukung klaim apa pun,
+  // termasuk klaim hitungan; error penanda tidak valid tetap terbit.
+  return markers.every((n) => n >= 1 && n <= validCitationCount);
+}
 const OUTPUT_URL_PATTERN = /https?:\/\/[^\s)\]}>"']+/gi;
 
 /** Klaim faktual yang wajib bisa ditelusuri ke sumber: angka, persen, uang, tanggal/tahun. */
@@ -313,14 +338,14 @@ export function verifyOutput(input: VerifierInput): VerifierResult {
       const unsupportedClaims = sentences.filter(
         (sentence) =>
           FACTUAL_CLAIM_PATTERN.test(sentence) &&
-          !/\[\d+\]/.test(sentence) &&
-          !/https?:\/\//i.test(sentence)
+          !isSupportedClaimSentence(sentence, validCitations.length)
       );
       if (unsupportedClaims.length > 0) {
         issues.push({
           code: 'research_claims_unsupported',
           severity: markers.length > 0 ? 'error' : 'warning',
           message: `${unsupportedClaims.length} klaim angka/tanggal di output riset belum ditandai rujukan sumbernya.`,
+          claims: unsupportedClaims.slice(0, 8).map((claim) => claim.trim().slice(0, 200)),
         });
       }
     }
@@ -399,6 +424,240 @@ function toResult(issues: VerifierIssue[]): VerifierResult {
   return { approved, status: approved ? 'approved' : 'rejected', notes, issues };
 }
 
+const CLAIM_NUMBER_PATTERN = /\d[\d.,]*\d|\d/g;
+
+function normalizeClaimNumber(raw: string): string {
+  return raw.replace(/[.,]/g, '').replace(/^0+(?=\d)/, '');
+}
+
+function claimNumbers(text: string): Set<string> {
+  const numbers = new Set<string>();
+  for (const match of text.matchAll(CLAIM_NUMBER_PATTERN)) {
+    const normalized = normalizeClaimNumber(match[0]);
+    // Angka satu digit terlalu umum untuk pemetaan aman.
+    if (normalized.length >= 2) numbers.add(normalized);
+  }
+  return numbers;
+}
+
+/**
+ * Penandaan sitasi deterministik sebelum QA: kalimat klaim angka/tanggal
+ * tanpa penanda hanya ditandai [n] bila tepat satu sitasi yang
+ * judul/snippet-nya memuat angka yang sama persis (ternormalisasi
+ * pemisah ribuan/desimal). Cocok ambigu atau tidak cocok dibiarkan
+ * apa adanya agar QA tetap menandainya — tidak pernah menebak sumber.
+ */
+export function annotateUnsupportedClaims(
+  output: string,
+  citations: VerifierCitation[] = []
+): { output: string; annotated: number } {
+  const valid = citations.filter(isValidCitation);
+  if (!output || valid.length === 0) return { output, annotated: 0 };
+  const citationNumbers = valid.map((citation) =>
+    claimNumbers(`${citation.title ?? ''} ${citation.snippet ?? ''}`)
+  );
+  let annotated = 0;
+  const parts = output.split(/(?<=[.!?])\s+|\n+/);
+  const rebuilt = parts.map((sentence) => {
+    if (
+      !FACTUAL_CLAIM_PATTERN.test(sentence) ||
+      /\[\d+\]/.test(sentence) ||
+      /https?:\/\//i.test(sentence)
+    ) {
+      return sentence;
+    }
+    const numbers = claimNumbers(sentence);
+    if (numbers.size === 0) return sentence;
+    const matches = citationNumbers
+      .map((set, index) => ({ index, hit: [...numbers].some((n) => set.has(n)) }))
+      .filter((entry) => entry.hit);
+    if (matches.length !== 1) return sentence;
+    annotated += 1;
+    const marker = `[${matches[0].index + 1}]`;
+    return /[.!?]$/.test(sentence.trimEnd())
+      ? sentence.replace(/([.!?])(\s*)$/, ` ${marker}$1$2`)
+      : `${sentence} ${marker}`;
+  });
+  // Pemisah asli (spasi/baris) disederhanakan jadi baris baru antar
+  // kalimat hanya bila ada penandaan; tanpa penandaan output utuh.
+  return annotated > 0
+    ? { output: rebuilt.join('\n'), annotated }
+    : { output, annotated: 0 };
+}
+
+function isUnsupportedClaimSentence(sentence: string, validCitationCount: number): boolean {
+  return (
+    FACTUAL_CLAIM_PATTERN.test(sentence) &&
+    !isSupportedClaimSentence(sentence, validCitationCount)
+  );
+}
+
+/** Buang penanda [n] yatim (di luar daftar sumber) dari kalimat yang dipertahankan. */
+function stripOrphanMarkers(sentence: string, validCitationCount: number): string {
+  return sentence
+    .replace(CITATION_MARKER_PATTERN, (whole, n) =>
+      Number(n) >= 1 && Number(n) <= validCitationCount ? whole : ''
+    )
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([.!?,;:])/g, '$1')
+    .trim();
+}
+
+/**
+ * Penghapusan kalimat klaim tak tertandai — gerbang terakhir riset
+ * setelah penandaan deterministik dan satu iterasi perbaikan penandaan
+ * LLM. Model terbukti tidak selalu patuh format hitungan, jadi kalimat
+ * angka/tanggal yang tetap tanpa rujukan sah dihapus server sebelum
+ * jawaban dikirim: tidak ada angka tanpa sumber yang lolos dan tidak
+ * ada catatan degraded untuk kasus ini. Trade-off sadar: informasi
+ * berkurang, tetapi yang tersisa seluruhnya tertelusur ke sumber.
+ *
+ * Penghapusan per baris agar struktur markdown utuh: bullet/nomor yang
+ * kalimatnya habis ikut dibuang (tanpa bullet kosong), baris data tabel
+ * yang memuat klaim tak tertandai dibuang utuh dan tabel tanpa baris
+ * data tersisa dibuang seluruhnya, judul bagian tanpa isi dibuang.
+ * Klaim tertandai valid dan klaim hitungan sah tidak ikut terhapus.
+ * Bila sisa jawaban nyaris kosong, fallback ringkasan jujur dari
+ * sumber yang tertandai saja.
+ */
+export function stripUnsupportedClaims(
+  output: string,
+  citations: VerifierCitation[] = []
+): { output: string; removed: number; usedFallback: boolean } {
+  const valid = citations.filter(isValidCitation);
+  if (!output || valid.length === 0) return { output, removed: 0, usedFallback: false };
+  const validCount = valid.length;
+  let removed = 0;
+
+  const cleanLineSentences = (text: string): string => {
+    const sentences = text.split(/(?<=[.!?])\s+/).filter((s) => s.trim());
+    const kept: string[] = [];
+    for (const sentence of sentences) {
+      if (isUnsupportedClaimSentence(sentence, validCount)) {
+        removed += 1;
+      } else {
+        kept.push(stripOrphanMarkers(sentence, validCount));
+      }
+    }
+    return kept.filter(Boolean).join(' ');
+  };
+
+  const lines = output.split('\n');
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed) {
+      out.push('');
+      continue;
+    }
+    // Blok tabel markdown: pertahankan hanya baris data tanpa klaim tak
+    // tertandai; header+separator hanya bila ada baris data tersisa.
+    if (/^\|.*\|$/.test(trimmed)) {
+      const block: string[] = [];
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
+        block.push(lines[i]);
+        i += 1;
+      }
+      i -= 1;
+      const isSeparator = (row: string) => /^\|?[\s:|-]+\|?$/.test(row.trim()) && row.includes('-');
+      const header = block.length > 1 && isSeparator(block[1]) ? block.slice(0, 2) : [];
+      const dataRows = block.slice(header.length);
+      const keptRows = dataRows.filter((row) => {
+        const cells = row.split('|').map((cell) => cell.trim()).filter(Boolean);
+        const bad = cells.some((cell) =>
+          cell
+            .split(/(?<=[.!?])\s+/)
+            .some((sentence) => isUnsupportedClaimSentence(sentence, validCount))
+        );
+        if (bad) removed += 1;
+        return !bad;
+      });
+      if (keptRows.length > 0) out.push(...header, ...keptRows);
+      continue;
+    }
+    const bullet = trimmed.match(/^([-*+]|\d+[.)])\s+(.*)$/);
+    if (bullet) {
+      const cleaned = cleanLineSentences(bullet[2]);
+      if (cleaned) out.push(`${bullet[1]} ${cleaned}`);
+      continue;
+    }
+    if (/^#{1,6}\s/.test(trimmed)) {
+      if (!isUnsupportedClaimSentence(trimmed, validCount)) out.push(line);
+      else removed += 1;
+      continue;
+    }
+    const cleaned = cleanLineSentences(trimmed);
+    if (cleaned) out.push(cleaned);
+  }
+
+  // Judul bagian yang isinya habis terhapus ikut dibuang.
+  const pruned = out.filter((line, index) => {
+    if (!/^#{1,6}\s/.test(line.trim())) return true;
+    const next = out.slice(index + 1).find((candidate) => candidate.trim());
+    return Boolean(next) && !/^#{1,6}\s/.test(next!.trim());
+  });
+  const cleanedOutput = pruned.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+
+  if (removed === 0) return { output, removed: 0, usedFallback: false };
+
+  const meaningful = cleanedOutput.replace(/^#{1,6}\s.*$/gm, '').trim();
+  if (meaningful.length >= 60) {
+    return { output: cleanedOutput, removed, usedFallback: false };
+  }
+  // Sisa jawaban nyaris kosong: ringkasan jujur dari sumber tertandai.
+  const bullets = valid.slice(0, 5).map((citation, index) => {
+    const snippet = (citation.snippet ?? '')
+      .replace(/[#>*_`[\]]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 200)
+      .replace(/[.!?]+$/, '');
+    const title = (citation.title ?? citation.domain ?? `Sumber ${index + 1}`).trim();
+    return snippet
+      ? `- ${title}: ${snippet} [${index + 1}]`
+      : `- ${title} [${index + 1}]`;
+  });
+  return {
+    output:
+      'Sebagian klaim pada jawaban awal tidak dapat ditelusur ke sumber, ' +
+      'jadi yang ditampilkan hanya ringkasan dari sumber yang tersedia:\n\n' +
+      bullets.join('\n'),
+    removed,
+    usedFallback: true,
+  };
+}
+
+/**
+ * Instruksi perbaikan QA yang spesifik: menyebut klaim yang belum
+ * tertandai dan meminta penandaan ulang saja, bukan tulis ulang bebas.
+ * Klaim berasal dari output yang memang akan tampil ke pengguna;
+ * tetap terpotong dan tanpa konteks prompt pengguna.
+ */
+export function buildCitationRepairInstruction(issues: VerifierIssue[]): string {
+  const claims = issues
+    .filter((issue) => issue.code === 'research_claims_unsupported')
+    .flatMap((issue) => issue.claims ?? [])
+    .slice(0, 8);
+  const claimList = claims.length
+    ? claims.map((claim, i) => `${i + 1}. "${claim}"`).join('\n')
+    : '(klaim angka/tanggal tanpa penanda [n])';
+  return (
+    'Perbaiki HANYA penandaan sitasi pada jawaban riset berikut. ' +
+    'Klaim angka/tanggal ini belum ditandai rujukan sumbernya:\n' +
+    `${claimList}\n` +
+    'Untuk tiap klaim, pilih salah satu: (1) tambahkan penanda [n] di akhir ' +
+    'kalimatnya HANYA bila sumber bernomor itu benar-benar memuat ' +
+    'angka/tanggal tersebut; (2) bila angka itu hasil hitungan/konversi ' +
+    'dari angka bersumber, nyatakan sebagai hitungan dari sumber asalnya, ' +
+    'contoh: "Setara sekitar Rp69.000 per gram (hasil hitungan dari harga ' +
+    'per ons [1])."; atau (3) bila tidak bisa ditelusur ke sumber mana ' +
+    'pun, hapus angka/tanggal itu atau lunakkan jadi tanpa angka. ' +
+    'Dilarang mengarang sumber, menambah angka baru, mengubah isi lain, ' +
+    'atau menulis ulang bebas. Kembalikan jawaban utuh hasil perbaikan.'
+  );
+}
+
 /**
  * QA jalur chat/stream/riset satu pintu di atas verifyOutput+finalize.
  * Perbedaan sadar dari orchestrator: jawaban chat pendek yang sah
@@ -414,8 +673,15 @@ export function finalizeChatOutput(params: {
   citations?: VerifierCitation[];
   isReformatTask?: boolean;
 }): FinalizedOutput & { qaNotes: string[] } {
+  const annotatedOutput =
+    params.intent === 'research'
+      ? stripUnsupportedClaims(
+          annotateUnsupportedClaims(params.output, params.citations).output,
+          params.citations
+        ).output
+      : params.output;
   const result = verifyOutput({
-    output: params.output,
+    output: annotatedOutput,
     intent: params.intent,
     templateSlug: params.templateSlug,
     userPrompt: params.userPrompt,
@@ -436,7 +702,7 @@ export function finalizeChatOutput(params: {
         : ['Validasi keamanan & kelengkapan output lolos QA Reviewer.'],
     issues,
   };
-  const finalized = finalizeVerifiedOutput(params.output, filtered);
+  const finalized = finalizeVerifiedOutput(annotatedOutput, filtered);
   return { ...finalized, qaNotes: finalized.notes };
 }
 

@@ -3,7 +3,7 @@ info:
   title: NawakAi Hub
   version: v1
   description: >
-    Pintu aplikasi eksternal ke NawakAi master (fase 0 chat + stream, fase 1b research).
+    Pintu aplikasi eksternal ke NawakAi master (fase 0 chat + stream, fase 1b research, fase 2b selected_records charge 3, fase 3a usulan create_event, fase 3b ekstraksi foto nota record_cash_tx charge 3).
     Kontrak lengkap di docs/hub-contract.md.
 servers:
   - url: https://nawakai.onrender.com/hub/v1
@@ -43,7 +43,7 @@ paths:
         '502': { $ref: '#/components/responses/HubError' }
   /chat:
     post:
-      summary: Chat hub (scope chat)
+      summary: Chat hub (scope chat; selected_records charge 3; allowed_actions create_event butuh scope actions)
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -131,6 +131,39 @@ paths:
       responses:
         '403': { $ref: '#/components/responses/HubError' }
         '501': { $ref: '#/components/responses/HubError' }
+  /documents/extract:
+    post:
+      summary: Ekstraksi foto nota menjadi usulan record_cash_tx (scope documents, charge 3)
+      description: >
+        Satu gambar JPEG/PNG/WebP non-animasi maksimal 4 MB terdekode
+        (body JSON maksimal 6 MB). Metadata EXIF/XMP/teks dibuang
+        sebelum vision. Hasil valid membawa maksimal satu
+        proposed_actions record_cash_tx kedaluwarsa 15 menit dan
+        ter-charge 3 dari kolam gabungan. Nota tidak terbaca
+        (422 DOCUMENT_UNREADABLE) dan kegagalan penyedia (502)
+        tidak ter-charge. Master tidak menyimpan file/base64 nota
+        dan tidak mengeksekusi pencatatan; aplikasi pemanggil wajib
+        preview koreksi + persetujuan + eksekusi lokal RLS/audit.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HubDocumentExtractRequest' }
+      responses:
+        '200':
+          description: Ekstraksi nota dan satu usulan record_cash_tx
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HubDocumentExtractResponse' }
+        '401': { $ref: '#/components/responses/HubError' }
+        '403': { $ref: '#/components/responses/HubError' }
+        '409': { $ref: '#/components/responses/HubError' }
+        '422': { $ref: '#/components/responses/HubError' }
+        '429': { $ref: '#/components/responses/HubError' }
+        '501': { $ref: '#/components/responses/HubError' }
+        '502': { $ref: '#/components/responses/HubError' }
   /documents/generate:
     post:
       summary: Dokumen (direservasi, belum aktif)
@@ -184,7 +217,7 @@ components:
                       SCOPE_NOT_GRANTED, TENANT_MISMATCH, VALIDATION_ERROR,
                       CONTEXT_TOO_BROAD, RATE_LIMITED, QUOTA_EXCEEDED,
                       FEATURE_NOT_ENABLED, PROVIDER_UNAVAILABLE,
-                      IDEMPOTENCY_CONFLICT]
+                      IDEMPOTENCY_CONFLICT, DOCUMENT_UNREADABLE]
                   message: { type: string }
                   request_id: { type: string }
                   retry_after_sec: { type: integer }
@@ -229,6 +262,13 @@ components:
         tools:
           type: array
           items: {}
+        allowed_actions:
+          type: array
+          maxItems: 10
+          items: { type: string, enum: [create_event] }
+          description: >-
+            Fase 3a: hanya create_event yang dikenal (tipe lain dibuang);
+            butuh scope actions, charge tetap 1, tier dibatasi 1/2.
         locale: { type: string, example: id-ID }
     HubResearchRequest:
       type: object
@@ -273,12 +313,129 @@ components:
               verified: { type: boolean }
         proposed_actions:
           type: array
-          items: {}
+          maxItems: 1
+          items:
+            type: object
+            required: [version, action_id, type, summary, params, risk, requires_approval, expires_at]
+            properties:
+              version: { type: integer, enum: [1] }
+              action_id: { type: string, format: uuid }
+              type: { type: string, enum: [create_event] }
+              summary: { type: string }
+              params:
+                type: object
+                required: [title, event_date, event_time, location, description]
+                properties:
+                  title: { type: string }
+                  event_date: { type: string, format: date }
+                  event_time: { type: string, example: '07:00' }
+                  location: { type: string }
+                  description: { type: string }
+              risk: { type: string, enum: [low] }
+              requires_approval: { type: boolean, enum: [true] }
+              expires_at: { type: string, format: date-time }
         usage:
           type: object
           properties:
             surface: { type: string }
+            context_kind: { type: string, enum: [selected_records] }
+            proposed_action_count: { type: integer }
             charged: { type: integer }
+            day: { type: string }
+            quota:
+              type: object
+              properties:
+                app_day_remaining: { type: integer }
+                tenant_day_remaining: { type: integer }
+                user_day_remaining: { type: integer, nullable: true }
+    HubDocumentExtractRequest:
+      type: object
+      required: [app_id, tenant_id, user, document]
+      properties:
+        app_id: { type: string, example: wargakita }
+        tenant_id: { type: string, example: rt17 }
+        user:
+          type: object
+          required: [id, role]
+          properties:
+            id: { type: string }
+            role: { type: string }
+            display_name: { type: string }
+        session_id: { type: string }
+        surface: { type: string, enum: [documents] }
+        skill: { type: string, enum: [dokumen-nota] }
+        document:
+          type: object
+          required: [mime_type, data_base64]
+          properties:
+            kind: { type: string, enum: [receipt] }
+            mime_type: { type: string, enum: [image/jpeg, image/png, image/webp] }
+            data_base64:
+              type: string
+              format: byte
+              description: Base64 kanonis tanpa prefix data URL; gambar terdekode maksimal 4 MB.
+            file_name: { type: string, maxLength: 160 }
+        locale: { type: string, example: id-ID }
+    HubReceiptExtraction:
+      type: object
+      required: [status, transaction_type, amount, transaction_date, category, description, confidence]
+      properties:
+        status: { type: string, enum: [readable] }
+        transaction_type: { type: string, enum: [income, expense] }
+        amount: { type: integer, minimum: 1 }
+        transaction_date: { type: string, format: date }
+        category: { type: string, maxLength: 80 }
+        description: { type: string, maxLength: 300 }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+    HubDocumentExtractResponse:
+      type: object
+      properties:
+        request_id: { type: string }
+        session_id: { type: string }
+        message: { type: string }
+        route:
+          type: object
+          properties:
+            tier: { type: integer, enum: [2] }
+            label: { type: string, example: Ekstraksi Nota }
+            rerouted: { type: boolean }
+        skill: { type: string, enum: [dokumen-nota] }
+        extraction: { $ref: '#/components/schemas/HubReceiptExtraction' }
+        citations:
+          type: array
+          maxItems: 0
+          items: {}
+        proposed_actions:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            type: object
+            required: [version, action_id, type, summary, params, risk, requires_approval, expires_at]
+            properties:
+              version: { type: integer, enum: [1] }
+              action_id: { type: string, format: uuid }
+              type: { type: string, enum: [record_cash_tx] }
+              summary: { type: string }
+              params:
+                type: object
+                required: [transaction_type, amount, transaction_date, category, description, confidence]
+                properties:
+                  transaction_type: { type: string, enum: [income, expense] }
+                  amount: { type: integer, minimum: 1 }
+                  transaction_date: { type: string, format: date }
+                  category: { type: string, maxLength: 80 }
+                  description: { type: string, maxLength: 300 }
+                  confidence: { type: number, minimum: 0, maximum: 1 }
+              risk: { type: string, enum: [medium] }
+              requires_approval: { type: boolean, enum: [true] }
+              expires_at: { type: string, format: date-time }
+        usage:
+          type: object
+          properties:
+            surface: { type: string, enum: [documents] }
+            proposed_action_count: { type: integer, enum: [1] }
+            charged: { type: integer, enum: [3] }
             day: { type: string }
             quota:
               type: object

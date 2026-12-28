@@ -13,8 +13,18 @@ import {
 } from './reasoningEngine.ts';
 import { dataStore } from './store.ts';
 import { runLiveWebResearch } from './webSearch.ts';
-import { finalizeVerifiedOutput, verifyOutput, type QaStatus } from './verifier.ts';
+import {
+  annotateUnsupportedClaims,
+  buildCitationRepairInstruction,
+  finalizeVerifiedOutput,
+  stripUnsupportedClaims,
+  verifyOutput,
+  type QaStatus,
+} from './verifier.ts';
 import { sanitizeHistory } from './inputSanitize.ts';
+import { runResearchToolLoop, type ToolLoopDeps } from './toolLoop.ts';
+import { summarizedTurnCount } from './contextCompaction.ts';
+import { recordRunSummary } from './runTelemetry.ts';
 
 export type ExecutionMode =
   | 'fast_agent'
@@ -386,6 +396,15 @@ export function clampMaxAgentLoops(mode: ExecutionMode, requested?: number): num
   return Math.max(1, Math.min(budget, Math.floor(requested)));
 }
 
+/**
+ * Gerbang loop tool harness tahap 2: hanya Tier 3 Agentik intent riset
+ * yang ditawari tool riset-web. Tier 0/1/2, Voice cepat, Studio, dan
+ * hub tidak berubah perilaku.
+ */
+export function shouldOfferResearchTool(mode: ExecutionMode, intent: string): boolean {
+  return mode === 'agentic_full' && intent === 'research';
+}
+
 const KNOWN_AGENT_ROLES = new Set([
   'Intent Analyst',
   'Voice Interface Agent',
@@ -448,11 +467,24 @@ export async function runMultiAgentOrchestrator(params: {
   /** Gambar lampiran tervalidasi untuk vision Specialist. */
   images?: VisionImage[];
   onPhase?: (phase: 'orchestrator' | 'planner' | 'specialist' | 'qa') => void;
+  /** Request untuk pagar kuota executeTool registry (loop tool Tier 3). */
+  req?: { auth?: { sub: string } | null; ip?: string };
+  /** Suntikan dependensi loop tool untuk test. */
+  toolLoopDeps?: ToolLoopDeps;
 }): Promise<OrchestratorRunResult> {
   const runId = `run_${crypto.randomUUID().slice(0, 10)}`;
   const trace: OrchestratorStepTrace[] = [];
 
   const sanitizedHistory = sanitizeConversationHistory(params.conversationHistory, MAX_HISTORY_TURNS);
+  const compactedTurns = summarizedTurnCount(sanitizedHistory[0]);
+  if (compactedTurns > 0) {
+    trace.push({
+      agent: 'Context Manager',
+      action: `Compaction konteks: ${compactedTurns} turn lama diringkas, turn terbaru utuh.`,
+      status: 'done',
+      durationMs: 1,
+    });
+  }
   const sanitizedProjectCtx = sanitizeActiveProjectContext(params.activeProjectContext);
 
   const tIntent = Date.now();
@@ -586,6 +618,19 @@ export async function runMultiAgentOrchestrator(params: {
       durationMs: 1,
     });
 
+    recordRunSummary({
+      surface: params.userId.startsWith('hub:') ? 'hub' : params.requestedMode || 'ngobrol',
+      tier: 'fast_agent',
+      branch: intent,
+      provider: res.routeSource,
+      model: res.model,
+      routeSource: res.routeSource,
+      compactionTurns: compactedTurns,
+      qaStatus: fastFinal.qaStatus,
+      latencyMs: res.latencyMs,
+      inputChars: params.prompt.length,
+      outputChars: fastFinal.output.length,
+    });
     return {
       runId,
       executionMode: 'fast_agent',
@@ -654,6 +699,12 @@ export async function runMultiAgentOrchestrator(params: {
   };
   let loopsUsed = 0;
   let simplifiedRetryUsed = false;
+  // Harness tahap 2: loop tool Tier 3 riset hanya dicoba sekali dan
+  // riset deterministik hanya jalan sekali, agar kuota riset tidak
+  // dobel pada iterasi perbaikan QA.
+  let toolLoopAttempted = false;
+  let deterministicResearchDone = false;
+  let researchQuotaBlocked = false;
   const isNawakClone =
     mode === 'nawak_clone_11_stage' ||
     /(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/i.test(params.prompt);
@@ -664,16 +715,53 @@ export async function runMultiAgentOrchestrator(params: {
     params.onPhase?.('specialist');
 
     if (intent === 'research') {
-      const research = await runLiveWebResearch({ userId: params.userId, query: params.prompt });
-      output = scrubInternalText(research.summary);
-      citations = research.citations;
-      routeSource = research.routeSource;
-      trace.push({
-        agent: 'Research Agent',
-        action: `Riset web percobaan #${loopsUsed} (${research.citations.length} sitasi).`,
-        status: loopsUsed > 1 ? 'retried' : 'done',
-        durationMs: Math.max(1, Date.now() - tSpec),
-      });
+      if (shouldOfferResearchTool(mode, intent) && !toolLoopAttempted) {
+        toolLoopAttempted = true;
+        const toolLoop = await runResearchToolLoop({
+          systemInstruction: `${enrichedSystem.systemInstruction || baseSystemPrompt}\n\nKamu berada di Tier 3 Agentik dengan tool riset-web. Untuk informasi terbaru atau faktual yang perlu sumber, panggil tool riset-web dengan query yang spesifik, lalu jawab berdasarkan hasil tool. ATURAN SITASI WAJIB: setiap kalimat yang memuat angka, harga, persen, atau tanggal HARUS diakhiri penanda [n] dari sumber yang benar-benar memuat angka/tanggal itu, contoh: "Harga emas Rp2.160.694 per gram [1]." Dilarang menulis angka/tanggal tanpa penanda dan dilarang mengarang sumber. Angka turunan hasil hitungan/konversi (mis. per gram dari per ons, selisih/persen dua harga) wajib dinyatakan sebagai hitungan dari angka sumber asalnya dengan penanda sumber itu, contoh: "Setara sekitar Rp69.000 per gram (hasil hitungan dari harga per ons [1])." Dilarang menyajikan angka turunan seolah dikutip langsung; bila tidak bisa ditelusur ke sumber, jangan tulis angkanya. Bila pertanyaan tidak butuh data terbaru, jawab langsung.`,
+          history: sanitizedHistory,
+          prompt: `${params.prompt}${memoryBlock}`,
+          userId: params.userId,
+          req: params.req,
+          deps: params.toolLoopDeps,
+        });
+        for (const event of toolLoop.trace) {
+          trace.push({
+            agent: 'Research Agent',
+            action: `Loop tool iterasi ${event.iteration}: ${event.note}`,
+            status: event.status,
+            durationMs: Math.max(1, event.durationMs),
+          });
+        }
+        if (toolLoop.outcome === 'quota-blocked') {
+          researchQuotaBlocked = true;
+          output = toolLoop.text;
+          routeSource = 'local-safe';
+        } else if (
+          toolLoop.text.trim() &&
+          toolLoop.outcome !== 'answered-no-tool' &&
+          toolLoop.outcome !== 'unavailable'
+        ) {
+          output = scrubInternalText(toolLoop.text);
+          citations = toolLoop.citations;
+          routeSource = toolLoop.routeSource;
+        }
+        // answered-no-tool/unavailable: jatuh ke riset deterministik di
+        // bawah, persis perilaku sebelum harness tahap 2.
+      }
+      if (!output && !researchQuotaBlocked && !deterministicResearchDone) {
+        deterministicResearchDone = true;
+        const research = await runLiveWebResearch({ userId: params.userId, query: params.prompt });
+        output = scrubInternalText(research.summary);
+        citations = research.citations;
+        routeSource = research.routeSource;
+        trace.push({
+          agent: 'Research Agent',
+          action: `Riset web deterministik percobaan #${loopsUsed} (${research.citations.length} sitasi).`,
+          status: loopsUsed > 1 ? 'retried' : 'done',
+          durationMs: Math.max(1, Date.now() - tSpec),
+        });
+      }
     } else {
       const composedPrompt =
         intent === 'studio'
@@ -726,7 +814,84 @@ export async function runMultiAgentOrchestrator(params: {
 
     params.onPhase?.('qa');
     const tQa = Date.now();
+    if (intent === 'research' && citations?.length) {
+      // Penandaan deterministik dulu: klaim yang angkanya cocok unik ke
+      // satu sitasi ditandai [n] tanpa panggilan model.
+      const annotated = annotateUnsupportedClaims(output, citations);
+      if (annotated.annotated > 0) {
+        output = annotated.output;
+        trace.push({
+          agent: 'QA Reviewer',
+          action: `Penandaan sitasi deterministik: ${annotated.annotated} klaim ditandai dari kecocokan angka unik.`,
+          status: 'done',
+          durationMs: 1,
+        });
+      }
+    }
     qaResult = verifyOutput({ output, intent, executionMode: mode, citations, templateSlug: enrichedSystem.appliedTemplateSlug, userPrompt: params.prompt });
+    if (
+      intent === 'research' &&
+      !qaResult.approved &&
+      citations?.length &&
+      qaResult.issues.some((issue) => issue.code === 'research_claims_unsupported') &&
+      !qaResult.issues.some((issue) => issue.code === 'secret_leak')
+    ) {
+      // Satu iterasi perbaikan penandaan saja (tanpa riset ulang, kuota
+      // riset tidak dobel): instruksi menyebut klaim spesifiknya.
+      const tRepair = Date.now();
+      const sourceList = citations
+        .map((c, i) => `[${i + 1}] ${c.title} (${c.domain})\n${(c.snippet || '').slice(0, 300)}`)
+        .join('\n\n');
+      const repair = await generateChatCompletion({
+        userId: params.userId,
+        prompt: `${buildCitationRepairInstruction(qaResult.issues)}\n\nDaftar sumber:\n${sourceList}\n\nJawaban riset:\n${output}`,
+        history: [],
+        comboTier: 'combo-structured',
+      });
+      if (repair.routeSource !== 'local-safe' && repair.text.trim()) {
+        const repaired = annotateUnsupportedClaims(scrubInternalText(repair.text), citations).output;
+        const repairedQa = verifyOutput({ output: repaired, intent, executionMode: mode, citations, templateSlug: enrichedSystem.appliedTemplateSlug, userPrompt: params.prompt });
+        const errorCount = (r: typeof qaResult) => r.issues.filter((i) => i.severity === 'error').length;
+        if (errorCount(repairedQa) < errorCount(qaResult)) {
+          output = repaired;
+          qaResult = repairedQa;
+        }
+      }
+      trace.push({
+        agent: 'QA Reviewer',
+        action: qaResult.approved
+          ? 'Perbaikan penandaan sitasi berhasil; QA lolos.'
+          : 'Perbaikan penandaan sitasi dicoba sekali; hasil terbaik dipakai.',
+        status: qaResult.approved ? 'done' : 'retried',
+        durationMs: Math.max(1, Date.now() - tRepair),
+      });
+    }
+    if (
+      intent === 'research' &&
+      !qaResult.approved &&
+      citations?.length &&
+      qaResult.issues.some((issue) => issue.code === 'research_claims_unsupported') &&
+      !qaResult.issues.some((issue) => issue.code === 'secret_leak')
+    ) {
+      // Gerbang terakhir: kalimat klaim yang tetap tak tertandai setelah
+      // penandaan deterministik + perbaikan LLM dihapus server, lalu QA
+      // ulang. Tidak ada angka tanpa sumber yang lolos dan tidak ada
+      // catatan degraded untuk kasus ini; informasi berkurang adalah
+      // trade-off sadar dibanding angka tak tertelusur.
+      const stripped = stripUnsupportedClaims(output, citations);
+      if (stripped.removed > 0) {
+        output = stripped.output;
+        qaResult = verifyOutput({ output, intent, executionMode: mode, citations, templateSlug: enrichedSystem.appliedTemplateSlug, userPrompt: params.prompt });
+        trace.push({
+          agent: 'QA Reviewer',
+          action: stripped.usedFallback
+            ? `Penghapusan klaim tak tertandai: ${stripped.removed} kalimat dihapus, jawaban diganti ringkasan sumber tertandai.`
+            : `Penghapusan klaim tak tertandai: ${stripped.removed} kalimat dihapus sebelum jawaban dikirim.`,
+          status: qaResult.approved ? 'done' : 'retried',
+          durationMs: 1,
+        });
+      }
+    }
     trace.push({
       agent: 'QA Reviewer',
       action: qaResult.notes.join(' '),
@@ -735,6 +900,12 @@ export async function runMultiAgentOrchestrator(params: {
     });
 
     if (qaResult.approved) break;
+    if (intent === 'research' && (researchQuotaBlocked || deterministicResearchDone || citations?.length)) {
+      // Hasil riset sudah final (loop tool, deterministik, atau kuota
+      // habis): iterasi QA berikutnya tidak boleh meriset ulang dan
+      // menghabiskan kuota dobel. QA degraded tetap jujur di hasil.
+      break;
+    }
     if (routeSource === 'local-safe') {
       // Penyedia gagal total pada percobaan penuh (biasanya timeout saat
       // generate jawaban panjang). Satu percobaan ulang yang disederhanakan
@@ -791,6 +962,27 @@ export async function runMultiAgentOrchestrator(params: {
       durationMs: 1,
     });
   }
+  recordRunSummary({
+    surface: params.userId.startsWith('hub:') ? 'hub' : params.requestedMode || 'ngobrol',
+    tier: mode,
+    branch: intent,
+    provider: routeSource,
+    routeSource,
+    toolIterations: trace.filter((t) => t.action.startsWith('Loop tool iterasi')).length,
+    toolsUsed: trace.some((t) => t.action.includes('Tool riset-web dijalankan')) ? ['riset-web'] : [],
+    permissionEffect: trace.some((t) => t.action.includes('permission allow'))
+      ? 'allow'
+      : trace.some((t) => t.action.includes('permission deny'))
+        ? 'deny'
+        : trace.some((t) => t.action.includes('permission ask'))
+          ? 'ask'
+          : null,
+    compactionTurns: compactedTurns,
+    qaStatus: finalized.qaStatus,
+    latencyMs: trace.reduce((sum, t) => sum + t.durationMs, 0),
+    inputChars: params.prompt.length,
+    outputChars: finalized.output.length,
+  });
   return {
     runId,
     executionMode: mode,

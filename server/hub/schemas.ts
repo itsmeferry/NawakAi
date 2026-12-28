@@ -14,7 +14,8 @@ export type HubErrorCode =
   | 'QUOTA_EXCEEDED'
   | 'FEATURE_NOT_ENABLED'
   | 'PROVIDER_UNAVAILABLE'
-  | 'IDEMPOTENCY_CONFLICT';
+  | 'IDEMPOTENCY_CONFLICT'
+  | 'DOCUMENT_UNREADABLE';
 
 export class HubError extends Error {
   status: number;
@@ -55,6 +56,7 @@ export interface HubChatRequest {
   messages: HubChatMessage[];
   context?: { kind: 'none' | 'aggregate' | 'selected_records'; data?: unknown };
   tools?: unknown[];
+  allowed_actions?: string[];
   locale?: string;
 }
 
@@ -62,15 +64,20 @@ const SENSITIVE_KEY_RE =
   /(^|_)(nik|no_?ktp|ktp|tanggal_?lahir|tgl_?lahir|date_?of_?birth|dob|alamat(_?lengkap)?|address|no_?hp|nomor_?hp|phone|telepon|whatsapp|no_?kk|nomor_?kk)($|_)/i;
 // NIK 16 digit berurutan dan nomor HP Indonesia di dalam nilai string.
 const SENSITIVE_VALUE_RE = /(\b\d{16}\b)|((?:\+62|62|0)8\d{7,12}\b)/;
+// selected_records hanya boleh pseudonim: nama orang/KK dan anggota
+// keluarga tidak pernah ikut ke master (klien mengisi nama lokal).
+const SELECTED_RECORDS_SENSITIVE_KEY_RE =
+  /(^|_)(nama|name|kepala_?keluarga|anggota|members?|residents?|warga)($|_)/i;
 
-function scanSensitive(value: unknown, depth: number): boolean {
+function scanSensitive(value: unknown, depth: number, selectedRecords = false): boolean {
   if (depth > 6 || value === null || value === undefined) return false;
   if (typeof value === 'string') return SENSITIVE_VALUE_RE.test(value);
-  if (Array.isArray(value)) return value.some((v) => scanSensitive(v, depth + 1));
+  if (Array.isArray(value)) return value.some((v) => scanSensitive(v, depth + 1, selectedRecords));
   if (typeof value === 'object') {
     for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
       if (SENSITIVE_KEY_RE.test(key)) return true;
-      if (scanSensitive(v, depth + 1)) return true;
+      if (selectedRecords && SELECTED_RECORDS_SENSITIVE_KEY_RE.test(key)) return true;
+      if (scanSensitive(v, depth + 1, selectedRecords)) return true;
     }
   }
   return false;
@@ -143,11 +150,11 @@ export function parseHubChatRequest(raw: unknown): HubChatRequest {
         throw new HubError(422, 'CONTEXT_TOO_BROAD', 'selected_records maksimal 50 record.');
       }
     }
-    if (kind !== 'none' && scanSensitive(data, 0)) {
+    if (kind !== 'none' && scanSensitive(data, 0, kind === 'selected_records')) {
       throw new HubError(
         422,
         'CONTEXT_TOO_BROAD',
-        'Konteks memuat field sensitif (NIK/tanggal lahir/alamat lengkap/nomor HP). Kirim agregat atau potongan termasking saja.'
+        'Konteks memuat field sensitif (nama/NIK/tanggal lahir/alamat lengkap/nomor HP). Kirim agregat atau potongan termasking saja.'
       );
     }
     context = { kind, ...(kind === 'none' ? {} : { data }) };
@@ -155,6 +162,18 @@ export function parseHubChatRequest(raw: unknown): HubChatRequest {
 
   if (raw.tools !== undefined && !Array.isArray(raw.tools)) {
     throw new HubError(422, 'VALIDATION_ERROR', 'Field tools harus berupa array.');
+  }
+  // allowed_actions fase 3a: hanya string pendek; tipe tak dikenal
+  // dibuang di sanitizeAllowedActions, bukan ditolak, agar injeksi
+  // tipe aksi lain tidak pernah menjadi usulan.
+  let allowed_actions: string[] | undefined;
+  if (raw.allowed_actions !== undefined) {
+    if (!Array.isArray(raw.allowed_actions) || raw.allowed_actions.length > 10) {
+      throw new HubError(422, 'VALIDATION_ERROR', 'Field allowed_actions harus array maksimal 10 item.');
+    }
+    allowed_actions = raw.allowed_actions
+      .filter((a): a is string => typeof a === 'string' && a.length <= 64)
+      .map((a) => a.trim());
   }
 
   return {
@@ -174,6 +193,7 @@ export function parseHubChatRequest(raw: unknown): HubChatRequest {
     messages,
     ...(context ? { context } : {}),
     ...(Array.isArray(raw.tools) ? { tools: raw.tools } : {}),
+    ...(allowed_actions ? { allowed_actions } : {}),
     ...(typeof raw.locale === 'string' && raw.locale.trim()
       ? { locale: raw.locale.trim().slice(0, 16) }
       : {}),

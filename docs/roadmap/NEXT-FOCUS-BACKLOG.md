@@ -9,6 +9,7 @@ Dokumen ini mencatat pekerjaan yang **belum selesai** per **v0.12.0-rc / Build 1
 - Memori pribadi **opt-in** aktif (toggle Privasi, mati secara bawaan); migrasi Supabase `005_user_memory.sql` sudah dijalankan owner.
 - Gambar aktif via Cloudflare Workers AI (fallback Gemini/OpenAI); riset web aktif dengan sitasi (fallback Bing RSS locale Indonesia).
 - Routing chat otomatis **Groq → Gemini → OpenRouter → Requesty → Cloudflare → OpenAI** dengan circuit breaker (Requesty free-only, aktif setelah `REQUESTY_API_KEY` diisi di server; Cloudflare Workers AI memakai kredensial NawakImage, kuota 10.000 Neurons/hari berbagi dengan gambar, tetap Workers Free agar tidak ada tagihan); OmniRoute nonaktif kecuali `OMNIROUTE_ENABLED=true`.
+- Harness selesai 6/6: registry tool server satu pintu, loop tool Tier 3 riset saja, compaction konteks ekstraktif, permission per tool allow/ask/deny, ringkasan run persisten + token/cost accounting, dan 16 skill katalog masuk registry server (`server/skillRegistry.ts`, instruksi lengkap hanya dimuat saat skill dipilih). Lihat `docs/architecture/harness-registry-tool.md`.
 - Login Firebase live di project `nawakai-app` (Email/Password, Google native, multi-akun, AppLock); katalog 16 skill + 10 `@skill`, backtest harian + golden dataset 81 kasus.
 - `@BuatVideo` belum punya provider render (blueprint saja); adapter fal/Replicate siap, menunggu keputusan dana/provider owner.
 

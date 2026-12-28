@@ -11,6 +11,13 @@ export const HUB_CHAT_LIMITS = { appDay: 400, tenantDay: 200, userDay: 50 } as c
 // Fase 1b: satu riset = 5 unit dari kolam kuota gabungan yang sama
 // (tanpa migration; kolom surface hanya label rincian).
 export const HUB_RESEARCH_CHARGE = 5;
+// Fase 2b: konteks selected_records (record termasking per KK) =
+// 3 unit dari kolam gabungan yang sama, menggantikan charge chat
+// biasa (bukan tambahan di atas charge Tier 3).
+export const HUB_SELECTED_RECORDS_CHARGE = 3;
+// Fase 3b: ekstraksi foto nota yang menghasilkan usulan valid =
+// 3 unit kolam gabungan; gagal/tidak terbaca tanpa charge.
+export const HUB_DOCUMENT_EXTRACT_CHARGE = 3;
 export const HUB_RATE_LIMITS = {
   tenantPerMinute: 20,
   userPerMinute: 5,
