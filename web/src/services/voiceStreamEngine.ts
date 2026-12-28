@@ -34,6 +34,7 @@ import {
   type AgentRouteMeta,
 } from './agentRoute';
 import { getPreferredAudioSinkId, isNativeApp, speakSentenceChunk, stopAssistantSpeech } from '../utils/nativeBridge';
+import { computeBargeInThreshold, updateEchoFloor } from './bargeInEchoGuard';
 
 export const VOICE_PERSONAS: Record<VoicePersonaId, VoicePersonaConfig> = {
   santai: {
@@ -1117,6 +1118,7 @@ export class VoiceBargeInMonitor {
       let voiceStartedAt: number | null = null;
       let lastAboveAt = 0;
       let baselineRms = 0.015;
+      let echoFloorRms = 0.015;
       let calibrationSamples = 0;
 
       const tick = (now: number) => {
@@ -1135,6 +1137,7 @@ export class VoiceBargeInMonitor {
           baselineRms =
             (baselineRms * (calibrationSamples - 1) + Math.min(rms, 0.05)) /
             calibrationSamples;
+          echoFloorRms = baselineRms;
           this.rafId = requestAnimationFrame(tick);
           return;
         }
@@ -1148,10 +1151,10 @@ export class VoiceBargeInMonitor {
         } catch {
           // Ignore storage error
         }
-        const threshold = Math.max(
-          0.045,
-          Math.min(0.16, baselineRms * (2.1 + vadSetting * 2.0) + vadSetting * 0.055)
-        );
+        // Echo guard: ambang efektif selalu di atas lantai gema TTS
+        // sendiri, lantai gema belajar adaptif dari frame di bawah ambang.
+        const threshold = computeBargeInThreshold(baselineRms, vadSetting, echoFloorRms);
+        echoFloorRms = updateEchoFloor(echoFloorRms, rms, threshold);
         if (rms >= threshold) {
           lastAboveAt = now;
           if (voiceStartedAt === null) {
