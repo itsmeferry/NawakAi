@@ -162,6 +162,22 @@ export const VoiceView: React.FC = () => {
       if (inlineFeedbackTimerRef.current) window.clearTimeout(inlineFeedbackTimerRef.current);
     };
   }, []);
+  // Fallback suara wajib jujur di semua jalur (sapaan, tugas, jawaban):
+  // kuota habis disebut apa adanya, giliran berikut dicoba lagi.
+  const notifyVoiceFallback = useCallback(
+    (_mode: string, reason?: 'quota' | 'unavailable') => {
+      flashInlineFeedback(
+        reason === 'quota'
+          ? isEn
+            ? 'Official voice quota is exhausted, using the device voice for this turn. It will retry next turn.'
+            : 'Kuota suara resmi sedang habis, giliran ini memakai suara perangkat. Giliran berikut dicoba lagi.'
+          : isEn
+            ? 'Generated voice unavailable, using the device voice for this turn. It will retry next turn.'
+            : 'Suara generated tidak tersedia, giliran ini memakai suara perangkat. Giliran berikut dicoba lagi.'
+      );
+    },
+    [flashInlineFeedback, isEn]
+  );
   const [composerInput, setComposerInput] = useState('');
   const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [speakingLevel, setSpeakingLevel] = useState(0);
@@ -422,6 +438,7 @@ export const VoiceView: React.FC = () => {
           characterVoice: settings.voicePreset ?? 'nadia',
           characterStyle: settings.voicePersona,
           playbackRate: settings.speechRate || 1,
+          onProviderSwitch: notifyVoiceFallback,
           onChunkStart: (chunk) => { if (mountedRef.current) setAssistantSpeech(chunk); },
           onStart: () => {
             if (mountedRef.current) {
@@ -927,15 +944,7 @@ export const VoiceView: React.FC = () => {
         lockSession: interviewStarting,
         // Subtitle mengikuti chunk audio yang benar-benar mulai diputar.
         onChunkStart: (chunk) => { if (mountedRef.current && !abortCtrl.signal.aborted) setAssistantSpeech(chunk); },
-        onProviderSwitch: () => {
-          if (mountedRef.current) {
-            flashInlineFeedback(
-              isEn
-                ? 'Generated voice unavailable, continuing this session with the device voice.'
-                : 'Suara generated tidak tersedia, sesi ini dilanjutkan dengan suara perangkat.'
-            );
-          }
-        },
+        onProviderSwitch: notifyVoiceFallback,
         onStart: () => {
           if (mountedRef.current && !abortCtrl.signal.aborted) {
             setThinkingStep(null); setVoiceState('SPEAKING');
@@ -1359,6 +1368,7 @@ export const VoiceView: React.FC = () => {
       characterVoice: settings.voicePreset ?? 'nadia',
       characterStyle: settings.voicePersona,
       playbackRate: settings.speechRate || 1,
+      onProviderSwitch: notifyVoiceFallback,
       onChunkStart: (chunk) => { if (mountedRef.current) setAssistantSpeech(chunk); },
       onDrain: () => {
         if (mountedRef.current && voiceStateRef.current === 'SPEAKING') {
@@ -1441,6 +1451,7 @@ export const VoiceView: React.FC = () => {
       voiceUri: settings.voiceTtsVoiceUri,
       characterVoice: settings.voicePreset ?? 'nadia',
       characterStyle: settings.voicePersona,
+      onProviderSwitch: notifyVoiceFallback,
       onChunkStart: (chunk) => { if (mountedRef.current) setAssistantSpeech(chunk); },
       onDrain: () => {
         if (mountedRef.current && voiceStateRef.current === 'SPEAKING') {

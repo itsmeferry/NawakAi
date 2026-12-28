@@ -50,10 +50,11 @@ import {
 } from '../services/voiceStreamEngine.ts';
 
 test('suara interview konsisten: provider diputuskan sekali per sesi', () => {
-  // Chunk pertama gagal generate -> seluruh sesi perangkat, tidak bergantian.
+  // Chunk pertama gagal generate -> giliran ini perangkat dan WAJIB
+  // diumumkan (switched), giliran berikut dicoba lagi dari undecided.
   assert.deepEqual(nextVoiceProviderMode('undecided', false), {
     mode: 'device',
-    switched: false,
+    switched: true,
   });
   assert.equal(shouldUseGeneratedVoice('device'), false);
   // Generated jalan -> tetap generated.

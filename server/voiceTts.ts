@@ -3,7 +3,8 @@ import { getEnv, serverConfig } from './config.ts';
 
 /**
  * Suara hasil generate NawakVoice + cache per kalimat.
- * Urutan resmi: cache (memori/Supabase) -> ElevenLabs -> suara perangkat
+ * Urutan resmi: cache (memori/Supabase) -> ElevenLabs Flash -> Cartesia
+ * Sonic (cadangan, hanya bila terkonfigurasi) -> suara perangkat
  * di klien bila cache kosong dan ElevenLabs gagal/belum terkonfigurasi.
  * Azure Speech resmi tidak dipakai (keputusan Ferry 2026-12-28).
  *
@@ -52,8 +53,10 @@ export const VOICE_COMBOS: Record<VoiceCharacterId, Record<VoiceStyleId, VoiceCo
 
 /**
  * Voice ID bawaan: suara premade ElevenLabs paling natural untuk percakapan
- * (Matilda/Charlie/River) + model eleven_multilingual_v2 (paling lifelike;
- * Flash lebih cepat tapi terdengar kaku/AI). Env ELEVENLABS_VOICE_* dan
+ * (Matilda/Charlie/River) + model eleven_flash_v2_5 (keputusan Ferry
+ * 2026-12-28: latensi realtime + kredit setengah Multilingual sehingga
+ * kuota awet dua kali lipat; suara Nadia/Arga/Sena tetap sama). Env
+ * ELEVENLABS_VOICE_* dan
  * ELEVENLABS_MODEL menimpa bawaan ini bila terisi di Render. Untuk suara native Indonesia dari Voice Library
  * (mis. Putri Maharani, Andi, Bian), isi env ELEVENLABS_VOICE_NADIA /
  * _ARGA / _SENA dengan voice ID pilihan dari akun ElevenLabs.
@@ -69,14 +72,34 @@ export function resolveVoiceId(voice: VoiceCharacterId): string {
 }
 
 export function elevenLabsModel(): string {
-  return getEnv('ELEVENLABS_MODEL', 'eleven_multilingual_v2');
+  return getEnv('ELEVENLABS_MODEL', 'eleven_flash_v2_5');
 }
 
 export function hasElevenLabsConfig(): boolean {
   return Boolean(getEnv('ELEVENLABS_API_KEY'));
 }
 
-export type TtsProvider = 'elevenlabs';
+export type TtsProvider = 'elevenlabs' | 'cartesia';
+
+/** Cartesia Sonic: cadangan darurat saat kuota ElevenLabs habis.
+ * Suaranya mirip, BUKAN identik Nadia/Arga/Sena (voice hasil desain
+ * terikat akun ElevenLabs Ferry). Aktif hanya bila CARTESIA_API_KEY
+ * dan voice ID per karakter diisi Ferry di Render; tanpa itu adapter
+ * dilewati jujur dan klien jatuh ke suara perangkat. */
+export function resolveCartesiaVoiceId(voice: VoiceCharacterId): string {
+  return getEnv(`CARTESIA_VOICE_${voice.toUpperCase()}`);
+}
+export function hasCartesiaConfig(): boolean {
+  return Boolean(
+    getEnv('CARTESIA_API_KEY') &&
+    resolveCartesiaVoiceId('nadia') &&
+    resolveCartesiaVoiceId('arga') &&
+    resolveCartesiaVoiceId('sena')
+  );
+}
+export function cartesiaModel(): string {
+  return getEnv('CARTESIA_MODEL', 'sonic-3');
+}
 
 /** Aturan anti-AI panduan: jangan bacakan format visual / basa-basi robot. */
 export function cleanSpokenText(raw: string): string {
@@ -198,7 +221,7 @@ async function supabaseCacheProvider(key: string): Promise<TtsProvider | 'cache'
     });
     if (!res.ok) return 'cache';
     const meta = (await res.json()) as { provider?: string };
-    return meta.provider === 'elevenlabs' ? meta.provider : 'cache';
+    return meta.provider === 'elevenlabs' || meta.provider === 'cartesia' ? meta.provider : 'cache';
   } catch { return 'cache'; }
 }
 
@@ -311,6 +334,20 @@ export async function synthesizeVoice(params: {
     return { audio: stored, cache: 'supabase', provider, combo, spokenText };
   }
 
+  // Cache era Multilingual v2 tetap dipakai sesudah pindah Flash:
+  // sapaan/kalimat lama tidak di-generate ulang dan kuota tidak terbakar.
+  if (model !== 'eleven_multilingual_v2') {
+    const legacyKey = ttsCacheKey({ text: spokenText, voice, style, voiceId, model: 'eleven_multilingual_v2', combo });
+    const legacyMem = memoryGet(legacyKey);
+    if (legacyMem) return { audio: legacyMem.audio, cache: 'memory', provider: legacyMem.provider, combo, spokenText };
+    const legacyStored = await supabaseCacheGet(legacyKey);
+    if (legacyStored) {
+      const provider = await supabaseCacheProvider(legacyKey);
+      memorySet(legacyKey, legacyStored, provider);
+      return { audio: legacyStored, cache: 'supabase', provider, combo, spokenText };
+    }
+  }
+
   const doFetch = params.fetchImpl ?? fetch;
   const failures: string[] = [];
 
@@ -327,17 +364,34 @@ export async function synthesizeVoice(params: {
     }
   }
 
-  if (!elevenKey) {
+  // 3) Cartesia Sonic cadangan (suara mirip, bukan identik).
+  const cartesiaKey = getEnv('CARTESIA_API_KEY');
+  const cartesiaVoiceId = resolveCartesiaVoiceId(voice);
+  if (cartesiaKey && cartesiaVoiceId) {
+    try {
+      const audio = await generateCartesia(doFetch, cartesiaKey, cartesiaVoiceId, spokenText, combo);
+      memorySet(key, audio, 'cartesia');
+      void supabaseCachePut(key, audio, 'cartesia');
+      return { audio, cache: 'generated', provider: 'cartesia', combo, spokenText };
+    } catch (err) {
+      failures.push(err instanceof Error ? err.message : 'Cartesia gagal.');
+    }
+  }
+
+  if (!elevenKey && !cartesiaKey) {
     throw new VoiceTtsError(
       'TTS_NOT_CONFIGURED',
       'Suara hasil generate belum dikonfigurasi di server (ELEVENLABS_API_KEY).',
       503
     );
   }
+  const quota = failures.some((f) => /kuota/i.test(f));
   throw new VoiceTtsError(
-    'TTS_ALL_PROVIDERS_FAILED',
-    `ElevenLabs gagal dan kalimat belum ada di cache. ${failures.join(' ')}`.slice(0, 400),
-    502
+    quota ? 'TTS_QUOTA_EXCEEDED' : 'TTS_ALL_PROVIDERS_FAILED',
+    quota
+      ? 'Kuota suara resmi sedang habis dan kalimat belum ada di cache.'
+      : `Suara hasil generate gagal dan kalimat belum ada di cache. ${failures.join(' ')}`.slice(0, 400),
+    quota ? 429 : 502
   );
 }
 
@@ -368,10 +422,14 @@ async function generateElevenLabs(
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
+    // Kuota habis datang sebagai 401 quota_exceeded (bukan hanya 429).
+    const quota = res.status === 429 || /quota/i.test(detail);
     throw new VoiceTtsError(
-      res.status === 429 ? 'TTS_PROVIDER_QUOTA' : 'TTS_PROVIDER_ERROR',
-      `ElevenLabs menolak generate (HTTP ${res.status}). ${detail.slice(0, 140)}`,
-      res.status === 429 ? 429 : 502
+      quota ? 'TTS_QUOTA_EXCEEDED' : 'TTS_PROVIDER_ERROR',
+      quota
+        ? 'Kuota ElevenLabs habis.'
+        : `ElevenLabs menolak generate (HTTP ${res.status}). ${detail.slice(0, 140)}`,
+      quota ? 429 : 502
     );
   }
   const audio = Buffer.from(await res.arrayBuffer());
@@ -379,6 +437,41 @@ async function generateElevenLabs(
   return audio;
 }
 
+async function generateCartesia(
+  doFetch: typeof fetch, apiKey: string, voiceId: string,
+  spokenText: string, combo: VoiceCombo
+): Promise<Buffer> {
+  const res = await doFetch('https://api.cartesia.ai/tts/bytes', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Cartesia-Version': '2024-06-10',
+      'Content-Type': 'application/json',
+      Accept: 'audio/mpeg',
+    },
+    body: JSON.stringify({
+      model_id: cartesiaModel(),
+      transcript: spokenText,
+      voice: { mode: 'id', id: voiceId },
+      language: 'id',
+      output_format: { container: 'mp3', sample_rate: 44100, bit_rate: 128000 },
+      speed: combo.rate < 0.92 ? 'slow' : combo.rate > 1.05 ? 'fast' : 'normal',
+    }),
+  }).catch((err: Error) => {
+    throw new VoiceTtsError('TTS_PROVIDER_UNREACHABLE', `Cartesia tidak terjangkau: ${err.message}`);
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new VoiceTtsError(
+      'TTS_PROVIDER_ERROR',
+      `Cartesia menolak generate (HTTP ${res.status}). ${detail.slice(0, 140)}`,
+      502
+    );
+  }
+  const audio = Buffer.from(await res.arrayBuffer());
+  if (audio.length === 0) throw new VoiceTtsError('TTS_PROVIDER_EMPTY', 'Cartesia mengembalikan audio kosong.');
+  return audio;
+}
 
 /**
  * 0.13 tahap 2: muat sapaan 9 kombinasi dari cache SAJA (memori /

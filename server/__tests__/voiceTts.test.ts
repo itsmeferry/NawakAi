@@ -65,16 +65,35 @@ test('ElevenLabs gagal + cache kosong -> error jujur untuk fallback perangkat', 
   const fetchImpl = (async () => new Response('habis', { status: 429 })) as typeof fetch;
   await assert.rejects(
     synthesizeVoice({ text: 'Kalimat tanpa provider sama sekali.', voice: 'nadia', style: 'fokus', fetchImpl }),
-    /ElevenLabs gagal/
+    /Kuota suara resmi sedang habis/
   );
   delete process.env.ELEVENLABS_API_KEY;
 });
 
-test('bawaan suara natural: multilingual_v2 + Matilda/Charlie/River', () => {
+test('bawaan suara natural: Flash v2.5 hemat kuota + Matilda/Charlie/River', () => {
   delete process.env.ELEVENLABS_MODEL;
   delete process.env.ELEVENLABS_VOICE_NADIA;
-  assert.equal(elevenLabsModel(), 'eleven_multilingual_v2');
+  assert.equal(elevenLabsModel(), 'eleven_flash_v2_5');
   assert.equal(resolveVoiceId('nadia'), 'XrExE9yKIg1WjnnlVkGX');
   assert.equal(resolveVoiceId('arga'), 'IKne3meq5aSn9XLyUdCD');
   assert.equal(resolveVoiceId('sena'), 'SAz9YHcvj6GT2YYXdXww');
+});
+
+test('kuota ElevenLabs habis -> Cartesia cadangan, tanpa key -> error kuota jujur', async () => {
+  process.env.ELEVENLABS_API_KEY = 'test-eleven';
+  const quotaFetch = (async (url: string) =>
+    String(url).includes('cartesia')
+      ? new Response(new Uint8Array([0xff, 0xfb, 9]), { status: 200 })
+      : new Response('{"detail":{"status":"quota_exceeded"}}', { status: 401 })) as typeof fetch;
+  await assert.rejects(
+    synthesizeVoice({ text: 'Kalimat kuota habis tanpa cadangan.', voice: 'arga', style: 'santai', fetchImpl: quotaFetch }),
+    (err: Error & { code?: string }) => err.code === 'TTS_QUOTA_EXCEEDED'
+  );
+  process.env.CARTESIA_API_KEY = 'test-cartesia';
+  process.env.CARTESIA_VOICE_ARGA = 'voice-arga-cartesia';
+  const rescued = await synthesizeVoice({ text: 'Kalimat kuota habis diselamatkan cadangan.', voice: 'arga', style: 'santai', fetchImpl: quotaFetch });
+  assert.equal(rescued.provider, 'cartesia');
+  delete process.env.ELEVENLABS_API_KEY;
+  delete process.env.CARTESIA_API_KEY;
+  delete process.env.CARTESIA_VOICE_ARGA;
 });
