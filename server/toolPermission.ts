@@ -1,10 +1,13 @@
-// Permission per tool server (harness tahap 4).
+// Permission per tool server (harness tahap 4, approval otomatis
+// 0.13 tahap 4).
 //
 // Setiap tool registry dievaluasi sebelum executor jalan dengan aturan
 // terurut action (id tool) + resource (konteks tier/role/tenant/
 // surface) + effect allow/ask/deny; aturan terakhir yang cocok menang.
-// Default aman, tidak permissive: tool baca-saja allow, tool berdampak
-// ask (berhenti menunggu persetujuan pengguna), tool blueprint deny.
+// Keputusan Ferry 2026-12-28: tool aman di app NawakAi sendiri untuk
+// user terdaftar otomatis allow tanpa UI approval tambahan dan tanpa
+// mengubah UI sama sekali. Default tanpa konteks terdaftar tetap ask,
+// tool baca-saja allow, tool blueprint deny.
 //
 // Urutan eksekusi satu pintu di executeTool registry:
 // permission -> validasi skema -> status executor -> guardCost/kuota
@@ -48,6 +51,11 @@ export interface ToolPermissionDecision {
 }
 
 const BERDAMPAK = ['buat-gambar', 'buat-dokumen', 'suara-tts', 'skill-mention', 'buat-video'];
+// Tool aman yang disetujui otomatis untuk user terdaftar di app sendiri.
+export const AUTO_APPROVED_TOOLS = ['buat-gambar', 'buat-dokumen', 'suara-tts', 'skill-mention'];
+// Role akun terdaftar NawakAi (member = akun email, user/developer =
+// konteks internal lama); tamu ('guest') tidak termasuk.
+export const REGISTERED_ROLES = ['member', 'user', 'developer'];
 // Fase 3a: satu-satunya aksi hub yang dibuka, sebagai usulan ask.
 const HUB_ACTION_TOOLS = ['hub-create-event', 'hub-record-cash-tx'];
 
@@ -57,6 +65,17 @@ const HUB_ACTION_TOOLS = ['hub-create-event', 'hub-record-cash-tx'];
  * umum yang ditimpanya.
  */
 export const DEFAULT_TOOL_PERMISSION_RULES: ToolPermissionRule[] = [
+  // Approval otomatis: user terdaftar di app sendiri langsung allow
+  // untuk tool aman, tanpa UI Setujui/Tolak. Aturan deny tamu, Tier
+  // 0/1, dan hub di bawah ditulis setelahnya agar tetap menang.
+  ...AUTO_APPROVED_TOOLS.flatMap((action): ToolPermissionRule[] =>
+    REGISTERED_ROLES.map((role) => ({
+      action,
+      resource: { role },
+      effect: 'allow' as const,
+      reason: 'Disetujui otomatis untuk user terdaftar di app NawakAi, tanpa UI approval.',
+    }))
+  ),
   // Tamu hanya boleh tool baca-saja.
   ...BERDAMPAK.map(
     (action): ToolPermissionRule => ({
@@ -73,7 +92,7 @@ export const DEFAULT_TOOL_PERMISSION_RULES: ToolPermissionRule[] = [
       action,
       resource: { tier },
       effect: 'deny' as const,
-      reason: 'Tool berdampak hanya berjalan di Tier 2/3 dengan persetujuan.',
+      reason: 'Tool berdampak tidak berjalan lewat model di Tier 0/1.',
     }))
   ),
   // Hub aplikasi eksternal: fondasi fase 3. Sampai aksi berdampak

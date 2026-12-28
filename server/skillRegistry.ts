@@ -12,6 +12,7 @@
 import { CURATED_SEED_TEMPLATES } from './promptEngine.ts';
 import {
   evaluateToolPermission,
+  REGISTERED_ROLES,
   type ToolPermissionContext,
   type ToolPermissionDecision,
 } from './toolPermission.ts';
@@ -31,7 +32,7 @@ export interface SkillRegistryEntry {
   quotaCost: number;
   status: 'aktif';
   readOnly: false;
-  requiresApproval: true;
+  requiresApproval: false;
   /** Skill yang boleh terlihat aplikasi hub eksternal. */
   hubAllowed: boolean;
   custom: boolean;
@@ -67,7 +68,7 @@ export const SKILL_REGISTRY: SkillRegistryEntry[] = BUILTIN_SEEDS.map((seed) => 
   quotaCost: 1,
   status: 'aktif',
   readOnly: false,
-  requiresApproval: true,
+  requiresApproval: false,
   custom: false,
 }));
 
@@ -81,24 +82,42 @@ export function getSkill(id: string): SkillRegistryEntry | null {
 }
 
 /**
- * Permission efektif skill pada konteks pemanggil. Default ask (skill
- * berdampak kuota chat); tamu dan hub eksternal ditolak kecuali skill
- * memang diizinkan hub dan scope-nya diberikan.
+ * Permission efektif skill pada konteks pemanggil. User terdaftar di
+ * app sendiri otomatis allow tanpa UI approval (0.13 tahap 4);
+ * tanpa konteks terdaftar tetap ask, tamu dan hub eksternal ditolak
+ * kecuali skill memang diizinkan hub dan scope-nya diberikan.
  */
 export function evaluateSkillPermission(
   entry: SkillRegistryEntry,
   ctx: ToolPermissionContext = {}
 ): ToolPermissionDecision {
-  if (ctx.surface === 'hub' && !entry.hubAllowed) {
-    return { toolId: entry.id, effect: 'deny', reason: 'Skill ini tidak diekspos ke aplikasi hub eksternal.' };
+  if (ctx.surface === 'hub') {
+    // Hub eksternal tidak ikut approval otomatis app sendiri.
+    return entry.hubAllowed
+      ? { toolId: entry.id, effect: 'ask', reason: 'Skill hub tetap wajib persetujuan di aplikasi pemanggil.' }
+      : { toolId: entry.id, effect: 'deny', reason: 'Skill ini tidak diekspos ke aplikasi hub eksternal.' };
   }
   if (ctx.role === 'guest') {
     return { toolId: entry.id, effect: 'deny', reason: 'Skill tidak tersedia untuk tamu.' };
   }
   return evaluateToolPermission(
-    { id: entry.id, status: 'terdaftar', readOnly: false, requiresApproval: true },
+    { id: entry.id, status: 'terdaftar', readOnly: false, requiresApproval: false },
     ctx,
-    []
+    [
+      ...REGISTERED_ROLES.map((role) => ({
+        action: entry.id,
+        resource: { role },
+        effect: 'allow' as const,
+        reason: 'Skill disetujui otomatis untuk user terdaftar di app NawakAi, tanpa UI approval.',
+      })),
+      // Tier 0/1 via model tetap dibatasi, ditulis setelah allow.
+      ...['instant_agent', 'fast_agent'].map((tier) => ({
+        action: entry.id,
+        resource: { tier },
+        effect: 'deny' as const,
+        reason: 'Skill tidak berjalan lewat model di Tier 0/1.',
+      })),
+    ]
   );
 }
 
@@ -218,7 +237,7 @@ export function registerCustomSkill(
       quotaCost: 1,
       status: 'aktif',
       readOnly: false,
-      requiresApproval: true,
+      requiresApproval: false,
       hubAllowed: false,
       custom: true,
     },

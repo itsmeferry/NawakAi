@@ -69,7 +69,26 @@ UI/docs dibersihkan. Jalur suara resmi: cache -> ElevenLabs
 Nadia/Arga/Sena -> suara perangkat. Env Azure tidak lagi diminta
 di Render. Perubahan web masuk APK berikutnya.
 
+## Tahap 4 — approval otomatis server, tanpa UI (tanpa bump)
+
+Keputusan Ferry 2026-12-28: "Otomatis setujui semua tool yang
+aman, tanpa tanya", tanpa UI tambahan, UI tidak diubah sama
+sekali. Aturan server (`server/toolPermission.ts`):
+
+- `buat-gambar`, `buat-dokumen`, `suara-tts`, `skill-mention`
+  dan skill katalog: user terdaftar (member/user/developer) di
+  app NawakAi sendiri otomatis `allow`, chat dan voice tampil
+  persis seperti sebelumnya.
+- `riset-web` tetap `allow`; `buat-video` tetap `deny` terkunci
+  (blueprint).
+- Tamu, Tier 0/1 lewat model, dan hub eksternal tetap dibatasi
+  seperti harness tahap 4; usulan aksi hub (agenda, kas nota)
+  tetap `ask` di aplikasi pemanggil.
+- Tanpa konteks terdaftar default tetap `ask` (tidak permissive).
+
+Nol file web/UI berubah di tahap ini.
+
 ## Tahap berikutnya (belum dikerjakan)
 
-4. Klien v0.13.0-rc: UI approval menyatu permission server,
-   audio-device routing, polish subtitle. Bump terakhir.
+5. Audio-device routing + uji echo barge-in, polish subtitle
+   dari tes HP, lalu bump v0.13.0-rc terakhir setelah verifikasi.
