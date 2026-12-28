@@ -37,7 +37,7 @@ export interface RunSummaryInput {
   firstTokenMs?: number | null;
   firstTtsMs?: number | null;
   voiceTotalMs?: number | null;
-  /** cache | elevenlabs | azure | device */
+  /** cache | elevenlabs | device */
   ttsSource?: string | null;
   coldStart?: boolean;
   /** 0.13 tahap 2: retry gateway 502/503 yang terjadi pada run ini. */

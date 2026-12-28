@@ -918,7 +918,7 @@ export const bffClient = {
     );
   },
 
-  /** Suara hasil generate satu kalimat (cache -> ElevenLabs -> Azure di server). */
+  /** Suara hasil generate satu kalimat (cache -> ElevenLabs di server). */
   async synthesizeVoice(params: {
     text: string;
     voice: 'nadia' | 'arga' | 'sena';
