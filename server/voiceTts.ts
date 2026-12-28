@@ -418,6 +418,43 @@ async function generateAzure(
   return audio;
 }
 
+/**
+ * 0.13 tahap 2: muat sapaan 9 kombinasi dari cache SAJA (memori /
+ * Supabase) ke memori proses. Tidak pernah generate, jadi warmup
+ * cold start tidak membakar kuota TTS. Sapaan yang belum ada di
+ * cache dilewati jujur dan akan di-generate saat pertama dipakai.
+ */
+export async function loadCachedVoiceGreetings(): Promise<{ checked: number; loaded: number }> {
+  let checked = 0;
+  let loaded = 0;
+  const model = elevenLabsModel();
+  for (const voice of Object.keys(VOICE_COMBOS) as VoiceCharacterId[]) {
+    for (const style of Object.keys(VOICE_COMBOS[voice]) as VoiceStyleId[]) {
+      checked += 1;
+      const combo = VOICE_COMBOS[voice][style];
+      const spokenText = cleanSpokenText(combo.greeting);
+      const key = ttsCacheKey({
+        text: spokenText,
+        voice,
+        style,
+        voiceId: resolveVoiceId(voice),
+        model,
+        combo,
+      });
+      if (memoryGet(key)) {
+        loaded += 1;
+        continue;
+      }
+      const stored = await supabaseCacheGet(key);
+      if (stored) {
+        memorySet(key, stored, await supabaseCacheProvider(key));
+        loaded += 1;
+      }
+    }
+  }
+  return { checked, loaded };
+}
+
 let prewarmStarted = false;
 /** Generate sapaan 9 kombinasi sekali per proses agar sapaan pertama instan dari cache. */
 export function prewarmVoiceGreetings(): void {

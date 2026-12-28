@@ -40,6 +40,8 @@ export interface RunSummaryInput {
   /** cache | elevenlabs | azure | device */
   ttsSource?: string | null;
   coldStart?: boolean;
+  /** 0.13 tahap 2: retry gateway 502/503 yang terjadi pada run ini. */
+  gatewayRetries?: number;
 }
 
 export interface RunSummary {
@@ -66,6 +68,7 @@ export interface RunSummary {
   voice_total_ms: number | null;
   tts_source: string | null;
   cold_start: boolean;
+  gateway_retries: number;
 }
 
 /** Retensi ringkasan run; baris lebih tua dibersihkan berkala. */
@@ -162,6 +165,7 @@ export function buildRunSummary(input: RunSummaryInput, now: Date = new Date()):
     voice_total_ms: input.voiceTotalMs != null ? nonNegInt(input.voiceTotalMs) : null,
     tts_source: input.ttsSource ? cleanLabel(input.ttsSource, '') || null : null,
     cold_start: input.coldStart === true,
+    gateway_retries: nonNegInt(input.gatewayRetries),
   };
 }
 
@@ -185,8 +189,8 @@ async function persistToSupabase(summary: RunSummary): Promise<void> {
   if (!res.ok) {
     // Migration 013 (kolom voice) mungkin belum dijalankan: coba sekali
     // lagi tanpa field voice agar pencatatan lama tetap persisten.
-    const { first_token_ms, first_tts_ms, voice_total_ms, tts_source, cold_start, ...legacy } = summary;
-    void first_token_ms; void first_tts_ms; void voice_total_ms; void tts_source; void cold_start;
+    const { first_token_ms, first_tts_ms, voice_total_ms, tts_source, cold_start, gateway_retries, ...legacy } = summary;
+    void first_token_ms; void first_tts_ms; void voice_total_ms; void tts_source; void cold_start; void gateway_retries;
     const retry = await fetch(`${serverConfig.supabaseUrl}/rest/v1/harness_run_summaries`, {
       method: 'POST',
       headers: {
@@ -259,6 +263,7 @@ export interface RunAggregate {
     ttsRuns: number;
     ttsCacheHitRate: number | null;
     coldStarts: number;
+    gatewayRetries: number;
   };
 }
 
@@ -329,6 +334,7 @@ export function aggregateRunSummaries(
           ? ttsRuns.filter((s) => s.tts_source === 'cache').length / ttsRuns.length
           : null,
         coldStarts: today.filter((s) => s.cold_start).length,
+        gatewayRetries: today.reduce((a, s) => a + (s.gateway_retries ?? 0), 0),
       };
     })(),
   };

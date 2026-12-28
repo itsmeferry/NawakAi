@@ -21,6 +21,8 @@ import {
 import { dataStore } from './server/store.ts';
 import { isAllowedCorsOrigin, parseAllowedOrigins } from './server/cors.ts';
 import { startMemoryConsolidationScheduler } from './server/memoryScheduler.ts';
+import { warmupBff } from './server/coldStart.ts';
+import { loadCachedVoiceGreetings } from './server/voiceTts.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -270,6 +272,9 @@ export class ErrorOverlay extends HTMLElement {}
     // Fase 2: sweep konsolidasi memory opt-in (best-effort saat proses
     // bangun; Render free tidur saat idle, bukan cron terjamin).
     startMemoryConsolidationScheduler();
+    // 0.13 tahap 2: pemanasan internal saat proses hidup, cache saja
+    // tanpa kuota LLM/TTS, agar sapaan pertama tidak menunggu.
+    void warmupBff({ loadCachedGreetings: loadCachedVoiceGreetings });
   });
 }
 

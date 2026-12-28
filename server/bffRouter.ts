@@ -41,6 +41,7 @@ import { extractAttachmentBuffer, MAX_EXTRACT_BYTES } from './attachmentExtract.
 import {
   hasAzureSpeechConfig,
   hasElevenLabsConfig,
+  loadCachedVoiceGreetings,
   prewarmVoiceGreetings,
   synthesizeVoice,
   VoiceTtsError,
@@ -49,6 +50,7 @@ import { cleanMediaPrompt, generateOrEditImage, ImageGenerationError } from './i
 import { listToolsWithPermission } from './toolRegistry.ts';
 import { listSkillsWithPermission } from './skillRegistry.ts';
 import { buildReadiness, detectColdStart, getRunTelemetryAggregate, recordRunSummary } from './runTelemetry.ts';
+import { getColdStartState, warmupBff, withGatewayRetry } from './coldStart.ts';
 import { generateVideoArtifact, type VideoAspectRatio } from './videoPipeline.ts';
 import {
   cancelJob,
@@ -341,7 +343,19 @@ export function createBffRouter(): express.Router {
       azureSpeechConfigured: hasAzureSpeechConfig(),
       geminiFallbackConfigured: Boolean(serverConfig.geminiApiKey),
       openaiFallbackConfigured: hasOpenAiFallbackConfig(),
+      uptimeSec: getColdStartState().uptimeSec,
+      warmupState: getColdStartState().warmupState,
     });
+  });
+
+  // 0.13 tahap 2: warmup ringan tanpa kuota LLM/TTS. Klien boleh
+  // memanggilnya saat aplikasi dibuka agar proses bangun + sapaan
+  // cache termuat sebelum user bicara; keep-alive eksternal manual
+  // Ferry juga boleh menembak endpoint ini. Respons selalu cepat:
+  // warmup berjalan async, statusnya dibaca dari state.
+  router.get('/warmup', (_req, res) => {
+    void warmupBff({ loadCachedGreetings: loadCachedVoiceGreetings });
+    res.json({ ok: true, service: 'nawakai-bff', ...getColdStartState() });
   });
 
   router.get('/diagnostics/llm', requireNonGuestAuth, (_req, res) => {
@@ -1047,8 +1061,15 @@ export function createBffRouter(): express.Router {
     // agar tidak memakan jatah chat; tanpa kuota harian khusus.
     if (rejectIfGuarded(res, await guardCost(req, { scope: 'voice-tts' }))) return;
     const ttsStartedAt = Date.now();
+    let gatewayRetries = 0;
     try {
-      const result = await synthesizeVoice(parsed.data);
+      // Retry jujur sekali pada 502/503 (proses baru bangun/upstream
+      // sesaat); timeout per percobaan agar tidak menggantung.
+      const attempt = await withGatewayRetry(() => synthesizeVoice(parsed.data), {
+        timeoutMs: 30_000,
+      });
+      gatewayRetries = attempt.retries;
+      const result = attempt.value;
       // 0.13 tahap 1: chunk TTS siap + sumbernya, tanpa teks percakapan.
       recordRunSummary({
         surface: 'voice',
@@ -1061,6 +1082,7 @@ export function createBffRouter(): express.Router {
         voiceTotalMs: Date.now() - ttsStartedAt,
         ttsSource: result.cache === 'generated' ? result.provider : 'cache',
         coldStart: detectColdStart(),
+        gatewayRetries,
         inputChars: parsed.data.text.length,
       });
       prewarmVoiceGreetings();
@@ -1083,6 +1105,7 @@ export function createBffRouter(): express.Router {
         voiceTotalMs: Date.now() - ttsStartedAt,
         ttsSource: 'device',
         coldStart: detectColdStart(),
+        gatewayRetries: err instanceof VoiceTtsError && (err.status === 502 || err.status === 503) ? 1 : gatewayRetries,
         inputChars: parsed.data.text.length,
       });
       if (err instanceof VoiceTtsError) {
