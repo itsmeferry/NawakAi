@@ -49,7 +49,7 @@ export interface ToolPermissionDecision {
 
 const BERDAMPAK = ['buat-gambar', 'buat-dokumen', 'suara-tts', 'skill-mention', 'buat-video'];
 // Fase 3a: satu-satunya aksi hub yang dibuka, sebagai usulan ask.
-const HUB_ACTION_TOOLS = ['hub-create-event'];
+const HUB_ACTION_TOOLS = ['hub-create-event', 'hub-record-cash-tx'];
 
 /**
  * Aturan bawaan di atas default dasar. Urutan penting: aturan terakhir
@@ -87,14 +87,14 @@ export const DEFAULT_TOOL_PERMISSION_RULES: ToolPermissionRule[] = [
       reason: 'Aksi berdampak dari hub belum dibuka (menunggu fase aksi disetujui).',
     })
   ),
-  // Pengecualian sempit fase 3a: create_event dari hub hanya sebagai
+  // Pengecualian sempit fase 3a/3b: create_event dan record_cash_tx dari hub hanya sebagai
   // usulan ask; eksekusi sisi aplikasi pemanggil setelah persetujuan.
   ...HUB_ACTION_TOOLS.map(
     (action): ToolPermissionRule => ({
       action,
       resource: { surface: 'hub' },
       effect: 'ask',
-      reason: 'Usulan agenda hub wajib persetujuan pengguna di aplikasi pemanggil sebelum dieksekusi.',
+      reason: 'Usulan aksi hub wajib persetujuan pengguna di aplikasi pemanggil sebelum dieksekusi.',
     })
   ),
   ...HUB_ACTION_TOOLS.map(

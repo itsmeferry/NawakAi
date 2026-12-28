@@ -24,10 +24,21 @@ import {
 } from './actions.ts';
 import { runHubResearch, type HubResearchResult, type HubResearchRunner } from './research.ts';
 import {
+  buildHubRecordCashAction,
+  HUB_DOCUMENT_MAX_BODY_BYTES,
+  HUB_DOCUMENT_MAX_IMAGE_BYTES,
+  normalizeHubReceiptExtraction,
+  parseHubDocumentExtractRequest,
+  runHubDocumentExtract,
+  validateHubReceiptImage,
+  type HubDocumentRunner,
+} from './documents.ts';
+import {
   createSupabaseHubStore,
   HubRateLimiter,
   hubQuotaDay,
   HUB_CHAT_LIMITS,
+  HUB_DOCUMENT_EXTRACT_CHARGE,
   HUB_RATE_LIMITS,
   HUB_RESEARCH_CHARGE,
   HUB_SELECTED_RECORDS_CHARGE,
@@ -52,6 +63,7 @@ export interface HubRouterDeps {
   store?: HubStore;
   runner?: HubChatRunner;
   researchRunner?: HubResearchRunner;
+  documentRunner?: HubDocumentRunner;
   rateLimiter?: HubRateLimiter;
   now?: () => number;
   logger?: (line: string) => void;
@@ -78,6 +90,7 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
   const store = deps.store ?? createSupabaseHubStore();
   const runner = deps.runner ?? runHubChat;
   const researchRunner = deps.researchRunner ?? runHubResearch;
+  const documentRunner = deps.documentRunner ?? runHubDocumentExtract;
   const rateLimiter = deps.rateLimiter ?? new HubRateLimiter();
   const now = deps.now ?? Date.now;
   const logger = deps.logger ?? ((line: string) => console.log(line));
@@ -111,21 +124,37 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
     logger(JSON.stringify({ hub: true, ...fields }));
   };
 
-  // Body mentah dibutuhkan untuk verifikasi HMAC; batas 64 KB fase 0.
-  router.use(
-    express.raw({ type: '*/*', limit: '64kb' }),
+  // Body mentah dibutuhkan untuk verifikasi HMAC. Chat/research tetap
+  // 64 KB; foto nota fase 3b punya batas terpisah karena base64 gambar
+  // 4 MB tidak muat di batas chat.
+  const rawBodyParser = (limit: number) =>
+    express.raw({ type: '*/*', limit });
+  const rawBodyError =
+    (label: string) =>
     (err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
       if (err) {
         sendError(
           res,
-          new HubError(422, 'VALIDATION_ERROR', 'Body melebihi batas 64 KB atau tidak terbaca.'),
+          new HubError(422, 'VALIDATION_ERROR', `Body melebihi batas ${label} atau tidak terbaca.`),
           requestIdOf(req)
         );
         return;
       }
       next();
+    };
+  const parseDocumentBody = [
+    rawBodyParser(HUB_DOCUMENT_MAX_BODY_BYTES),
+    rawBodyError('6 MB'),
+  ];
+  router.use((req, res, next) => {
+    if (req.path === '/documents/extract') {
+      next();
+      return;
     }
-  );
+    rawBodyParser(64 * 1024)(req, res, (err: unknown) =>
+      rawBodyError('64 KB')(err, req, res, next)
+    );
+  });
 
   const rawBodyOf = (req: express.Request): Buffer =>
     Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
@@ -228,6 +257,14 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
             expires_in_sec: HUB_ACTION_EXPIRES_SEC,
             granted: credential.scopes.includes('actions'),
           },
+          {
+            type: 'record_cash_tx',
+            version: 1,
+            risk: 'medium',
+            requires_approval: true,
+            expires_in_sec: HUB_ACTION_EXPIRES_SEC,
+            granted: credential.scopes.includes('documents'),
+          },
         ],
         // Inventaris tool registry satu pintu (aditif; kontrak lama utuh).
         tools: listToolsWithPermission({ surface: 'hub', tenantId: credential.tenant_id }).map(
@@ -252,6 +289,9 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
           selected_records_quota_pool: 'shared',
           action_charge: 1,
           action_quota_pool: 'shared',
+          document_extract_charge: HUB_DOCUMENT_EXTRACT_CHARGE,
+          document_extract_quota_pool: 'shared',
+          document_extract_max_image_bytes: HUB_DOCUMENT_MAX_IMAGE_BYTES,
           tenant_per_minute: HUB_RATE_LIMITS.tenantPerMinute,
           user_per_minute: HUB_RATE_LIMITS.userPerMinute,
           max_concurrent_streams_per_tenant: HUB_RATE_LIMITS.maxConcurrentStreamsPerTenant,
@@ -288,6 +328,8 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
           research_quota_pool: 'shared',
           selected_records_charge: HUB_SELECTED_RECORDS_CHARGE,
           selected_records_quota_pool: 'shared',
+          document_extract_charge: HUB_DOCUMENT_EXTRACT_CHARGE,
+          document_extract_quota_pool: 'shared',
         },
       });
     } catch (err) {
@@ -655,6 +697,154 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
   // Fase 1b: riset selalu SSE (heartbeat menjaga koneksi selama
   // riset 10-30 detik); event sama seperti chat stream.
   router.post('/research', streamHandler('research', 'research'));
+
+
+  // Fase 3b: ekstraksi foto nota -> satu usulan record_cash_tx.
+  // Gambar tidak ditulis ke storage/log. Respons idempotency yang
+  // tersimpan hanya hasil ekstraksi/usulan (tanpa file/base64) agar
+  // replay tidak membaca ulang nota atau memotong kuota lagi.
+  router.post('/documents/extract', ...parseDocumentBody, async (req, res) => {
+    const requestId = requestIdOf(req);
+    const startedAt = now();
+    let credential: HubCredential | null = null;
+    let idempotencyKey = '';
+    let claimed = false;
+    try {
+      credential = await authenticate(req, 'documents');
+      idempotencyKey = String(req.headers['idempotency-key'] ?? '').trim();
+      if (!idempotencyKey || idempotencyKey.length > 128) {
+        throw new HubError(422, 'VALIDATION_ERROR', 'Header Idempotency-Key wajib ada.');
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawBodyOf(req).toString('utf8') || '{}');
+      } catch {
+        throw new HubError(422, 'VALIDATION_ERROR', 'Body bukan JSON yang valid.');
+      }
+      const request = parseHubDocumentExtractRequest(parsed);
+      requireTenantMatch(credential, request.app_id, request.tenant_id);
+      const image = validateHubReceiptImage(request);
+      const userHash = hashHubUserId(request.app_id, request.tenant_id, request.user.id);
+      rateLimiter.check(`${request.app_id}:${request.tenant_id}`, userHash, now());
+
+      const bodyHash = sha256Hex(rawBodyOf(req));
+      const existing = await store.getIdempotency(credential.key_id, idempotencyKey);
+      if (existing) {
+        if (existing.bodyHash !== bodyHash) {
+          throw new HubError(
+            409,
+            'IDEMPOTENCY_CONFLICT',
+            'Idempotency-Key sudah dipakai untuk body yang berbeda.'
+          );
+        }
+        if (existing.status === 'completed' && existing.response) {
+          res.json(existing.response);
+          return;
+        }
+        throw new HubError(409, 'IDEMPOTENCY_CONFLICT', 'Request dengan kunci ini sedang diproses.', 5);
+      }
+      const claim = await store.claimIdempotency(
+        credential.key_id,
+        idempotencyKey,
+        bodyHash,
+        now() + IDEMPOTENCY_TTL_MS
+      );
+      if (claim === 'exists') {
+        const raced = await store.getIdempotency(credential.key_id, idempotencyKey);
+        if (raced && raced.bodyHash === bodyHash && raced.status === 'completed' && raced.response) {
+          res.json(raced.response);
+          return;
+        }
+        throw new HubError(409, 'IDEMPOTENCY_CONFLICT', 'Request dengan kunci ini sedang diproses.', 5);
+      }
+      claimed = true;
+
+      const day = hubQuotaDay(now(), config.quotaTimezone);
+      const usage = await store.getUsage({
+        day,
+        appId: request.app_id,
+        tenantId: request.tenant_id,
+        userHash,
+      });
+      if (
+        usage.app_day_remaining < HUB_DOCUMENT_EXTRACT_CHARGE ||
+        usage.tenant_day_remaining < HUB_DOCUMENT_EXTRACT_CHARGE ||
+        (usage.user_day_remaining ?? 0) < HUB_DOCUMENT_EXTRACT_CHARGE
+      ) {
+        throw new HubError(
+          429,
+          'QUOTA_EXCEEDED',
+          'Kuota hub hari ini tidak cukup untuk ekstraksi foto nota (butuh 3).',
+          secondsUntilQuotaReset(now(), config.quotaTimezone)
+        );
+      }
+
+      const rawExtraction = await documentRunner({ request, image, userHash });
+      const extraction = normalizeHubReceiptExtraction(rawExtraction, now());
+      const action = buildHubRecordCashAction(extraction, now());
+      const charged = await store.charge({
+        day,
+        appId: request.app_id,
+        tenantId: request.tenant_id,
+        userHash,
+        surface: 'documents',
+        charge: HUB_DOCUMENT_EXTRACT_CHARGE,
+      });
+      if (!charged.ok) {
+        throw new HubError(
+          429,
+          'QUOTA_EXCEEDED',
+          'Kuota hub hari ini tidak cukup untuk ekstraksi foto nota (butuh 3).',
+          secondsUntilQuotaReset(now(), config.quotaTimezone)
+        );
+      }
+      const body: Record<string, unknown> = {
+        request_id: requestId,
+        session_id: request.session_id ?? crypto.randomUUID(),
+        message:
+          'Foto nota terbaca. Periksa usulan pencatatan kasnya, koreksi bila perlu, lalu setujui di aplikasi untuk menyimpan; usulan kedaluwarsa dalam 15 menit.',
+        route: { tier: 2, label: 'Ekstraksi Nota', rerouted: false },
+        skill: 'dokumen-nota',
+        extraction,
+        citations: [],
+        proposed_actions: [action],
+        usage: {
+          surface: 'documents',
+          proposed_action_count: 1,
+          charged: HUB_DOCUMENT_EXTRACT_CHARGE,
+          day,
+          quota: quotaPayload(charged.usage),
+        },
+      };
+      await store
+        .completeIdempotency(credential.key_id, idempotencyKey, body)
+        .catch(() => undefined);
+      claimed = false;
+      logHub({
+        request_id: requestId,
+        app_id: request.app_id,
+        tenant_id: request.tenant_id,
+        user_hash: userHash,
+        surface: 'documents',
+        charge: HUB_DOCUMENT_EXTRACT_CHARGE,
+        latency_ms: Math.max(0, now() - startedAt),
+      });
+      res.json(body);
+    } catch (err) {
+      if (claimed && credential && idempotencyKey) {
+        await store
+          .releaseIdempotency(credential.key_id, idempotencyKey)
+          .catch(() => undefined);
+      }
+      logHub({
+        request_id: requestId,
+        surface: 'documents',
+        latency_ms: Math.max(0, now() - startedAt),
+        error: err instanceof HubError ? err.code : 'PROVIDER_UNAVAILABLE',
+      });
+      sendError(res, err, requestId);
+    }
+  });
 
   const reserved = (scope: HubScope) => async (req: express.Request, res: express.Response) => {
     const requestId = requestIdOf(req);

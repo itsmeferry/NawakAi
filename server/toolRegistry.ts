@@ -161,6 +161,31 @@ const TOOLS: ToolEntry[] = [
     },
   },
   {
+    id: 'hub-record-cash-tx',
+    label: 'Usulan Pencatatan Kas Hub',
+    description:
+      'Mengusulkan record_cash_tx dari ekstraksi foto nota ke aplikasi hub pemanggil; eksekusi hanya sisi pemanggil setelah persetujuan pengguna. Master tidak menyimpan foto dan tidak menulis database pemanggil.',
+    status: 'terdaftar',
+    readOnly: false,
+    requiresApproval: true,
+    scopes: ['documents'],
+    quotaKind: null,
+    quotaCost: 3,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        transaction_type: { type: 'string', description: 'Jenis transaksi kas.', enum: ['income', 'expense'] },
+        amount: { type: 'integer', description: 'Nominal rupiah bilangan bulat.', minimum: 1 },
+        transaction_date: { type: 'string', description: 'Tanggal transaksi YYYY-MM-DD.', minLength: 10, maxLength: 10 },
+        category: { type: 'string', description: 'Kategori kas.', maxLength: 80 },
+        description: { type: 'string', description: 'Keterangan transaksi.', maxLength: 300 },
+        confidence: { type: 'number', description: 'Keyakinan ekstraksi 0 sampai 1.', minimum: 0, maximum: 1 },
+      },
+      required: ['transaction_type', 'amount', 'transaction_date', 'category', 'confidence'],
+      additionalProperties: false,
+    },
+  },
+  {
     id: 'buat-gambar',
     label: 'Buat Gambar',
     description:

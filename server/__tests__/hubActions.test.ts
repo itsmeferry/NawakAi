@@ -151,6 +151,14 @@ test('chat allowed_actions + scope actions: satu usulan, charge 1, tier dibatasi
         expires_in_sec: 900,
         granted: true,
       },
+      {
+        type: 'record_cash_tx',
+        version: 1,
+        risk: 'medium',
+        requires_approval: true,
+        expires_in_sec: 900,
+        granted: false,
+      },
     ]);
     assert.equal(capBody.limits.action_charge, 1);
     assert.ok(

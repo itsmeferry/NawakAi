@@ -14,7 +14,8 @@ export type HubErrorCode =
   | 'QUOTA_EXCEEDED'
   | 'FEATURE_NOT_ENABLED'
   | 'PROVIDER_UNAVAILABLE'
-  | 'IDEMPOTENCY_CONFLICT';
+  | 'IDEMPOTENCY_CONFLICT'
+  | 'DOCUMENT_UNREADABLE';
 
 export class HubError extends Error {
   status: number;
