@@ -24,6 +24,7 @@ import {
 import { sanitizeHistory } from './inputSanitize.ts';
 import { runResearchToolLoop, type ToolLoopDeps } from './toolLoop.ts';
 import { summarizedTurnCount } from './contextCompaction.ts';
+import { recordRunSummary } from './runTelemetry.ts';
 
 export type ExecutionMode =
   | 'fast_agent'
@@ -617,6 +618,19 @@ export async function runMultiAgentOrchestrator(params: {
       durationMs: 1,
     });
 
+    recordRunSummary({
+      surface: params.userId.startsWith('hub:') ? 'hub' : params.requestedMode || 'ngobrol',
+      tier: 'fast_agent',
+      branch: intent,
+      provider: res.routeSource,
+      model: res.model,
+      routeSource: res.routeSource,
+      compactionTurns: compactedTurns,
+      qaStatus: fastFinal.qaStatus,
+      latencyMs: res.latencyMs,
+      inputChars: params.prompt.length,
+      outputChars: fastFinal.output.length,
+    });
     return {
       runId,
       executionMode: 'fast_agent',
@@ -948,6 +962,27 @@ export async function runMultiAgentOrchestrator(params: {
       durationMs: 1,
     });
   }
+  recordRunSummary({
+    surface: params.userId.startsWith('hub:') ? 'hub' : params.requestedMode || 'ngobrol',
+    tier: mode,
+    branch: intent,
+    provider: routeSource,
+    routeSource,
+    toolIterations: trace.filter((t) => t.action.startsWith('Loop tool iterasi')).length,
+    toolsUsed: trace.some((t) => t.action.includes('Tool riset-web dijalankan')) ? ['riset-web'] : [],
+    permissionEffect: trace.some((t) => t.action.includes('permission allow'))
+      ? 'allow'
+      : trace.some((t) => t.action.includes('permission deny'))
+        ? 'deny'
+        : trace.some((t) => t.action.includes('permission ask'))
+          ? 'ask'
+          : null,
+    compactionTurns: compactedTurns,
+    qaStatus: finalized.qaStatus,
+    latencyMs: trace.reduce((sum, t) => sum + t.durationMs, 0),
+    inputChars: params.prompt.length,
+    outputChars: finalized.output.length,
+  });
   return {
     runId,
     executionMode: mode,

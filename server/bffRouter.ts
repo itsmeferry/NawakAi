@@ -47,6 +47,7 @@ import {
 } from './voiceTts.ts';
 import { cleanMediaPrompt, generateOrEditImage, ImageGenerationError } from './imagePipeline.ts';
 import { listToolsWithPermission } from './toolRegistry.ts';
+import { buildReadiness, getRunTelemetryAggregate, recordRunSummary } from './runTelemetry.ts';
 import { generateVideoArtifact, type VideoAspectRatio } from './videoPipeline.ts';
 import {
   cancelJob,
@@ -359,6 +360,22 @@ export function createBffRouter(): express.Router {
       cloudflareTextConfigured: hasCloudflareTextConfig(),
       cloudflareTextModels: serverConfig.cloudflareTextModels,
       tools: listToolsWithPermission(),
+      runTelemetry: getRunTelemetryAggregate(),
+      readiness: buildReadiness({
+        providers: [
+          { name: 'groq', configured: hasGroqConfig(), coolingDown: getProviderCooldowns().groq?.coolingDown },
+          { name: 'gemini', configured: Boolean(serverConfig.geminiApiKey), coolingDown: getProviderCooldowns().gemini?.coolingDown },
+          { name: 'openrouter', configured: hasOpenRouterConfig(), coolingDown: getProviderCooldowns().openrouter?.coolingDown },
+          { name: 'requesty', configured: hasRequestyConfig(), coolingDown: getProviderCooldowns().requesty?.coolingDown },
+          { name: 'cloudflare', configured: hasCloudflareTextConfig(), coolingDown: getProviderCooldowns().cloudflare?.coolingDown },
+          { name: 'openai', configured: hasOpenAiFallbackConfig(), coolingDown: getProviderCooldowns().openai?.coolingDown },
+        ],
+        tools: listToolsWithPermission().map((t) => ({
+          id: t.id,
+          status: t.status,
+          permissionEffect: t.permission.effect,
+        })),
+      }),
       providerCooldowns: getProviderCooldowns(),
       modelHealth: getModelHealthStatuses(),
       omniRouteTimeoutMs: serverConfig.omniRouteTimeoutMs,
@@ -730,6 +747,18 @@ export function createBffRouter(): express.Router {
       templateSlug: enriched.appliedTemplateSlug,
       userPrompt: prompt,
       isReformatTask,
+    });
+    recordRunSummary({
+      surface: 'ngobrol',
+      tier: 'fast_agent',
+      branch: 'chat',
+      provider: result.routeSource,
+      model: result.model,
+      routeSource: result.routeSource,
+      qaStatus: qa.qaStatus,
+      latencyMs: result.latencyMs,
+      inputChars: prompt.length,
+      outputChars: qa.output.length,
     });
     res.json({
       ...result,

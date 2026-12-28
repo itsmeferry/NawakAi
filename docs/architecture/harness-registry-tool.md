@@ -128,8 +128,29 @@ approval-required baru terstruktur di server dan menyusul di bump
 berikutnya. Executor gambar/dokumen/TTS/skill juga masih jalur lama;
 permission registry baru mengikat jalur yang melewati registry.
 
+## Tahap 5: ringkasan run persisten + cost accounting
+
+Setiap run chat/orchestrator/hub dicatat sebagai ringkasan metadata
+saja di `server/runTelemetry.ts`: waktu, surface/tier/branch,
+provider+model, routeSource, iterasi loop tool + tool yang dipakai,
+permission effect, compaction, QA status, latensi, token masuk/keluar
+(laporan provider bila ada, selain itu estimasi karakter/4 yang
+ditandai `tokens_estimated`), dan estimasi biaya (tier gratis = 0
+dengan catatan, OpenAI gpt-4o-mini harga publik, selain itu tidak
+diketahui). Tanpa prompt, jawaban, argumen tool, PII, atau secret.
+
+Ringkasan disimpan ke tabel Supabase `harness_run_summaries`
+(migration `012_harness_run_summaries.sql`, retensi 30 hari) secara
+fire-and-forget; sebelum migration dijalankan pencatatan menjadi
+no-op tercatat dan jawaban tidak pernah gagal karenanya. Diagnostics
+terproteksi menampilkan agregat hari berjalan (run, token, estimasi
+biaya per provider/model, QA degraded rate, loop tool) dan dry-run
+readiness ready/warning/blocked per provider/tool tanpa memanggil
+provider. Batasnya: agregat dibaca dari ring buffer in-memory hari
+berjalan (hilang saat restart, data persistennya di Supabase), dan
+token kebanyakan masih estimasi sampai provider melaporkannya.
+
 ## Yang belum (tahap berikutnya)
-- **Tahap 5:** trace persisten dan accounting biaya per request.
 - **Tahap 6:** skill/@mention masuk registry yang sama sebagai tool.
 
 Yang sengaja tidak dibangun: tool shell/file lokal, swarm
