@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-v0.13.0-rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.0-rc" />
+  <img src="https://img.shields.io/badge/VERSION-v0.13.0--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.0-rc" />
   <img src="https://img.shields.io/badge/ANDROID-17%20%7C%20API%2037-6E0F22?style=for-the-badge&labelColor=231B1F" alt="Android 17 API 37" />
   <img src="https://img.shields.io/badge/DESIGN-MATERIAL%203%20EXPRESSIVE-8E1D34?style=for-the-badge&labelColor=231B1F" alt="Material 3 Expressive" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-5A1222?style=for-the-badge&labelColor=231B1F" alt="Android and Web PWA" />
@@ -57,17 +57,23 @@ Setiap pengalaman berbagi konteks yang sama sehingga kamu bisa beralih dari obro
 - Pembuatan dokumen, PDF, gambar melalui NawakImage, serta storyboard/director blueprint melalui NawakVideo.
 - Balasan instan hangat untuk sapaan singkat (*hai*, *hi*, *halo*) tanpa timeline berpikir berlebihan.
 
+<p align="center"><img src="docs/branding/readme/skills-ngobrol.svg" alt="Skill NawakNgobrol (9)" width="100%" /></p>
+
 <p align="center"><img src="docs/branding/readme/feature-studio.svg" alt="NawakStudio — Project Creation Workspace" width="100%" /></p>
 
 - Membangun aplikasi Android (APK/AAB), website, web app, React/PWA, game 2D, hingga backend/API.
 - Mengelola file proyek, editor, pratinjau interaktif, log, dan riwayat hasil kerja.
 - Validasi output otomatis (struktur lengkap, kecocokan bahasa kode, bebas potongan mentah) sebelum menyatakan selesai.
 
+<p align="center"><img src="docs/branding/readme/skills-studio.svg" alt="Skill NawakStudio (4)" width="100%" /></p>
+
 <p align="center"><img src="docs/branding/readme/feature-voice.svg" alt="NawakVoice — Voice-first AI Companion" width="100%" /></p>
 
 - Memahami instruksi lisan, menampilkan transkrip langsung, dan menjawab dengan suara natural.
 - 9 kombinasi karakter suara dengan ekspresi mata dinamis yang mengikuti emosi percakapan.
 - Perintah suara diteruskan ke NawakAgent untuk dipilih Tier dan cabangnya—Ngobrol, Studio, gambar, atau blueprint video—lalu dicatat sebagai tugas otomatis bila merupakan pekerjaan nyata.
+
+<p align="center"><img src="docs/branding/readme/skills-voice.svg" alt="Skill NawakVoice (3)" width="100%" /></p>
 
 ---
 
@@ -79,18 +85,32 @@ Pengguna cukup menyampaikan tujuan. **NawakAgent** menganalisis maksud, memilih 
 
 <p align="center"><img src="docs/branding/readme/workflow.svg" alt="Diagram workflow NawakAgent Tier 0–3 melalui BFF satu pintu" width="100%" /></p>
 
+<p align="center"><img src="docs/branding/readme/wf-group-tier.svg" alt="2 · NawakAgent Tier 0–3" width="100%" /></p>
+
 - **Tier 0 · Balasan Instan:** sapaan singkat murni seperti *hai*, *hi*, dan *halo* dijawab langsung tanpa timeline dan tanpa membuat tugas.
 - **Tier 1 · Cepat:** percakapan dan pekerjaan ringan melalui BFF.
 - **Tier 2 · Berpikir:** membandingkan, menghitung, dan memutuskan dengan loop pemeriksaan terbatas.
 - **Tier 3 · Agentik:** riset, tool, NawakStudio, dan Clone dengan loop Plan → Eksekusi → Cek; tool loop riset maksimal 3 panggilan dengan penjaga doom-loop.
+
+<p align="center"><img src="docs/branding/readme/wf-group-bff.svg" alt="3 · BFF Satu Pintu dan Routing" width="100%" /></p>
+
 - **BFF · Satu Pintu:** Ngobrol, Studio, dan Voice masuk melalui server yang sama; kunci provider tidak disimpan di aplikasi. Di dalamnya berjalan harness: tool registry, permission otomatis untuk tool aman bagi pengguna terdaftar (tanpa UI tambahan; video tetap ditolak sebagai blueprint), context compaction, skill registry, telemetry latensi/biaya tanpa isi percakapan, serta warmup dan retry gateway agar sapaan pertama setelah idle terasa lebih cepat.
 - **Router LLM:** Groq → Gemini → OpenRouter → Cloudflare Workers AI → OpenAI, dengan health dan cooldown per provider/model.
 - **Riset web:** Tavily → Jina → Gemini grounding → Bing, melewati gerbang relevansi sitasi sebelum kuota dikenakan; klaim angka/tanggal harus tertandai sumbernya.
+
+<p align="center"><img src="docs/branding/readme/wf-group-exec.svg" alt="4 · Cabang Eksekusi dan Integrasi" width="100%" /></p>
+
 - **NawakImage:** generate dan edit gambar melalui BFF ke Cloudflare.
 - **NawakVideo:** storyboard dan director blueprint melalui BFF; render video menunggu provider aktif.
 - **Suara:** cache → ElevenLabs (Nadia, Arga, Sena) → suara perangkat, dengan subtitle sinkron mengikuti audio nyata dan audio-device routing speaker/Bluetooth/headset.
+
+<p align="center"><img src="docs/branding/readme/voices-trio.svg" alt="Pilihan suara: Nadia (Matilda · hangat &amp; natural), Arga (Charlie · ngobrol santai), Sena (River · rileks &amp; teduh)" width="100%" /></p>
 - **Hub WargaKITA:** aplikasi WargaKITA terhubung lewat `/hub/v1` fase 1–4 — chat, riset bersitasi, data agregat dan draft pengingat, usulan aksi agenda/nota yang tetap menunggu persetujuan di WargaKITA, serta sapaan suara dari master. Konteks yang dikirim diminimalkan dan master tidak menyimpan isi percakapan hub.
-- **Review · QA · Safety:** hasil teks, kode, gambar, dan blueprint diperiksa, dengan maksimal satu perbaikan otomatis serta persetujuan owner untuk tindakan sensitif. Backtest harian berjalan pukul 08.07 WIB dengan laporan Live/Golden.
+
+<p align="center"><img src="docs/branding/readme/wf-group-qa.svg" alt="5 · Review, QA, dan Safety" width="100%" /></p>
+
+- **Review · QA · Safety:** hasil teks, kode, gambar, dan blueprint diperiksa, dengan maksimal satu perbaikan otomatis serta persetujuan owner untuk tindakan sensitif.
+- **Backtest harian:** berjalan pukul 08.07 WIB dengan laporan Live/Golden.
 
 ---
 
@@ -108,30 +128,7 @@ Pengguna cukup menyampaikan tujuan. **NawakAgent** menganalisis maksud, memilih 
 
 Katalog resmi berisi **16 skill** yang terdaftar di skill registry server; metadata selalu terlihat, instruksi lengkap hanya dimuat saat skill dipilih atau disebut dengan @mention. Skill kustom dapat ditambah pengguna dengan batas aman dan tidak bisa menimpa skill bawaan.
 
-**Skill NawakNgobrol (9):**
-
-- **Social & Brand Copywriter** — caption, pengumuman produk, dan variasi nada komunikasi.
-- **Bahasa Daerah & Walikan** — Walikan Malangan, Jawa, Sunda, Betawi, dan bahasa santai.
-- **Structured Document Drafter** — catatan mentah menjadi proposal, memo, atau dokumen rapi.
-- **PDF & File Summarizer** — inti keputusan, risiko, dan tindak lanjut dari lampiran.
-- **Topic & Market Explorer** (`@RisetWeb`) — peta konsep, perbandingan opsi, dan riset bersitasi.
-- **Poster & Visual Concept** (`@BuatGambar`) — arahan visual, palet warna, dan tata letak poster.
-- **Daily Focus & Task Breakdown** (`@RencanaTugas`) — target besar menjadi langkah harian realistis.
-- **Table & KPI Structurer** — data mentah menjadi ringkasan metrik dan tabel perbandingan.
-- **Buat Prompt** (`@BuatPrompt`) — tujuan menjadi prompt siap pakai yang jelas dan terstruktur.
-
-**Skill NawakStudio (4):**
-
-- **Nawak Clone** — panduan 11 aspek menganalisis, membangun ulang, mengetes, dan merilis aplikasi.
-- **Android Compose Scaffolder** — struktur layar Kotlin dan Jetpack Compose Material 3.
-- **Responsive Web Workspace** (`@StudioBuilder`) — web app, toko online, atau portofolio multi-file.
-- **Multi-File Bug Investigator** — akar masalah dan rencana perbaikan lintas file.
-
-**Skill NawakVoice (3):**
-
-- **Voice-to-Workflow Router** — mulai tugas lewat suara, diarahkan otomatis ke Ngobrol atau Studio.
-- **Accessible Audio Summary** — bacakan ringkasan hasil kerja dengan kontrol jeda dan kecepatan.
-- **Karier & Wawancara** (`@Wawancara`) — latihan wawancara satu pertanyaan sekali jalan dengan umpan balik dan skor, plus CV dan surat lamaran.
+*Rincian 16 skill ditampilkan langsung di bawah masing-masing pengalaman (**NawakNgobrol**, **NawakStudio**, dan **NawakVoice**) pada bagian [Tiga Pengalaman Utama](#tiga-pengalaman-utama).*
 
 ---
 
