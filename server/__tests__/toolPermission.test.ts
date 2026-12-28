@@ -9,6 +9,7 @@ test('default permission per tool: baca-saja allow, berdampak ask, blueprint den
   assert.deepEqual(efek, {
     'riset-web': 'allow',
     'hub-create-event': 'ask',
+    'hub-record-cash-tx': 'ask',
     'buat-gambar': 'ask',
     'buat-dokumen': 'ask',
     'suara-tts': 'ask',

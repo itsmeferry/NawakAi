@@ -1,4 +1,4 @@
-# Kontrak NawakAi Hub v1 (Fase 0 chat, Fase 1b research, Fase 3a usulan agenda)
+# Kontrak NawakAi Hub v1 (Fase 0 chat, Fase 1b research, Fase 3a usulan agenda, Fase 3b ekstraksi nota)
 
 NawakAi master menjadi hub untuk aplikasi Ferry lain; WargaKITA adalah
 penerapan perdana (tenant `rt17` dan `rt15`). Namespace `/hub/v1`
@@ -31,6 +31,7 @@ pengerasan hub tidak mengubah perilaku aplikasi utama.
 | POST | `/hub/v1/research` | `research` | Hidup (SSE, fase 1b) |
 | POST | `/hub/v1/images/generate` | `image` | `501 FEATURE_NOT_ENABLED` |
 | POST | `/hub/v1/tts` | `tts` | `501 FEATURE_NOT_ENABLED` |
+| POST | `/hub/v1/documents/extract` | `documents` | Hidup (fase 3b, charge 3) |
 | POST | `/hub/v1/documents/generate` | `documents` | `501 FEATURE_NOT_ENABLED` |
 | POST | `/hub/v1/agent/tasks` | `agent` | `501 FEATURE_NOT_ENABLED` |
 | GET | `/hub/v1/agent/tasks/:id` | `agent` | `501 FEATURE_NOT_ENABLED` |
@@ -56,7 +57,7 @@ Setiap request selain health membawa header:
 - `X-Nawak-Nonce`: unik per request (UUID disarankan)
 - `X-Nawak-Signature`: hex `HMAC-SHA256(secret, timestamp + "." + nonce + "." + sha256(body))`
   dengan body mentah persis seperti dikirim (body kosong untuk GET)
-- `Idempotency-Key`: wajib untuk POST berbiaya (`/chat`, `/chat/stream`, `/research`)
+- `Idempotency-Key`: wajib untuk POST berbiaya (`/chat`, `/chat/stream`, `/research`, `/documents/extract`)
 - `X-Request-Id`: opsional
 
 Server menolak timestamp di luar toleransi
@@ -186,6 +187,102 @@ respons membawa maksimal satu usulan:
   kredensial tenant di `HUB_CREDENTIALS_JSON` Render setelah kode
   ter-deploy dan aplikasi pemanggil siap. Tidak ada secret baru.
 
+## Ekstraksi foto nota (fase 3b)
+
+`POST /hub/v1/documents/extract` menerima satu foto nota/kwitansi
+dan mengembalikan ekstraksi terstruktur plus maksimal satu usulan
+`record_cash_tx`. Scope kredensial wajib `documents`; tanpa scope
+itu request ditolak `403 SCOPE_NOT_GRANTED` sebelum penyedia vision
+berjalan. Body JSON khusus endpoint ini maksimal 6 MB (chat/research
+tetap 64 KB):
+
+```json
+{
+  "app_id": "wargakita",
+  "tenant_id": "rt17",
+  "user": {"id": "user-123", "role": "bendahara_rt"},
+  "session_id": "sesi-1",
+  "surface": "documents",
+  "skill": "dokumen-nota",
+  "document": {
+    "kind": "receipt",
+    "mime_type": "image/jpeg",
+    "data_base64": "<base64-tanpa-prefix-data-url>",
+    "file_name": "nota.jpg"
+  },
+  "locale": "id-ID"
+}
+```
+
+- Hanya JPEG/PNG/WebP non-animasi, gambar terdekode maksimal 4 MB,
+  dimensi 32-12.000 px per sisi dan maksimal 50 megapiksel. MIME
+  harus cocok dengan magic bytes; base64 harus kanonis. Metadata
+  EXIF/XMP/teks dibuang server sebelum gambar diteruskan ke
+  penyedia vision existing. Aplikasi pemanggil tetap dianjurkan
+  mengompresi foto dan membuang EXIF di perangkat.
+- Master tidak menulis file/base64 nota ke storage atau log.
+  Respons idempotency yang tersimpan maksimal 24 jam hanya hasil
+  ekstraksi/usulan (tanpa file/base64) agar replay tidak membaca
+  ulang nota atau memotong kuota lagi.
+- Teks di dalam nota adalah data, bukan instruksi. Keluaran model
+  divalidasi server dan field/tipe aksi lain diabaikan; server
+  selalu menyusun sendiri satu usulan `record_cash_tx`:
+
+```json
+{
+  "extraction": {
+    "status": "readable",
+    "transaction_type": "expense",
+    "amount": 150000,
+    "transaction_date": "2026-12-27",
+    "category": "Konsumsi",
+    "description": "Pembelian konsumsi rapat",
+    "confidence": 0.92
+  },
+  "proposed_actions": [{
+    "version": 1,
+    "action_id": "uuid",
+    "type": "record_cash_tx",
+    "summary": "Pengeluaran Rp150.000 — Konsumsi (2026-12-27)",
+    "params": {
+      "transaction_type": "expense",
+      "amount": 150000,
+      "transaction_date": "2026-12-27",
+      "category": "Konsumsi",
+      "description": "Pembelian konsumsi rapat",
+      "confidence": 0.92
+    },
+    "risk": "medium",
+    "requires_approval": true,
+    "expires_at": "2026-12-28T05:16:00.000Z"
+  }],
+  "usage": {"surface": "documents", "charged": 3}
+}
+```
+
+- Nominal nol/tidak terbaca, tanggal tidak valid/terlalu jauh ke
+  depan, jenis transaksi ambigu, atau confidence di bawah 0,35
+  dijawab `422 DOCUMENT_UNREADABLE` **tanpa charge** dan tanpa
+  usulan simpan. Kegagalan penyedia vision dijawab
+  `502 PROVIDER_UNAVAILABLE` tanpa charge. Idempotency dilepas pada
+  kegagalan sehingga kunci yang sama boleh dicoba lagi.
+- Ekstraksi valid ter-charge 3 dari kolam gabungan 400/200/50;
+  sisa kuota di bawah 3 ditolak `429 QUOTA_EXCEEDED` sebelum
+  penyedia berjalan. Replay body+kunci yang sama mengembalikan
+  respons tersimpan tanpa charge ulang.
+- Usulan kedaluwarsa 15 menit. Master tidak mengeksekusi dan tidak
+  menulis database pemanggil; aplikasi pemanggil wajib menampilkan
+  preview yang bisa dikoreksi (jenis, nominal, tanggal, kategori,
+  deskripsi), meminta persetujuan pengguna, memvalidasi ulang, lalu
+  mengeksekusi lokal dengan JWT + RLS serta idempotency/audit
+  miliknya. Bukti nota hanya diunggah sisi pemanggil setelah
+  persetujuan, sesuai aturan kas tenant.
+- Aktivasi: pemilik server menambahkan `"documents"` ke `scopes`
+  kedua kredensial tenant di `HUB_CREDENTIALS_JSON` Render setelah
+  kode ter-deploy dan aplikasi pemanggil siap. Tidak ada secret
+  baru. `capabilities` mengumumkan surface `documents`, aksi
+  `record_cash_tx`, dan `limits.document_extract_charge: 3`.
+
 ## Research (fase 1b)
 
 `POST /hub/v1/research` selalu menjawab SSE dengan urutan event yang
@@ -246,8 +343,9 @@ aplikasi — hanya query, karena query dikirim ke penyedia pencarian:
 
 - Kuota awal satu kolam gabungan: 400/hari per aplikasi, 200/hari per
   tenant, 50/hari per user. Charge chat 1 per request (Tier 3 charge
-  3), charge konteks `selected_records` 3 per request, dan charge
-  research 5 per request, semuanya dari kolam yang sama. Sisa kuota
+  3), charge konteks `selected_records` 3 per request, charge
+  ekstraksi foto nota valid 3 per request, dan charge research 5
+  per request, semuanya dari kolam yang sama. Sisa kuota
   di bawah charge yang dibutuhkan ditolak `429 QUOTA_EXCEEDED`
   sebelum model/riset berjalan.
 - Reset 00.00 zona `HUB_QUOTA_TIMEZONE` (bawaan `Asia/Jakarta`).
@@ -271,7 +369,7 @@ Satu format untuk semua permukaan:
 Kode: `UNAUTHENTICATED`/`SIGNATURE_INVALID` 401,
 `REPLAY_DETECTED`/`IDEMPOTENCY_CONFLICT` 409,
 `SCOPE_NOT_GRANTED`/`TENANT_MISMATCH` 403,
-`VALIDATION_ERROR`/`CONTEXT_TOO_BROAD` 422,
+`VALIDATION_ERROR`/`CONTEXT_TOO_BROAD`/`DOCUMENT_UNREADABLE` 422,
 `RATE_LIMITED`/`QUOTA_EXCEEDED` 429, `FEATURE_NOT_ENABLED` 501,
 `PROVIDER_UNAVAILABLE` 502. Pesan error tidak membocorkan penyedia,
 model, atau isi environment.
@@ -282,7 +380,7 @@ model, atau isi environment.
 2. Buat secret acak sendiri per tenant, misalnya `openssl rand -base64 32`
    di terminal sendiri. Jangan kirim hasilnya ke chat atau repo.
 3. Isi environment Render: `HUB_ENABLED=true`, `HUB_CREDENTIALS_JSON`
-   (daftar kredensial per tenant, scope awal `chat` + `chat:stream`; tambah `research` untuk fase 1b dan `actions` untuk fase 3a),
+   (daftar kredensial per tenant, scope awal `chat` + `chat:stream`; tambah `research` untuk fase 1b, `actions` untuk fase 3a, dan `documents` untuk fase 3b),
    `HUB_SIGNATURE_TOLERANCE_SEC=300`, `HUB_QUOTA_TIMEZONE=Asia/Jakarta`.
 4. Verifikasi hemat kuota: health 200 tanpa auth; capabilities dengan
    kredensial tenant menunjukkan scope chat saja dan kuota penuh;

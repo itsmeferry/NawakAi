@@ -9,6 +9,7 @@ test('registry lengkap, id unik, status jujur', () => {
     [
       ['riset-web', 'aktif'],
       ['hub-create-event', 'terdaftar'],
+      ['hub-record-cash-tx', 'terdaftar'],
       ['buat-gambar', 'terdaftar'],
       ['buat-dokumen', 'terdaftar'],
       ['suara-tts', 'terdaftar'],
