@@ -16,6 +16,7 @@ import { runLiveWebResearch } from './webSearch.ts';
 import { finalizeVerifiedOutput, verifyOutput, type QaStatus } from './verifier.ts';
 import { sanitizeHistory } from './inputSanitize.ts';
 import { runResearchToolLoop, type ToolLoopDeps } from './toolLoop.ts';
+import { summarizedTurnCount } from './contextCompaction.ts';
 
 export type ExecutionMode =
   | 'fast_agent'
@@ -467,6 +468,15 @@ export async function runMultiAgentOrchestrator(params: {
   const trace: OrchestratorStepTrace[] = [];
 
   const sanitizedHistory = sanitizeConversationHistory(params.conversationHistory, MAX_HISTORY_TURNS);
+  const compactedTurns = summarizedTurnCount(sanitizedHistory[0]);
+  if (compactedTurns > 0) {
+    trace.push({
+      agent: 'Context Manager',
+      action: `Compaction konteks: ${compactedTurns} turn lama diringkas, turn terbaru utuh.`,
+      status: 'done',
+      durationMs: 1,
+    });
+  }
   const sanitizedProjectCtx = sanitizeActiveProjectContext(params.activeProjectContext);
 
   const tIntent = Date.now();

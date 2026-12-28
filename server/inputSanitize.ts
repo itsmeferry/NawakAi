@@ -9,6 +9,11 @@
  * dipakai agar alur sah yang panjang tidak terpotong total.
  */
 
+import {
+  compactHistory,
+  COMPACTION_MAX_INPUT_TURNS,
+} from './contextCompaction.ts';
+
 export interface SafeHistoryTurn {
   role: 'user' | 'assistant';
   content: string;
@@ -105,15 +110,19 @@ export function sanitizeHistory(
     valid.push({ role, content: trimmed });
   }
 
-  const sliced = valid.slice(-maxTurns);
+  // Harness tahap 3: history panjang tidak lagi dibuang di atas
+  // maxTurns. Turn lama diringkas ekstraktif (tanpa LLM) menjadi satu
+  // turn ringkasan + turn terbaru utuh. Di bawah ambang compaction
+  // mengembalikan history apa adanya (perilaku lama persis).
+  const bounded = valid.slice(-COMPACTION_MAX_INPUT_TURNS);
   let lastAssistantIdx = -1;
-  for (let i = sliced.length - 1; i >= 0; i -= 1) {
-    if (sliced[i].role === 'assistant') {
+  for (let i = bounded.length - 1; i >= 0; i -= 1) {
+    if (bounded[i].role === 'assistant') {
       lastAssistantIdx = i;
       break;
     }
   }
-  const capped = sliced.map((turn, idx) => {
+  const capped = bounded.map((turn, idx) => {
     const limit = idx === lastAssistantIdx ? maxLastAssistantChars : maxTurnChars;
     return {
       role: turn.role,
@@ -124,13 +133,23 @@ export function sanitizeHistory(
     };
   });
 
+  const { history } = compactHistory(capped, {
+    maxTurns,
+    makeSummaryTurn: (summary) => ({ role: 'user' as const, content: summary }),
+  });
+
   // Anggaran total: buang turn tertua sampai muat, turn terbaru selalu
-  // dipertahankan (termasuk asisten terakhir untuk reformat).
-  let total = capped.reduce((sum, t) => sum + t.content.length, 0);
+  // dipertahankan (termasuk asisten terakhir untuk reformat). Turn
+  // ringkasan compaction di indeks 0 dilindungi agar konteks awal
+  // tidak hilang lagi oleh anggaran total.
+  let total = history.reduce((sum, t) => sum + t.content.length, 0);
   let start = 0;
-  while (total > maxTotalChars && start < capped.length - 1) {
-    total -= capped[start].content.length;
+  const protectedHead = history.length > 1 && history[0].content.startsWith('[Ringkasan konteks') ? 1 : 0;
+  while (total > maxTotalChars && start < history.length - 1 - protectedHead) {
+    total -= history[protectedHead + start].content.length;
     start += 1;
   }
-  return capped.slice(start);
+  return protectedHead
+    ? [history[0], ...history.slice(protectedHead + start)]
+    : history.slice(start);
 }
