@@ -48,8 +48,31 @@ export type OpenAiContentPart =
   | { type: 'image_url'; image_url: { url: string } };
 
 export interface LlmMessage {
-  role: 'user' | 'assistant' | 'system';
+  role: 'user' | 'assistant' | 'system' | 'tool';
   content: string | OpenAiContentPart[];
+  /** Panggilan tool dari model (pesan assistant, harness tahap 2). */
+  tool_calls?: LlmToolCall[];
+  /** Id panggilan yang dijawab pesan tool ini. */
+  tool_call_id?: string;
+  /** Nama tool untuk pesan tool (dipakai jalur Gemini functionResponse). */
+  name?: string;
+}
+
+/** Satu panggilan tool yang diminta model (format OpenAI-compatible). */
+export interface LlmToolCall {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
+}
+
+/** Definisi tool yang ditawarkan ke model untuk function calling. */
+export interface LlmFunctionTool {
+  type: 'function';
+  function: {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+  };
 }
 
 /**
@@ -694,6 +717,72 @@ export function recordLlmDiagnosticSuccess(
   llmDiagnostics.lastSuccessAt = new Date().toISOString();
 }
 
+/**
+ * Konversi riwayat pesan tool-aware ke contents Gemini: pesan system
+ * dibuang (lewat systemInstruction), assistant+tool_calls menjadi part
+ * functionCall, pesan tool menjadi part functionResponse.
+ */
+export function buildGeminiToolContents(messages: LlmMessage[]): Array<{
+  role: string;
+  parts: Array<Record<string, unknown>>;
+}> {
+  const contents: Array<{ role: string; parts: Array<Record<string, unknown>> }> = [];
+  for (const message of messages) {
+    if (message.role === 'system') continue;
+    const text = typeof message.content === 'string' ? message.content : '';
+    if (message.role === 'tool') {
+      let response: Record<string, unknown>;
+      try {
+        const parsed = JSON.parse(text) as unknown;
+        response =
+          parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+            ? (parsed as Record<string, unknown>)
+            : { result: parsed };
+      } catch {
+        response = { result: text.slice(0, 12000) };
+      }
+      contents.push({
+        role: 'user',
+        parts: [
+          {
+            functionResponse: {
+              name: message.name || 'tool',
+              ...(message.tool_call_id ? { id: message.tool_call_id } : {}),
+              response,
+            },
+          },
+        ],
+      });
+      continue;
+    }
+    if (message.role === 'assistant' && message.tool_calls?.length) {
+      const parts: Array<Record<string, unknown>> = [];
+      if (text.trim()) parts.push({ text: text.slice(0, 8000) });
+      for (const call of message.tool_calls) {
+        let args: Record<string, unknown> = {};
+        try {
+          const parsed = JSON.parse(call.function.arguments || '{}') as unknown;
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            args = parsed as Record<string, unknown>;
+          }
+        } catch {
+          args = {};
+        }
+        parts.push({
+          functionCall: { name: call.function.name, args, ...(call.id ? { id: call.id } : {}) },
+        });
+      }
+      contents.push({ role: 'model', parts });
+      continue;
+    }
+    contents.push({
+      role: message.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: text.slice(0, 36000) }],
+    });
+  }
+  return contents;
+}
+
 export async function callGeminiTextWithFallback(params: {
   apiKey: string;
   prompt: string;
@@ -704,7 +793,14 @@ export async function callGeminiTextWithFallback(params: {
   signal?: AbortSignal;
   perModelTimeoutMs?: number;
   images?: VisionImage[];
-}): Promise<{ text: string; model: string }> {
+  /** Harness tahap 2: tool yang ditawarkan ke model (function calling). */
+  tools?: LlmFunctionTool[];
+  /**
+   * Riwayat pesan lengkap termasuk tool_calls/tool result. Bila ada,
+   * ini yang dipakai membangun contents (prompt/history diabaikan).
+   */
+  toolMessages?: LlmMessage[];
+}): Promise<{ text: string; model: string; toolCalls?: LlmToolCall[] }> {
   const ai = new GoogleGenAI({
     apiKey: params.apiKey,
     httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
@@ -718,16 +814,18 @@ export async function callGeminiTextWithFallback(params: {
       break;
     }
   }
-  const contents = [
-    ...safeHistory.map((turn, idx) => ({
-      role: turn.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: turn.content.slice(0, idx === lastAssistantIdx ? 24000 : 8000) }],
-    })),
-    {
-      role: 'user',
-      parts: buildGeminiVisionParts(params.prompt.slice(0, 36000), params.images ?? []),
-    },
-  ];
+  const contents = params.toolMessages
+    ? buildGeminiToolContents(params.toolMessages)
+    : [
+        ...safeHistory.map((turn, idx) => ({
+          role: turn.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: turn.content.slice(0, idx === lastAssistantIdx ? 24000 : 8000) }],
+        })),
+        {
+          role: 'user',
+          parts: buildGeminiVisionParts(params.prompt.slice(0, 36000), params.images ?? []),
+        },
+      ];
 
   const perModelTimeoutMs = Math.max(1500, Math.min(20000, params.perModelTimeoutMs ?? 12000));
   let primaryError: unknown = null;
@@ -771,15 +869,38 @@ export async function callGeminiTextWithFallback(params: {
           ...(safeLlmSystem(params.systemInstruction) ? { systemInstruction: safeLlmSystem(params.systemInstruction) } : {}),
           ...(params.responseMimeType ? { responseMimeType: params.responseMimeType } : {}),
           ...(typeof params.temperature === 'number' ? { temperature: params.temperature } : {}),
+          ...(params.tools?.length
+            ? {
+                tools: [
+                  {
+                    functionDeclarations: params.tools.map((tool) => ({
+                      name: tool.function.name,
+                      description: tool.function.description,
+                      parametersJsonSchema: tool.function.parameters,
+                    })),
+                  },
+                ],
+              }
+            : {}),
           abortSignal: modelCtrl.signal,
         },
       });
       const text = (response.text ?? '').trim();
-      if (text) {
+      const toolCalls: LlmToolCall[] = (response.functionCalls ?? [])
+        .filter((call) => typeof call.name === 'string' && call.name.length > 0)
+        .map((call, idx) => ({
+          id: call.id || `gemini-tool-${idx + 1}`,
+          type: 'function' as const,
+          function: {
+            name: call.name as string,
+            arguments: JSON.stringify(call.args ?? {}),
+          },
+        }));
+      if (text || toolCalls.length > 0) {
         recordLlmDiagnosticSuccess('gemini-fallback', model, {
           latencyMs: Date.now() - attemptStartedAt,
         });
-        return { text, model };
+        return { text, model, ...(toolCalls.length > 0 ? { toolCalls } : {}) };
       }
       recordModelFailure('gemini-fallback', model, null, 'INVALID_RESPONSE', Date.now() - attemptStartedAt);
       console.warn('[gemini] empty text response model=%s', model);
@@ -825,6 +946,8 @@ export interface LlmAttemptResult {
   ok: boolean;
   text?: string;
   model?: string;
+  /** Panggilan tool yang diminta model (harness tahap 2), bila ada. */
+  toolCalls?: LlmToolCall[];
   errorCode?: string;
   errorSummary?: string;
 }
@@ -843,6 +966,8 @@ interface OpenAiCompatibleParams {
   timeoutMs: number;
   signal?: AbortSignal;
   responseFormatJson?: boolean;
+  /** Tool function calling yang ditawarkan ke model (harness tahap 2). */
+  tools?: LlmFunctionTool[];
   extraHeaders?: Record<string, string>;
   /** Field body tambahan per model, mis. matikan thinking Gemma di Cloudflare. */
   extraBodyForModel?: (model: string) => Record<string, unknown> | undefined;
@@ -854,6 +979,38 @@ interface OpenAiCompatibleParams {
  * cooldown (kredensial) atau semua model cooldown = dilewati tanpa fetch;
  * model yang gagal cooldown sendiri, model berikutnya tetap dicoba.
  */
+/**
+ * Parse tool_calls dari respons OpenAI-compatible secara defensif:
+ * entri tanpa nama fungsi dibuang, arguments non-string diserialkan,
+ * id kosong diganti id lokal berurutan.
+ */
+export function parseLlmToolCalls(raw: unknown): LlmToolCall[] {
+  if (!Array.isArray(raw)) return [];
+  const calls: LlmToolCall[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as {
+      id?: unknown;
+      function?: { name?: unknown; arguments?: unknown };
+    };
+    const name = typeof rec.function?.name === 'string' ? rec.function.name.trim() : '';
+    if (!name) continue;
+    const rawArgs = rec.function?.arguments;
+    const args =
+      typeof rawArgs === 'string'
+        ? rawArgs
+        : rawArgs && typeof rawArgs === 'object'
+          ? JSON.stringify(rawArgs)
+          : '{}';
+    calls.push({
+      id: typeof rec.id === 'string' && rec.id ? rec.id : `tool-call-${calls.length + 1}`,
+      type: 'function',
+      function: { name, arguments: args },
+    });
+  }
+  return calls;
+}
+
 export async function callOpenAiCompatibleChatCompletion(
   params: OpenAiCompatibleParams
 ): Promise<LlmAttemptResult> {
@@ -918,6 +1075,9 @@ export async function callOpenAiCompatibleChatCompletion(
           model,
           temperature: params.temperature,
           messages: params.messages,
+          ...(params.tools?.length
+            ? { tools: params.tools, tool_choice: 'auto' }
+            : {}),
           ...(params.responseFormatJson ? { response_format: { type: 'json_object' } } : {}),
           ...(params.extraBodyForModel?.(model) ?? {}),
         }),
@@ -926,13 +1086,13 @@ export async function callOpenAiCompatibleChatCompletion(
       if (res.ok) {
         let data: {
           model?: string;
-          choices?: Array<{ message?: { content?: string }; text?: string }>;
+          choices?: Array<{
+            message?: { content?: string | null; tool_calls?: unknown };
+            text?: string;
+          }>;
         } | null = null;
         try {
-          data = (await res.json()) as {
-            model?: string;
-            choices?: Array<{ message?: { content?: string }; text?: string }>;
-          };
+          data = (await res.json()) as typeof data;
         } catch (jsonErr) {
           const code = classifyLlmErrorCode(res.status, jsonErr);
           recordPrimaryError(model, res.status, jsonErr, code);
@@ -949,12 +1109,18 @@ export async function callOpenAiCompatibleChatCompletion(
 
         const usedModel = data?.model || model;
         const text = (data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? '').trim();
-        if (text) {
+        const toolCalls = parseLlmToolCalls(data?.choices?.[0]?.message?.tool_calls);
+        if (text || toolCalls.length > 0) {
           recordLlmDiagnosticSuccess(provider, usedModel, {
             latencyMs: Date.now() - attemptStartedAt,
             healthModel: model,
           });
-          return { ok: true, text, model: usedModel };
+          return {
+            ok: true,
+            text,
+            model: usedModel,
+            ...(toolCalls.length > 0 ? { toolCalls } : {}),
+          };
         }
 
         const code = classifyLlmErrorCode(res.status, 'EMPTY_RESPONSE');
@@ -1034,6 +1200,7 @@ export async function callGroqChatCompletion(params: {
   timeoutMs?: number;
   signal?: AbortSignal;
   responseFormatJson?: boolean;
+  tools?: LlmFunctionTool[];
 }): Promise<LlmAttemptResult> {
   return callOpenAiCompatibleChatCompletion({
     provider: 'groq',
@@ -1046,6 +1213,7 @@ export async function callGroqChatCompletion(params: {
     timeoutMs: Math.max(2000, Math.min(30000, params.timeoutMs ?? 10000)),
     signal: params.signal,
     responseFormatJson: params.responseFormatJson,
+    tools: params.tools,
   });
 }
 
@@ -1055,6 +1223,7 @@ export async function callOpenRouterChatCompletion(params: {
   timeoutMs?: number;
   signal?: AbortSignal;
   responseFormatJson?: boolean;
+  tools?: LlmFunctionTool[];
 }): Promise<LlmAttemptResult> {
   return callOpenAiCompatibleChatCompletion({
     provider: 'openrouter',
@@ -1067,6 +1236,7 @@ export async function callOpenRouterChatCompletion(params: {
     timeoutMs: Math.max(2000, Math.min(30000, params.timeoutMs ?? 12000)),
     signal: params.signal,
     responseFormatJson: params.responseFormatJson,
+    tools: params.tools,
     extraHeaders: {
       'HTTP-Referer': serverConfig.appUrl,
       'X-Title': 'NawakAi',
@@ -1080,6 +1250,7 @@ export async function callRequestyChatCompletion(params: {
   timeoutMs?: number;
   signal?: AbortSignal;
   responseFormatJson?: boolean;
+  tools?: LlmFunctionTool[];
 }): Promise<LlmAttemptResult> {
   // Free-only: model dibatasi allowlist aman di config; tanpa
   // REQUESTY_API_KEY adapter bersama mengembalikan NOT_CONFIGURED
@@ -1095,6 +1266,7 @@ export async function callRequestyChatCompletion(params: {
     timeoutMs: Math.max(2000, Math.min(30000, params.timeoutMs ?? 12000)),
     signal: params.signal,
     responseFormatJson: params.responseFormatJson,
+    tools: params.tools,
   });
 }
 
@@ -1104,6 +1276,7 @@ export async function callCloudflareChatCompletion(params: {
   timeoutMs?: number;
   signal?: AbortSignal;
   responseFormatJson?: boolean;
+  tools?: LlmFunctionTool[];
 }): Promise<LlmAttemptResult> {
   // Cadangan terakhir sebelum OpenAI: kredensial sama dengan NawakImage,
   // kuota Neurons berbagi dengan gambar. Tanpa account id/token adapter
@@ -1120,6 +1293,7 @@ export async function callCloudflareChatCompletion(params: {
     timeoutMs: Math.max(2000, Math.min(30000, params.timeoutMs ?? 12000)),
     signal: params.signal,
     responseFormatJson: params.responseFormatJson,
+    tools: params.tools,
     extraBodyForModel: (model) =>
       model.includes('gemma-4')
         ? { chat_template_kwargs: { enable_thinking: false } }
@@ -1160,6 +1334,7 @@ export async function callOpenAiChatCompletion(params: {
   timeoutMs?: number;
   signal?: AbortSignal;
   responseFormatJson?: boolean;
+  tools?: LlmFunctionTool[];
 }): Promise<LlmAttemptResult> {
   return callOpenAiCompatibleChatCompletion({
     provider: 'openai-fallback',
@@ -1172,6 +1347,7 @@ export async function callOpenAiChatCompletion(params: {
     timeoutMs: Math.max(2000, Math.min(30000, params.timeoutMs ?? 8000)),
     signal: params.signal,
     responseFormatJson: params.responseFormatJson,
+    tools: params.tools,
   });
 }
 
@@ -1409,6 +1585,189 @@ export async function generateChatCompletion(params: {
     model: 'offline-safe',
     latencyMs: Date.now() - start,
     ...(hasVision ? { visionImageCount: 0 } : {}),
+  };
+}
+
+export interface ToolAwareCompletionResult {
+  ok: boolean;
+  text: string;
+  toolCalls: LlmToolCall[];
+  routeSource: OmniChatResult['routeSource'];
+  model: string;
+  latencyMs: number;
+  errorCode?: string;
+}
+
+/**
+ * Satu panggilan model tool-aware (harness tahap 2) mengikuti prioritas
+ * router yang sama dengan chat biasa. Provider yang gagal/tidak
+ * mendukung tool calling dilewati ke provider berikutnya; hasil akhir
+ * ok=false berarti tidak ada provider yang menjawab, pemanggil wajib
+ * fallback ke perilaku deterministik lama. OmniRoute tidak ikut jalur
+ * tool sampai terbukti mendukung tool_calls.
+ */
+export async function generateToolAwareCompletion(params: {
+  messages: LlmMessage[];
+  tools: LlmFunctionTool[];
+  temperature?: number;
+  timeoutMs?: number;
+}): Promise<ToolAwareCompletionResult> {
+  const start = Date.now();
+  const temperature = params.temperature ?? 0.35;
+  const timeoutMs = params.timeoutMs ?? 24000;
+  const systemInstruction =
+    params.messages.find((m) => m.role === 'system')?.content;
+  const attempts: Record<
+    Exclude<LlmRouterProvider, 'omniroute'>,
+    () => Promise<ToolAwareCompletionResult | null>
+  > = {
+    groq: async () => {
+      const out = await callGroqChatCompletion({
+        messages: params.messages,
+        temperature,
+        timeoutMs,
+        tools: params.tools,
+      });
+      return out.ok
+        ? {
+            ok: true,
+            text: out.text ?? '',
+            toolCalls: out.toolCalls ?? [],
+            routeSource: 'groq',
+            model: out.model || serverConfig.groqModels[0],
+            latencyMs: Date.now() - start,
+          }
+        : null;
+    },
+    gemini: async () => {
+      if (getProviderCooldownRemainingMs('gemini-fallback') > 0) return null;
+      const geminiKey = serverConfig.geminiApiKey;
+      if (!geminiKey) return null;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs + 8000);
+      try {
+        const result = await callGeminiTextWithFallback({
+          apiKey: geminiKey,
+          prompt: '',
+          systemInstruction:
+            typeof systemInstruction === 'string' ? systemInstruction : undefined,
+          temperature,
+          signal: controller.signal,
+          perModelTimeoutMs: Math.min(28000, timeoutMs),
+          tools: params.tools,
+          toolMessages: params.messages,
+        });
+        return {
+          ok: true,
+          text: result.text,
+          toolCalls: result.toolCalls ?? [],
+          routeSource: 'gemini-fallback',
+          model: result.model,
+          latencyMs: Date.now() - start,
+        };
+      } catch (err) {
+        const status = extractHttpStatus(err);
+        const code = classifyLlmErrorCode(status, err);
+        console.warn(
+          '[llm-router] Gemini tool-aware gagal (code=%s status=%s)',
+          code,
+          status ?? '-'
+        );
+        if (status === 401 || status === 403) {
+          recordProviderFailure('gemini-fallback', status, code);
+        }
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+    openrouter: async () => {
+      const out = await callOpenRouterChatCompletion({
+        messages: params.messages,
+        temperature,
+        timeoutMs,
+        tools: params.tools,
+      });
+      return out.ok
+        ? {
+            ok: true,
+            text: out.text ?? '',
+            toolCalls: out.toolCalls ?? [],
+            routeSource: 'openrouter',
+            model: out.model || serverConfig.openRouterModels[0],
+            latencyMs: Date.now() - start,
+          }
+        : null;
+    },
+    requesty: async () => {
+      const out = await callRequestyChatCompletion({
+        messages: params.messages,
+        temperature,
+        timeoutMs,
+        tools: params.tools,
+      });
+      return out.ok
+        ? {
+            ok: true,
+            text: out.text ?? '',
+            toolCalls: out.toolCalls ?? [],
+            routeSource: 'requesty',
+            model: out.model || serverConfig.requestyModels[0],
+            latencyMs: Date.now() - start,
+          }
+        : null;
+    },
+    cloudflare: async () => {
+      const out = await callCloudflareChatCompletion({
+        messages: params.messages,
+        temperature,
+        timeoutMs,
+        tools: params.tools,
+      });
+      return out.ok
+        ? {
+            ok: true,
+            text: out.text ?? '',
+            toolCalls: out.toolCalls ?? [],
+            routeSource: 'cloudflare',
+            model: out.model || serverConfig.cloudflareTextModels[0],
+            latencyMs: Date.now() - start,
+          }
+        : null;
+    },
+    openai: async () => {
+      const out = await callOpenAiChatCompletion({
+        messages: params.messages,
+        temperature,
+        timeoutMs: Math.min(timeoutMs, 20000),
+        tools: params.tools,
+      });
+      return out.ok
+        ? {
+            ok: true,
+            text: out.text ?? '',
+            toolCalls: out.toolCalls ?? [],
+            routeSource: 'openai-fallback',
+            model: out.model || serverConfig.openaiFallbackModel,
+            latencyMs: Date.now() - start,
+          }
+        : null;
+    },
+  };
+
+  for (const provider of resolveLlmProviderPriority()) {
+    if (provider === 'omniroute') continue;
+    const result = await attempts[provider]();
+    if (result) return result;
+  }
+  return {
+    ok: false,
+    text: '',
+    toolCalls: [],
+    routeSource: 'local-safe',
+    model: 'offline-safe',
+    latencyMs: Date.now() - start,
+    errorCode: 'NO_PROVIDER_ANSWERED',
   };
 }
 

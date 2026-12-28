@@ -15,6 +15,7 @@ import { dataStore } from './store.ts';
 import { runLiveWebResearch } from './webSearch.ts';
 import { finalizeVerifiedOutput, verifyOutput, type QaStatus } from './verifier.ts';
 import { sanitizeHistory } from './inputSanitize.ts';
+import { runResearchToolLoop, type ToolLoopDeps } from './toolLoop.ts';
 
 export type ExecutionMode =
   | 'fast_agent'
@@ -386,6 +387,15 @@ export function clampMaxAgentLoops(mode: ExecutionMode, requested?: number): num
   return Math.max(1, Math.min(budget, Math.floor(requested)));
 }
 
+/**
+ * Gerbang loop tool harness tahap 2: hanya Tier 3 Agentik intent riset
+ * yang ditawari tool riset-web. Tier 0/1/2, Voice cepat, Studio, dan
+ * hub tidak berubah perilaku.
+ */
+export function shouldOfferResearchTool(mode: ExecutionMode, intent: string): boolean {
+  return mode === 'agentic_full' && intent === 'research';
+}
+
 const KNOWN_AGENT_ROLES = new Set([
   'Intent Analyst',
   'Voice Interface Agent',
@@ -448,6 +458,10 @@ export async function runMultiAgentOrchestrator(params: {
   /** Gambar lampiran tervalidasi untuk vision Specialist. */
   images?: VisionImage[];
   onPhase?: (phase: 'orchestrator' | 'planner' | 'specialist' | 'qa') => void;
+  /** Request untuk pagar kuota executeTool registry (loop tool Tier 3). */
+  req?: { auth?: { sub: string } | null; ip?: string };
+  /** Suntikan dependensi loop tool untuk test. */
+  toolLoopDeps?: ToolLoopDeps;
 }): Promise<OrchestratorRunResult> {
   const runId = `run_${crypto.randomUUID().slice(0, 10)}`;
   const trace: OrchestratorStepTrace[] = [];
@@ -654,6 +668,12 @@ export async function runMultiAgentOrchestrator(params: {
   };
   let loopsUsed = 0;
   let simplifiedRetryUsed = false;
+  // Harness tahap 2: loop tool Tier 3 riset hanya dicoba sekali dan
+  // riset deterministik hanya jalan sekali, agar kuota riset tidak
+  // dobel pada iterasi perbaikan QA.
+  let toolLoopAttempted = false;
+  let deterministicResearchDone = false;
+  let researchQuotaBlocked = false;
   const isNawakClone =
     mode === 'nawak_clone_11_stage' ||
     /(\bnawak\s*clone\b|\breplica\b|\bklon\b|duplikasi\s*ui|clone\s*ui)/i.test(params.prompt);
@@ -664,16 +684,53 @@ export async function runMultiAgentOrchestrator(params: {
     params.onPhase?.('specialist');
 
     if (intent === 'research') {
-      const research = await runLiveWebResearch({ userId: params.userId, query: params.prompt });
-      output = scrubInternalText(research.summary);
-      citations = research.citations;
-      routeSource = research.routeSource;
-      trace.push({
-        agent: 'Research Agent',
-        action: `Riset web percobaan #${loopsUsed} (${research.citations.length} sitasi).`,
-        status: loopsUsed > 1 ? 'retried' : 'done',
-        durationMs: Math.max(1, Date.now() - tSpec),
-      });
+      if (shouldOfferResearchTool(mode, intent) && !toolLoopAttempted) {
+        toolLoopAttempted = true;
+        const toolLoop = await runResearchToolLoop({
+          systemInstruction: `${enrichedSystem.systemInstruction || baseSystemPrompt}\n\nKamu berada di Tier 3 Agentik dengan tool riset-web. Untuk informasi terbaru atau faktual yang perlu sumber, panggil tool riset-web dengan query yang spesifik, lalu jawab berdasarkan hasil tool dan sertakan penanda sitasi [n] sesuai nomor sumber pada hasil tool. Jangan mengarang sumber. Bila pertanyaan tidak butuh data terbaru, jawab langsung.`,
+          history: sanitizedHistory,
+          prompt: `${params.prompt}${memoryBlock}`,
+          userId: params.userId,
+          req: params.req,
+          deps: params.toolLoopDeps,
+        });
+        for (const event of toolLoop.trace) {
+          trace.push({
+            agent: 'Research Agent',
+            action: `Loop tool iterasi ${event.iteration}: ${event.note}`,
+            status: event.status,
+            durationMs: Math.max(1, event.durationMs),
+          });
+        }
+        if (toolLoop.outcome === 'quota-blocked') {
+          researchQuotaBlocked = true;
+          output = toolLoop.text;
+          routeSource = 'local-safe';
+        } else if (
+          toolLoop.text.trim() &&
+          toolLoop.outcome !== 'answered-no-tool' &&
+          toolLoop.outcome !== 'unavailable'
+        ) {
+          output = scrubInternalText(toolLoop.text);
+          citations = toolLoop.citations;
+          routeSource = toolLoop.routeSource;
+        }
+        // answered-no-tool/unavailable: jatuh ke riset deterministik di
+        // bawah, persis perilaku sebelum harness tahap 2.
+      }
+      if (!output && !researchQuotaBlocked && !deterministicResearchDone) {
+        deterministicResearchDone = true;
+        const research = await runLiveWebResearch({ userId: params.userId, query: params.prompt });
+        output = scrubInternalText(research.summary);
+        citations = research.citations;
+        routeSource = research.routeSource;
+        trace.push({
+          agent: 'Research Agent',
+          action: `Riset web deterministik percobaan #${loopsUsed} (${research.citations.length} sitasi).`,
+          status: loopsUsed > 1 ? 'retried' : 'done',
+          durationMs: Math.max(1, Date.now() - tSpec),
+        });
+      }
     } else {
       const composedPrompt =
         intent === 'studio'
@@ -735,6 +792,12 @@ export async function runMultiAgentOrchestrator(params: {
     });
 
     if (qaResult.approved) break;
+    if (intent === 'research' && (researchQuotaBlocked || deterministicResearchDone || citations?.length)) {
+      // Hasil riset sudah final (loop tool, deterministik, atau kuota
+      // habis): iterasi QA berikutnya tidak boleh meriset ulang dan
+      // menghabiskan kuota dobel. QA degraded tetap jujur di hasil.
+      break;
+    }
     if (routeSource === 'local-safe') {
       // Penyedia gagal total pada percobaan penuh (biasanya timeout saat
       // generate jawaban panjang). Satu percobaan ulang yang disederhanakan

@@ -1657,6 +1657,7 @@ export function createBffRouter(): express.Router {
       requiresApproval: dispatch.requiresApproval,
       conversationHistory,
       activeProjectContext,
+      req,
     });
     res.json({
       ...result,
@@ -1757,6 +1758,7 @@ export function createBffRouter(): express.Router {
         requiresApproval: dispatch.requiresApproval,
         conversationHistory,
         activeProjectContext,
+        req,
         onPhase: (phase) => {
           const phaseIdx =
             phase === 'qa'

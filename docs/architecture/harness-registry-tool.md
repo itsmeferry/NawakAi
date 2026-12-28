@@ -1,4 +1,4 @@
-# Harness NawakAi — Registry Tool Satu Pintu (Tahap 1)
+# Harness NawakAi — Registry Tool dan Loop Tool Tier 3 (Tahap 1–2)
 
 BFF NawakAi adalah harness-nya NawakAgent: model LLM adalah otaknya,
 sedangkan BFF menyediakan routing provider, konteks, memory opt-in,
@@ -38,14 +38,35 @@ Inventaris yang sama dibaca diagnostics terproteksi
 (field `tools`, aditif; kontrak hub lama untuk aplikasi eksternal
 tidak berubah).
 
+## Tahap 2 — loop tool Tier 3 riset saja
+
+`server/toolLoop.ts` menjalankan loop tool khusus Tier 3 Agentik
+intent riset: model ditawari hanya `riset-web` dari registry
+(function calling), maks 3 panggilan tool, hasil tool (ringkasan +
+sitasi bernomor) kembali ke model, dan langkah terakhir tool dicabut
+agar model menjawab/merangkum dengan penanda sitasi `[n]`. Eksekusi
+selalu lewat `executeTool` registry sehingga validasi skema,
+`guardCost`/kuota riset, dan flag approval tetap berlaku; riset yang
+sama tidak di-charge dobel pada iterasi perbaikan QA.
+
+Pagar loop: batas iterasi, deteksi doom-loop untuk panggilan identik
+berulang, anggaran waktu total 90 detik, dan trace langkah tool di
+trace orchestrator (nama tool, iterasi, status — tanpa isi prompt).
+Provider OpenAI-compatible (Groq, OpenRouter, Requesty, Cloudflare,
+OpenAI) dan Gemini menerima definisi tool yang sama; provider yang
+gagal atau tidak mendukung tool calling dilewati ke provider
+berikutnya. Bila tidak ada provider yang menjawab tool-aware atau
+model memilih tidak memanggil tool, jalur jatuh ke riset
+deterministik lama — tidak gagal total. Kuota riset habis dijawab
+jujur tanpa melewati pagar.
+
+Tier 0/1/2, Studio, NawakVoice cepat, dan hub WargaKITA tidak
+berubah perilaku. Stream orchestrator memakai hasil akhir yang sama
+(loop tool berjalan sebelum event selesai dikirim), jadi tidak ada
+delta token selama loop tool berjalan.
+
 ## Yang belum (tahap berikutnya)
 
-- **Tahap 2:** loop tool Tier 3 Agentik saja — model boleh memanggil
-  tool dari registry (mulai `riset-web` baca-saja) maks 3–5 iterasi
-  dalam anggaran loop yang ada, hasil tool kembali ke model, QA
-  verifier tetap gerbang akhir. Tier 1/2 dan NawakVoice tidak
-  disentuh agar latensi aman. Loop tool ini **belum live** pada
-  tahap 1.
 - **Tahap 3:** context compaction untuk percakapan panjang.
 - **Tahap 4:** permission per tool dan approval keras di server.
 - **Tahap 5:** trace persisten dan accounting biaya per request.
