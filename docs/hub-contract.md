@@ -1,4 +1,4 @@
-# Kontrak NawakAi Hub v1 (Fase 0)
+# Kontrak NawakAi Hub v1 (Fase 0 chat, Fase 1b research)
 
 NawakAi master menjadi hub untuk aplikasi Ferry lain; WargaKITA adalah
 penerapan perdana (tenant `rt17` dan `rt15`). Namespace `/hub/v1`
@@ -11,7 +11,7 @@ pengerasan hub tidak mengubah perilaku aplikasi utama.
   menulis langsung ke database aplikasi pemanggil.
 - Aksi tulis selalu dieksekusi sisi aplikasi pemanggil dengan
   persetujuan pengguna; `proposed_actions` selalu ada di respons dan
-  kosong pada fase 0.
+  kosong sampai fase aksi berapproval.
 - Secret hub hanya hidup di environment server master dan secret
   adapter server aplikasi pemanggil. Secret tidak pernah masuk
   repo, chat, atau APK, dan dibuat sendiri oleh pemilik server.
@@ -27,7 +27,7 @@ pengerasan hub tidak mengubah perilaku aplikasi utama.
 | GET | `/hub/v1/usage` | kredensial valid | Hidup |
 | POST | `/hub/v1/chat` | `chat` | Hidup |
 | POST | `/hub/v1/chat/stream` | `chat:stream` | Hidup (SSE) |
-| POST | `/hub/v1/research` | `research` | `501 FEATURE_NOT_ENABLED` |
+| POST | `/hub/v1/research` | `research` | Hidup (SSE, fase 1b) |
 | POST | `/hub/v1/images/generate` | `image` | `501 FEATURE_NOT_ENABLED` |
 | POST | `/hub/v1/tts` | `tts` | `501 FEATURE_NOT_ENABLED` |
 | POST | `/hub/v1/documents/generate` | `documents` | `501 FEATURE_NOT_ENABLED` |
@@ -55,7 +55,7 @@ Setiap request selain health membawa header:
 - `X-Nawak-Nonce`: unik per request (UUID disarankan)
 - `X-Nawak-Signature`: hex `HMAC-SHA256(secret, timestamp + "." + nonce + "." + sha256(body))`
   dengan body mentah persis seperti dikirim (body kosong untuk GET)
-- `Idempotency-Key`: wajib untuk POST berbiaya (`/chat`, `/chat/stream`)
+- `Idempotency-Key`: wajib untuk POST berbiaya (`/chat`, `/chat/stream`, `/research`)
 - `X-Request-Id`: opsional
 
 Server menolak timestamp di luar toleransi
@@ -95,7 +95,7 @@ Body maksimal 64 KB:
 - Skill yang diekspos ada di registry server (`chat-umum`,
   `draf-surat-dokumen`, `ringkasan`, `analisis-tabel`); skill asing
   ditolak `422 VALIDATION_ERROR`, tidak dialihkan diam-diam.
-  Permintaan riset web dijawab `501`, Studio/Clone tidak tersedia.
+  Permintaan riset web lewat `/chat` dijawab `501` (riset hanya lewat endpoint `/research` berscope); Studio/Clone tidak tersedia.
 
 Respons:
 
@@ -126,10 +126,53 @@ Stream SSE mengirim event berurutan `meta` → `token`* → `citations` →
 dengan heartbeat `: ping` tiap 15 detik. Token dikirim sebagai potongan
 jawaban akhir orchestrator; ini belum token-streaming dari penyedia.
 
+## Research (fase 1b)
+
+`POST /hub/v1/research` selalu menjawab SSE dengan urutan event yang
+sama seperti chat stream (`meta` → `token`* → `citations` →
+`proposed_actions` → `done`, heartbeat `: ping` tiap 15 detik), karena
+riset bisa berjalan 10-30 detik. Body maksimal 64 KB, tanpa konteks
+aplikasi — hanya query, karena query dikirim ke penyedia pencarian:
+
+```json
+{
+  "app_id": "wargakita",
+  "tenant_id": "rt17",
+  "user": {"id": "user-123", "role": "bendahara_rt"},
+  "session_id": "sesi-1",
+  "surface": "research",
+  "skill": "riset-web",
+  "query": "Syarat membuat KTP baru tahun ini",
+  "locale": "id-ID"
+}
+```
+
+- `context` selain `none` ditolak `422 CONTEXT_TOO_BROAD`; query yang
+  memuat NIK/nomor HP juga ditolak. Jangan masukkan data pribadi warga
+  ke query riset.
+- Event `done` berbentuk sama seperti respons chat: `message`,
+  `skill: "riset-web"`, `citations` lengkap (`title`, `url`, `domain`,
+  `snippet`, `verified`), `proposed_actions: []`, dan `usage` dengan
+  `surface: "research"`, `charged: 5`.
+- Sitasi bersifat traceability: `verified: true` berarti URL benar-benar
+  berasal dari hasil pencarian, bukan jaminan kebenaran isi. Jalur
+  pencarian: Gemini Google Search grounding, lalu Bing RSS Indonesia;
+  jalur Bing RSS tidak resmi dan bisa berubah/diblokir.
+- Bila riset jatuh ke template lokal tanpa sitasi atau QA memblokir
+  output, hub menjawab event `error` `502 PROVIDER_UNAVAILABLE`
+  **tanpa charge**.
+- Aktivasi: pemilik server menambahkan `"research"` ke `scopes` kedua
+  kredensial tenant di `HUB_CREDENTIALS_JSON` Render setelah kode
+  ter-deploy; tanpa scope itu endpoint menjawab
+  `403 SCOPE_NOT_GRANTED`. Tidak ada secret baru.
+
 ## Kuota, rate limit, idempotency
 
-- Kuota chat awal: 400/hari per aplikasi, 200/hari per tenant,
-  50/hari per user. Charge 1 per request, Tier 3 charge 3.
+- Kuota awal satu kolam gabungan: 400/hari per aplikasi, 200/hari per
+  tenant, 50/hari per user. Charge chat 1 per request (Tier 3 charge
+  3), charge research 5 per request dari kolam yang sama — riset
+  menggerus jatah chat. Sisa kuota di bawah 5 ditolak
+  `429 QUOTA_EXCEEDED` sebelum riset berjalan.
 - Reset 00.00 zona `HUB_QUOTA_TIMEZONE` (bawaan `Asia/Jakarta`).
 - Rate limit 20 request/menit per tenant, 5/menit per user, maksimal
   3 stream bersamaan per tenant (batas proses lokal).
@@ -162,7 +205,7 @@ model, atau isi environment.
 2. Buat secret acak sendiri per tenant, misalnya `openssl rand -base64 32`
    di terminal sendiri. Jangan kirim hasilnya ke chat atau repo.
 3. Isi environment Render: `HUB_ENABLED=true`, `HUB_CREDENTIALS_JSON`
-   (daftar kredensial per tenant, scope awal `chat` + `chat:stream`),
+   (daftar kredensial per tenant, scope awal `chat` + `chat:stream`; tambah `research` untuk fase 1b),
    `HUB_SIGNATURE_TOLERANCE_SEC=300`, `HUB_QUOTA_TIMEZONE=Asia/Jakarta`.
 4. Verifikasi hemat kuota: health 200 tanpa auth; capabilities dengan
    kredensial tenant menunjukkan scope chat saja dan kuota penuh;

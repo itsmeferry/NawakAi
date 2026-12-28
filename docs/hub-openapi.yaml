@@ -3,7 +3,7 @@ info:
   title: NawakAi Hub
   version: v1
   description: >
-    Pintu aplikasi eksternal ke NawakAi master (fase 0: chat + stream).
+    Pintu aplikasi eksternal ke NawakAi master (fase 0 chat + stream, fase 1b research).
     Kontrak lengkap di docs/hub-contract.md.
 servers:
   - url: https://nawakai.onrender.com/hub/v1
@@ -92,10 +92,33 @@ paths:
         '502': { $ref: '#/components/responses/HubError' }
   /research:
     post:
-      summary: Riset web (direservasi, belum aktif)
+      summary: Riset web bersitasi streaming SSE (scope research, charge 5)
+      description: >
+        Event berurutan meta, token, citations, proposed_actions, done
+        (atau error), heartbeat ping tiap 15 detik. Charge 5 dari kolam
+        kuota gabungan 400/200/50. Sitasi bersifat traceability (URL
+        benar dari hasil pencarian), bukan jaminan kebenaran isi.
+        Template lokal tanpa sitasi dijawab error 502 tanpa charge.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HubResearchRequest' }
       responses:
+        '200':
+          description: Stream SSE, event done berbentuk HubChatResponse dengan citations lengkap
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/HubError' }
         '403': { $ref: '#/components/responses/HubError' }
+        '409': { $ref: '#/components/responses/HubError' }
+        '422': { $ref: '#/components/responses/HubError' }
+        '429': { $ref: '#/components/responses/HubError' }
         '501': { $ref: '#/components/responses/HubError' }
+        '502': { $ref: '#/components/responses/HubError' }
   /images/generate:
     post:
       summary: Gambar (direservasi, belum aktif)
@@ -207,6 +230,24 @@ components:
           type: array
           items: {}
         locale: { type: string, example: id-ID }
+    HubResearchRequest:
+      type: object
+      required: [app_id, tenant_id, user, query]
+      properties:
+        app_id: { type: string, example: wargakita }
+        tenant_id: { type: string, example: rt17 }
+        user:
+          type: object
+          required: [id, role]
+          properties:
+            id: { type: string }
+            role: { type: string }
+            display_name: { type: string }
+        session_id: { type: string }
+        surface: { type: string, enum: [research] }
+        skill: { type: string, enum: [riset-web] }
+        query: { type: string, maxLength: 2000 }
+        locale: { type: string, example: id-ID }
     HubChatResponse:
       type: object
       properties:
@@ -228,6 +269,8 @@ components:
               title: { type: string }
               url: { type: string }
               domain: { type: string }
+              snippet: { type: string }
+              verified: { type: boolean }
         proposed_actions:
           type: array
           items: {}

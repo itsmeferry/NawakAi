@@ -1,4 +1,4 @@
-// Skema dan format error Hub v1 (fase 0).
+// Skema dan format error Hub v1 (fase 0 chat, fase 1b research).
 // Satu format error untuk semua permukaan hub; pesan tidak pernah
 // membocorkan provider, model, atau isi environment.
 
@@ -174,6 +174,76 @@ export function parseHubChatRequest(raw: unknown): HubChatRequest {
     messages,
     ...(context ? { context } : {}),
     ...(Array.isArray(raw.tools) ? { tools: raw.tools } : {}),
+    ...(typeof raw.locale === 'string' && raw.locale.trim()
+      ? { locale: raw.locale.trim().slice(0, 16) }
+      : {}),
+  };
+}
+
+export interface HubResearchRequest {
+  app_id: string;
+  tenant_id: string;
+  user: { id: string; role: string; display_name?: string };
+  session_id?: string;
+  surface?: string;
+  skill?: string;
+  query: string;
+  locale?: string;
+}
+
+// Riset hub hanya membawa query, TANPA konteks aplikasi: query
+// dikirim ke penyedia pencarian, jadi field sensitif dan konteks
+// data warga tidak boleh ikut.
+export function parseHubResearchRequest(raw: unknown): HubResearchRequest {
+  if (!isRecord(raw)) {
+    throw new HubError(422, 'VALIDATION_ERROR', 'Body harus berupa objek JSON.');
+  }
+  const app_id = reqString(raw.app_id, 'app_id', 64);
+  const tenant_id = reqString(raw.tenant_id, 'tenant_id', 64);
+  if (!isRecord(raw.user)) {
+    throw new HubError(422, 'VALIDATION_ERROR', 'Field user wajib ada.');
+  }
+  const user = {
+    id: reqString(raw.user.id, 'user.id', 128),
+    role: reqString(raw.user.role, 'user.role', 64),
+    ...(typeof raw.user.display_name === 'string' && raw.user.display_name.trim()
+      ? { display_name: raw.user.display_name.trim().slice(0, 80) }
+      : {}),
+  };
+  const query = reqString(raw.query, 'query', 2000);
+  if (raw.surface !== undefined && raw.surface !== 'research') {
+    throw new HubError(422, 'VALIDATION_ERROR', 'Field surface harus research.');
+  }
+  if (raw.skill !== undefined && raw.skill !== 'riset-web') {
+    throw new HubError(422, 'VALIDATION_ERROR', 'Skill research hanya riset-web.');
+  }
+  if (raw.context !== undefined) {
+    const kind = isRecord(raw.context) ? raw.context.kind ?? 'none' : 'invalid';
+    if (kind !== 'none') {
+      throw new HubError(
+        422,
+        'CONTEXT_TOO_BROAD',
+        'Riset hub tidak menerima konteks aplikasi; kirim query saja tanpa data warga.'
+      );
+    }
+  }
+  if (scanSensitive(raw, 0)) {
+    throw new HubError(
+      422,
+      'CONTEXT_TOO_BROAD',
+      'Query memuat field sensitif (NIK/nomor HP dan sejenisnya). Jangan masukkan data pribadi ke riset web.'
+    );
+  }
+  return {
+    app_id,
+    tenant_id,
+    user,
+    ...(typeof raw.session_id === 'string' && raw.session_id.trim()
+      ? { session_id: raw.session_id.trim().slice(0, 128) }
+      : {}),
+    surface: 'research',
+    skill: 'riset-web',
+    query,
     ...(typeof raw.locale === 'string' && raw.locale.trim()
       ? { locale: raw.locale.trim().slice(0, 16) }
       : {}),

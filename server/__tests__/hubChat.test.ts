@@ -126,11 +126,20 @@ test('capabilities dan usage menunjukkan scope, skill, sisa kuota', async () => 
     assert.equal(cap.status, 200);
     const capBody = await cap.json();
     assert.equal(capBody.app_id, 'wargakita');
-    assert.deepEqual(capBody.scopes, ['chat', 'chat:stream']);
+    assert.deepEqual(capBody.scopes, ['chat', 'chat:stream', 'research']);
     assert.ok(capBody.skills.some((s: { id: string }) => s.id === 'draf-surat-dokumen'));
     assert.ok(!capBody.skills.some((s: { id: string }) => /studio|clone/i.test(s.id)));
     assert.equal(capBody.quota.user_day_remaining, 50);
     assert.equal(capBody.limits.chat_app_day, 400);
+    assert.equal(capBody.limits.research_charge, 5);
+    assert.equal(capBody.limits.research_quota_pool, 'shared');
+    assert.ok(capBody.skills.some((s: { id: string }) => s.id === 'riset-web'));
+    assert.ok(
+      capBody.surfaces.some(
+        (s: { id: string; enabled: boolean; granted: boolean }) =>
+          s.id === 'research' && s.enabled && s.granted
+      )
+    );
 
     const usage = await fetch(`${srv.base}/usage?user_id=user-1`, {
       headers: signedHeaders(''),

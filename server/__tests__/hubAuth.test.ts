@@ -94,10 +94,10 @@ test('hub auth: tenant mismatch dan scope di luar kredensial ditolak', async () 
     assert.equal(mismatch.status, 403);
     assert.equal((await mismatch.json()).error.code, 'TENANT_MISMATCH');
 
-    // Kredensial rt17 hanya chat+chat:stream; research belum diberikan.
+    // Kredensial rt15 hanya chat; research belum diberikan.
     const research = await fetch(`${srv.base}/research`, {
       method: 'POST',
-      headers: signedHeaders('{}'),
+      headers: signedHeaders('{}', { keyId: 'wk-rt15-test', secret: 'secret-test-rt15' }),
       body: '{}',
     });
     assert.equal(research.status, 403);
@@ -123,10 +123,10 @@ test('hub auth: tenant mismatch dan scope di luar kredensial ditolak', async () 
 
 test('hub reservasi: scope diberikan tetapi permukaan belum aktif = 501', async () => {
   const config = hubTestConfig();
-  config.credentials[0].scopes = ['chat', 'chat:stream', 'research', 'tts', 'agent'];
+  config.credentials[0].scopes = ['chat', 'chat:stream', 'tts', 'agent'];
   const srv = await startHubTestServer({ config });
   try {
-    for (const path of ['/research', '/tts', '/agent/tasks']) {
+    for (const path of ['/tts', '/agent/tasks']) {
       const res = await fetch(`${srv.base}${path}`, {
         method: 'POST',
         headers: signedHeaders('{}'),

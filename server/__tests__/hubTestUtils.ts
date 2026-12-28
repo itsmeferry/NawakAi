@@ -4,6 +4,7 @@ import { signHubRequest, type HubConfig } from '../hub/auth.ts';
 import { createHubRouter } from '../hub/index.ts';
 import { createMemoryHubStore, type HubStore } from '../hub/quota.ts';
 import type { HubChatRunner } from '../hub/chat.ts';
+import type { HubResearchRunner } from '../hub/research.ts';
 
 export const HUB_TEST_SECRET = 'secret-test-hub-bukan-asli';
 
@@ -16,7 +17,7 @@ export function hubTestConfig(overrides: Partial<HubConfig> = {}): HubConfig {
         app_id: 'wargakita',
         tenant_id: 'rt17',
         secret: HUB_TEST_SECRET,
-        scopes: ['chat', 'chat:stream'],
+        scopes: ['chat', 'chat:stream', 'research'],
         status: 'active',
       },
       {
@@ -34,6 +35,21 @@ export function hubTestConfig(overrides: Partial<HubConfig> = {}): HubConfig {
   };
 }
 
+export const okResearchRunner: HubResearchRunner = async () => ({
+  message: 'Hasil riset dengan sumber [1].',
+  citations: [
+    {
+      title: 'Sumber Contoh',
+      url: 'https://example.com/sumber',
+      domain: 'example.com',
+      snippet: 'Cuplikan sumber contoh.',
+      verified: true,
+    },
+  ],
+  routeSource: 'bing-rss',
+  qaStatus: 'approved',
+});
+
 export const okRunner: HubChatRunner = async () => ({
   message: 'Halo nawak, siap membantu.',
   tier: 1,
@@ -47,6 +63,7 @@ export async function startHubTestServer(
     config?: HubConfig;
     store?: HubStore;
     runner?: HubChatRunner;
+    researchRunner?: HubResearchRunner;
   } = {}
 ): Promise<{ base: string; store: HubStore; close: () => Promise<void> }> {
   const store = deps.store ?? createMemoryHubStore();
@@ -57,6 +74,7 @@ export async function startHubTestServer(
       config: deps.config ?? hubTestConfig(),
       store,
       runner: deps.runner ?? okRunner,
+      researchRunner: deps.researchRunner ?? okResearchRunner,
       logger: () => undefined,
     })
   );
@@ -104,6 +122,20 @@ export function chatBody(overrides: Record<string, unknown> = {}): string {
     user: { id: 'user-1', role: 'bendahara_rt', display_name: 'Sam' },
     session_id: 'sesi-1',
     messages: [{ role: 'user', content: 'Halo nawak' }],
+    ...overrides,
+  });
+}
+
+export function researchBody(overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    app_id: 'wargakita',
+    tenant_id: 'rt17',
+    user: { id: 'user-1', role: 'bendahara_rt', display_name: 'Sam' },
+    session_id: 'sesi-riset-1',
+    surface: 'research',
+    skill: 'riset-web',
+    query: 'Syarat membuat KTP baru tahun ini',
+    locale: 'id-ID',
     ...overrides,
   });
 }

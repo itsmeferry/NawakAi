@@ -8,6 +8,9 @@ import { serverConfig } from '../config.ts';
 import { HubError } from './schemas.ts';
 
 export const HUB_CHAT_LIMITS = { appDay: 400, tenantDay: 200, userDay: 50 } as const;
+// Fase 1b: satu riset = 5 unit dari kolam kuota gabungan yang sama
+// (tanpa migration; kolom surface hanya label rincian).
+export const HUB_RESEARCH_CHARGE = 5;
 export const HUB_RATE_LIMITS = {
   tenantPerMinute: 20,
   userPerMinute: 5,
