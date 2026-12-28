@@ -241,7 +241,7 @@ export async function runResearchToolLoop(params: {
       messages.push({
         role: 'user',
         content:
-          'Berhenti memanggil tool. Jawab sekarang berdasarkan hasil riset di atas, sertakan penanda sitasi [n] sesuai nomor sumber pada hasil tool, dan jangan mengarang sumber lain.',
+          'Berhenti memanggil tool. Jawab sekarang berdasarkan hasil riset di atas. ATURAN SITASI WAJIB: setiap kalimat yang memuat angka, harga, persen, atau tanggal HARUS diakhiri penanda [n] dari sumber yang benar-benar memuat angka/tanggal itu, contoh: "Harga emas Rp2.160.694 per gram [1]." Dilarang angka/tanggal tanpa penanda dan dilarang mengarang sumber lain.',
       });
     }
 

@@ -13,7 +13,13 @@ import {
 } from './reasoningEngine.ts';
 import { dataStore } from './store.ts';
 import { runLiveWebResearch } from './webSearch.ts';
-import { finalizeVerifiedOutput, verifyOutput, type QaStatus } from './verifier.ts';
+import {
+  annotateUnsupportedClaims,
+  buildCitationRepairInstruction,
+  finalizeVerifiedOutput,
+  verifyOutput,
+  type QaStatus,
+} from './verifier.ts';
 import { sanitizeHistory } from './inputSanitize.ts';
 import { runResearchToolLoop, type ToolLoopDeps } from './toolLoop.ts';
 import { summarizedTurnCount } from './contextCompaction.ts';
@@ -697,7 +703,7 @@ export async function runMultiAgentOrchestrator(params: {
       if (shouldOfferResearchTool(mode, intent) && !toolLoopAttempted) {
         toolLoopAttempted = true;
         const toolLoop = await runResearchToolLoop({
-          systemInstruction: `${enrichedSystem.systemInstruction || baseSystemPrompt}\n\nKamu berada di Tier 3 Agentik dengan tool riset-web. Untuk informasi terbaru atau faktual yang perlu sumber, panggil tool riset-web dengan query yang spesifik, lalu jawab berdasarkan hasil tool dan sertakan penanda sitasi [n] sesuai nomor sumber pada hasil tool. Jangan mengarang sumber. Bila pertanyaan tidak butuh data terbaru, jawab langsung.`,
+          systemInstruction: `${enrichedSystem.systemInstruction || baseSystemPrompt}\n\nKamu berada di Tier 3 Agentik dengan tool riset-web. Untuk informasi terbaru atau faktual yang perlu sumber, panggil tool riset-web dengan query yang spesifik, lalu jawab berdasarkan hasil tool. ATURAN SITASI WAJIB: setiap kalimat yang memuat angka, harga, persen, atau tanggal HARUS diakhiri penanda [n] dari sumber yang benar-benar memuat angka/tanggal itu, contoh: "Harga emas Rp2.160.694 per gram [1]." Dilarang menulis angka/tanggal tanpa penanda dan dilarang mengarang sumber. Bila pertanyaan tidak butuh data terbaru, jawab langsung.`,
           history: sanitizedHistory,
           prompt: `${params.prompt}${memoryBlock}`,
           userId: params.userId,
@@ -793,7 +799,58 @@ export async function runMultiAgentOrchestrator(params: {
 
     params.onPhase?.('qa');
     const tQa = Date.now();
+    if (intent === 'research' && citations?.length) {
+      // Penandaan deterministik dulu: klaim yang angkanya cocok unik ke
+      // satu sitasi ditandai [n] tanpa panggilan model.
+      const annotated = annotateUnsupportedClaims(output, citations);
+      if (annotated.annotated > 0) {
+        output = annotated.output;
+        trace.push({
+          agent: 'QA Reviewer',
+          action: `Penandaan sitasi deterministik: ${annotated.annotated} klaim ditandai dari kecocokan angka unik.`,
+          status: 'done',
+          durationMs: 1,
+        });
+      }
+    }
     qaResult = verifyOutput({ output, intent, executionMode: mode, citations, templateSlug: enrichedSystem.appliedTemplateSlug, userPrompt: params.prompt });
+    if (
+      intent === 'research' &&
+      !qaResult.approved &&
+      citations?.length &&
+      qaResult.issues.some((issue) => issue.code === 'research_claims_unsupported') &&
+      !qaResult.issues.some((issue) => issue.code === 'secret_leak')
+    ) {
+      // Satu iterasi perbaikan penandaan saja (tanpa riset ulang, kuota
+      // riset tidak dobel): instruksi menyebut klaim spesifiknya.
+      const tRepair = Date.now();
+      const sourceList = citations
+        .map((c, i) => `[${i + 1}] ${c.title} (${c.domain})\n${(c.snippet || '').slice(0, 300)}`)
+        .join('\n\n');
+      const repair = await generateChatCompletion({
+        userId: params.userId,
+        prompt: `${buildCitationRepairInstruction(qaResult.issues)}\n\nDaftar sumber:\n${sourceList}\n\nJawaban riset:\n${output}`,
+        history: [],
+        comboTier: 'combo-structured',
+      });
+      if (repair.routeSource !== 'local-safe' && repair.text.trim()) {
+        const repaired = annotateUnsupportedClaims(scrubInternalText(repair.text), citations).output;
+        const repairedQa = verifyOutput({ output: repaired, intent, executionMode: mode, citations, templateSlug: enrichedSystem.appliedTemplateSlug, userPrompt: params.prompt });
+        const errorCount = (r: typeof qaResult) => r.issues.filter((i) => i.severity === 'error').length;
+        if (errorCount(repairedQa) < errorCount(qaResult)) {
+          output = repaired;
+          qaResult = repairedQa;
+        }
+      }
+      trace.push({
+        agent: 'QA Reviewer',
+        action: qaResult.approved
+          ? 'Perbaikan penandaan sitasi berhasil; QA lolos.'
+          : 'Perbaikan penandaan sitasi dicoba sekali; hasil terbaik dipakai.',
+        status: qaResult.approved ? 'done' : 'retried',
+        durationMs: Math.max(1, Date.now() - tRepair),
+      });
+    }
     trace.push({
       agent: 'QA Reviewer',
       action: qaResult.notes.join(' '),

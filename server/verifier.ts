@@ -30,6 +30,8 @@ export interface VerifierIssue {
     | 'buat_prompt_leak';
   severity: VerifierSeverity;
   message: string;
+  /** Klaim spesifik pemicu isu (terpotong), untuk instruksi perbaikan QA. */
+  claims?: string[];
 }
 
 export interface VerifierCitation {
@@ -321,6 +323,7 @@ export function verifyOutput(input: VerifierInput): VerifierResult {
           code: 'research_claims_unsupported',
           severity: markers.length > 0 ? 'error' : 'warning',
           message: `${unsupportedClaims.length} klaim angka/tanggal di output riset belum ditandai rujukan sumbernya.`,
+          claims: unsupportedClaims.slice(0, 8).map((claim) => claim.trim().slice(0, 200)),
         });
       }
     }
@@ -399,6 +402,93 @@ function toResult(issues: VerifierIssue[]): VerifierResult {
   return { approved, status: approved ? 'approved' : 'rejected', notes, issues };
 }
 
+const CLAIM_NUMBER_PATTERN = /\d[\d.,]*\d|\d/g;
+
+function normalizeClaimNumber(raw: string): string {
+  return raw.replace(/[.,]/g, '').replace(/^0+(?=\d)/, '');
+}
+
+function claimNumbers(text: string): Set<string> {
+  const numbers = new Set<string>();
+  for (const match of text.matchAll(CLAIM_NUMBER_PATTERN)) {
+    const normalized = normalizeClaimNumber(match[0]);
+    // Angka satu digit terlalu umum untuk pemetaan aman.
+    if (normalized.length >= 2) numbers.add(normalized);
+  }
+  return numbers;
+}
+
+/**
+ * Penandaan sitasi deterministik sebelum QA: kalimat klaim angka/tanggal
+ * tanpa penanda hanya ditandai [n] bila tepat satu sitasi yang
+ * judul/snippet-nya memuat angka yang sama persis (ternormalisasi
+ * pemisah ribuan/desimal). Cocok ambigu atau tidak cocok dibiarkan
+ * apa adanya agar QA tetap menandainya — tidak pernah menebak sumber.
+ */
+export function annotateUnsupportedClaims(
+  output: string,
+  citations: VerifierCitation[] = []
+): { output: string; annotated: number } {
+  const valid = citations.filter(isValidCitation);
+  if (!output || valid.length === 0) return { output, annotated: 0 };
+  const citationNumbers = valid.map((citation) =>
+    claimNumbers(`${citation.title ?? ''} ${citation.snippet ?? ''}`)
+  );
+  let annotated = 0;
+  const parts = output.split(/(?<=[.!?])\s+|\n+/);
+  const rebuilt = parts.map((sentence) => {
+    if (
+      !FACTUAL_CLAIM_PATTERN.test(sentence) ||
+      /\[\d+\]/.test(sentence) ||
+      /https?:\/\//i.test(sentence)
+    ) {
+      return sentence;
+    }
+    const numbers = claimNumbers(sentence);
+    if (numbers.size === 0) return sentence;
+    const matches = citationNumbers
+      .map((set, index) => ({ index, hit: [...numbers].some((n) => set.has(n)) }))
+      .filter((entry) => entry.hit);
+    if (matches.length !== 1) return sentence;
+    annotated += 1;
+    const marker = `[${matches[0].index + 1}]`;
+    return /[.!?]$/.test(sentence.trimEnd())
+      ? sentence.replace(/([.!?])(\s*)$/, ` ${marker}$1$2`)
+      : `${sentence} ${marker}`;
+  });
+  // Pemisah asli (spasi/baris) disederhanakan jadi baris baru antar
+  // kalimat hanya bila ada penandaan; tanpa penandaan output utuh.
+  return annotated > 0
+    ? { output: rebuilt.join('\n'), annotated }
+    : { output, annotated: 0 };
+}
+
+/**
+ * Instruksi perbaikan QA yang spesifik: menyebut klaim yang belum
+ * tertandai dan meminta penandaan ulang saja, bukan tulis ulang bebas.
+ * Klaim berasal dari output yang memang akan tampil ke pengguna;
+ * tetap terpotong dan tanpa konteks prompt pengguna.
+ */
+export function buildCitationRepairInstruction(issues: VerifierIssue[]): string {
+  const claims = issues
+    .filter((issue) => issue.code === 'research_claims_unsupported')
+    .flatMap((issue) => issue.claims ?? [])
+    .slice(0, 8);
+  const claimList = claims.length
+    ? claims.map((claim, i) => `${i + 1}. "${claim}"`).join('\n')
+    : '(klaim angka/tanggal tanpa penanda [n])';
+  return (
+    'Perbaiki HANYA penandaan sitasi pada jawaban riset berikut. ' +
+    'Klaim angka/tanggal ini belum ditandai rujukan sumbernya:\n' +
+    `${claimList}\n` +
+    'Untuk tiap klaim, tambahkan penanda [n] di akhir kalimatnya HANYA bila ' +
+    'sumber bernomor itu benar-benar memuat angka/tanggal tersebut. ' +
+    'Bila tidak ada sumber yang memuatnya, hapus angka/tanggal itu atau ' +
+    'lunakkan jadi tanpa angka. Dilarang mengarang sumber, mengubah isi ' +
+    'lain, atau menulis ulang bebas. Kembalikan jawaban utuh hasil perbaikan.'
+  );
+}
+
 /**
  * QA jalur chat/stream/riset satu pintu di atas verifyOutput+finalize.
  * Perbedaan sadar dari orchestrator: jawaban chat pendek yang sah
@@ -414,8 +504,12 @@ export function finalizeChatOutput(params: {
   citations?: VerifierCitation[];
   isReformatTask?: boolean;
 }): FinalizedOutput & { qaNotes: string[] } {
+  const annotatedOutput =
+    params.intent === 'research'
+      ? annotateUnsupportedClaims(params.output, params.citations).output
+      : params.output;
   const result = verifyOutput({
-    output: params.output,
+    output: annotatedOutput,
     intent: params.intent,
     templateSlug: params.templateSlug,
     userPrompt: params.userPrompt,
@@ -436,7 +530,7 @@ export function finalizeChatOutput(params: {
         : ['Validasi keamanan & kelengkapan output lolos QA Reviewer.'],
     issues,
   };
-  const finalized = finalizeVerifiedOutput(params.output, filtered);
+  const finalized = finalizeVerifiedOutput(annotatedOutput, filtered);
   return { ...finalized, qaNotes: finalized.notes };
 }
 
