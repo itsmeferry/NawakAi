@@ -44,9 +44,9 @@ test('token kunci membuang frasa perintah, stopword, dan suffix locale', () => {
     simplifyResearchQuery(`${KTP_QUERY}\nLocale pengguna: id-ID.`),
     'syarat membuat ktp baru'
   );
-  assert.equal(
+  assert.match(
     simplifyResearchQuery('Cari info terbaru hari libur nasional bulan depan, sebutkan sumbernya.'),
-    'hari libur nasional bulan depan'
+    /^hari libur nasional (januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember) \d{4}$/
   );
 });
 
@@ -109,6 +109,7 @@ async function withBingOnly<T>(
   delete process.env.OPENAI_API_KEY;
   delete process.env.OPENROUTER_API_KEY;
   delete process.env.GROQ_API_KEY;
+  delete process.env.JINA_API_KEY;
   globalThis.fetch = (async (input: RequestInfo | URL) =>
     handler(String(input))) as typeof fetch;
   try {
@@ -143,7 +144,7 @@ test('query kalimat panjang kosong di Bing pertama, retry kata kunci inti berhas
       })
   );
   assert.equal(queries.length, 2);
-  assert.equal(queries[1], 'hari libur nasional bulan depan');
+  assert.match(queries[1], /^hari libur nasional (januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember) \d{4}$/);
   assert.equal(result.routeSource, 'bing-rss');
   assert.equal(result.relevantCitationCount, 1);
   assert.equal(result.citations.length, 1);

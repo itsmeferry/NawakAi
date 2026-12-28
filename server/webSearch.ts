@@ -21,7 +21,7 @@ export interface ResearchSearchResult {
   query: string;
   summary: string;
   citations: VerifiedCitation[];
-  routeSource: 'tavily' | 'omniroute' | 'gemini-grounding' | 'bing-rss' | 'local-safe';
+  routeSource: 'tavily' | 'jina' | 'omniroute' | 'gemini-grounding' | 'bing-rss' | 'local-safe';
   relevantCitationCount?: number;
 }
 
@@ -57,7 +57,46 @@ export function extractResearchKeywords(query: string): string[] {
 }
 
 export function simplifyResearchQuery(query: string): string {
-  return extractResearchKeywords(query).join(' ');
+  return extractResearchKeywords(resolveRelativeDateQuery(query)).join(' ');
+}
+
+// --- Tanggal relatif -----------------------------------------------------
+// Kasus live 2026-12-28: "hari libur nasional bulan depan" dijawab
+// Maret 2026 dari artikel basi karena provider tidak tahu hari ini.
+// Frasa relatif diubah menjadi bulan+tahun eksplisit menurut
+// Asia/Jakarta sebelum pencarian; query biasa tidak berubah.
+const ID_MONTHS = [
+  'Januari','Februari','Maret','April','Mei','Juni',
+  'Juli','Agustus','September','Oktober','November','Desember',
+];
+
+function jakartaDateParts(now: Date): { day: number; month: number; year: number } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric',
+  }).formatToParts(now);
+  const get = (t: string) => Number(parts.find((x) => x.type === t)?.value ?? '0');
+  return { day: get('day'), month: get('month'), year: get('year') };
+}
+
+export function jakartaTodayLabel(now: Date = new Date()): string {
+  const { day, month, year } = jakartaDateParts(now);
+  return `${day} ${ID_MONTHS[month - 1]} ${year}`;
+}
+
+export function resolveRelativeDateQuery(query: string, now: Date = new Date()): string {
+  const { day, month, year } = jakartaDateParts(now);
+  const monthLabel = (offset: number) => {
+    const idx = month - 1 + offset;
+    return `${ID_MONTHS[((idx % 12) + 12) % 12]} ${year + Math.floor(idx / 12)}`;
+  };
+  const weekAhead = new Date(Date.UTC(year, month - 1, day + 7));
+  const weekLabel = `${weekAhead.getUTCDate()} ${ID_MONTHS[weekAhead.getUTCMonth()]} ${weekAhead.getUTCFullYear()}`;
+  return query
+    .replace(/\bbulan depan\b/gi, monthLabel(1))
+    .replace(/\bbulan ini\b/gi, monthLabel(0))
+    .replace(/\btahun depan\b/gi, String(year + 1))
+    .replace(/\btahun ini\b/gi, String(year))
+    .replace(/\bminggu depan\b/gi, `pekan ${weekLabel}`);
 }
 
 function researchTokenMatches(keyword: string, citationTokens: Set<string>): boolean {
@@ -169,6 +208,7 @@ async function summarizeSearchItems(params: {
     const completion = await generateChatCompletion({
       userId: params.userId,
       prompt:
+        `Tanggal hari ini: ${jakartaTodayLabel()} (Asia/Jakarta); frasa waktu relatif dihitung dari tanggal ini.\n` +
         `Susun ringkasan riset web dalam Bahasa Indonesia untuk pertanyaan: "${params.query}".\n` +
         `Gunakan HANYA sumber berikut, jangan menambah fakta di luar sumber. ` +
         `Tulis poin-poin temuan utama dan sebut nomor sumber seperti [1] di tiap poin.\n\n${sourceList}`,
@@ -282,6 +322,87 @@ async function runTavilyResearch(params: {
   }
 }
 
+async function runJinaResearch(params: {
+  userId?: string;
+  query: string;
+  start: number;
+}): Promise<ResearchSearchResult | null> {
+  const apiKey = serverConfig.jinaApiKey;
+  if (!apiKey) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const searchQuery = simplifyResearchQuery(params.query) || params.query;
+    const res = await fetch(`https://s.jina.ai/?q=${encodeURIComponent(searchQuery)}`, {
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Accept: 'application/json',
+      },
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      console.warn('[jina] http failure status=%d', res.status);
+      return null;
+    }
+    const json = (await res.json()) as {
+      data?: Array<{ title?: string; url?: string; description?: string; content?: string }>;
+    };
+    const seen = new Set<string>();
+    const items = (json.data ?? [])
+      .filter((r) => typeof r.url === 'string' && /^https?:\/\//i.test(r.url) && !seen.has(r.url))
+      .map((r) => {
+        seen.add(r.url!);
+        return {
+          title: (r.title || extractDomain(r.url!)).trim(),
+          url: r.url!.trim(),
+          snippet: (r.description || r.content || '').trim().slice(0, 600),
+        };
+      })
+      .slice(0, 5);
+    if (items.length === 0) {
+      console.warn('[jina] empty results');
+      return null;
+    }
+    const citations: VerifiedCitation[] = items.map((item) => ({
+      title: item.title,
+      url: item.url,
+      domain: extractDomain(item.url),
+      snippet: item.snippet || 'Sumber dari hasil pencarian web.',
+      verified: true,
+    }));
+    const relevantCitationCount = countRelevantCitations(params.query, citations);
+    if (relevantCitationCount === 0) {
+      console.warn('[jina] irrelevant citations count=%d relevant=0', citations.length);
+      return null;
+    }
+    const summary = await summarizeSearchItems({
+      userId: params.userId,
+      query: params.query,
+      items,
+      logTag: 'jina',
+    });
+    await dataStore.addAuditLog({
+      user_id: params.userId ?? null,
+      job_id: null,
+      operation: 'research.search',
+      route_source: 'jina',
+      model_name: 'jina-search',
+      latency_ms: Date.now() - params.start,
+      status: 'fallback',
+      error_code: null,
+    });
+    return { query: params.query, summary, citations, routeSource: 'jina', relevantCitationCount };
+  } catch (err) {
+    console.warn(
+      '[jina] request error reason=%s',
+      controller.signal.aborted ? 'TIMEOUT after 10000ms' : sanitizeLogError(err)
+    );
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function runBingRssResearch(params: {
   userId?: string;
   query: string;
@@ -367,7 +488,16 @@ export async function runLiveWebResearch(params: {
   });
   if (tavilyResult) return tavilyResult;
 
-  // 2. Try OmniRoute web search endpoint if configured (strictly <= 5s timeout)
+  // 2. Jina Search (cadangan bila JINA_API_KEY ada; token gratisnya
+  //    berlisensi non-komersial sehingga bukan jalur utama)
+  const jinaResult = await runJinaResearch({
+    userId: params.userId,
+    query: cleanQuery,
+    start,
+  });
+  if (jinaResult) return jinaResult;
+
+  // 3. Try OmniRoute web search endpoint if configured (strictly <= 5s timeout)
   if (serverConfig.omniRouteEnabled && serverConfig.omniRouteBaseUrl && serverConfig.omniRouteApiKey) {
     const controller = new AbortController();
     const timeoutMs = Math.min(OMNIROUTE_MAX_TIMEOUT_MS, serverConfig.omniRouteTimeoutMs);
@@ -444,7 +574,7 @@ export async function runLiveWebResearch(params: {
     }
   }
 
-  // 3. Try Gemini server-side Google Search grounding across valid free-tier models
+  // 4. Try Gemini server-side Google Search grounding across valid free-tier models
   const geminiKey = serverConfig.geminiApiKey;
   if (geminiKey) {
     const ai = new GoogleGenAI({
@@ -458,7 +588,7 @@ export async function runLiveWebResearch(params: {
       try {
         const response = await ai.models.generateContent({
           model,
-          contents: `Lakukan riset web ringkas dan terstruktur dalam Bahasa Indonesia untuk pertanyaan berikut:\n${cleanQuery}\n\nPisahkan ringkasan inti dengan poin-poin temuan utama.`,
+          contents: `Tanggal hari ini: ${jakartaTodayLabel()} (Asia/Jakarta); frasa waktu relatif dihitung dari tanggal ini. Lakukan riset web ringkas dan terstruktur dalam Bahasa Indonesia untuk pertanyaan berikut:\n${resolveRelativeDateQuery(cleanQuery)}\n\nPisahkan ringkasan inti dengan poin-poin temuan utama.`,
           config: {
             tools: [{ googleSearch: {} }],
             temperature: 0.35,
@@ -538,7 +668,7 @@ export async function runLiveWebResearch(params: {
     }
   }
 
-  // 4. Keyless Bing RSS fallback (tanpa API key) + ringkasan dari hasil nyata
+  // 5. Keyless Bing RSS fallback (tanpa API key) + ringkasan dari hasil nyata
   const bingResult = await runBingRssResearch({
     userId: params.userId,
     query: cleanQuery,

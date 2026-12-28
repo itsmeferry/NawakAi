@@ -158,10 +158,16 @@ aplikasi — hanya query, karena query dikirim ke penyedia pencarian:
   berasal dari hasil pencarian, bukan jaminan kebenaran isi. Jalur
   pencarian: Tavily Search API (bila `TAVILY_API_KEY` terisi di
   server; free tier Researcher 1.000 kredit/bulan, search basic
-  1 kredit), lalu Gemini Google Search grounding, lalu Bing RSS
-  Indonesia; jalur Bing RSS tidak resmi dan bisa berubah/diblokir.
-  Tanpa `TAVILY_API_KEY` jalur Tavily dilewati dan perilaku sama
-  seperti sebelumnya.
+  1 kredit), lalu Jina Search (bila `JINA_API_KEY` terisi; token
+  gratisnya berlisensi non-komersial sehingga hanya cadangan), lalu
+  Gemini Google Search grounding, lalu Bing RSS Indonesia; jalur
+  Bing RSS tidak resmi dan bisa berubah/diblokir. Tanpa key jalur
+  provider itu dilewati dan perilaku sama seperti sebelumnya.
+  Frasa tanggal relatif pada query (bulan depan/ini, tahun
+  depan/ini, minggu depan) diubah menjadi bulan+tahun eksplisit
+  menurut tanggal Asia/Jakarta sebelum pencarian, dan tanggal hari
+  ini disertakan ke prompt riset, agar artikel basi tidak menjawab
+  pertanyaan waktu relatif.
 - Sitasi wajib relevan dengan query: token kunci query (frasa perintah
   dan stopword dibuang) harus muncul di judul/snippet/URL sitasi.
   Hasil provider tanpa sitasi, sitasi tak relevan, template lokal,
