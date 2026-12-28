@@ -33,6 +33,13 @@ export interface RunSummaryInput {
   /** Panjang karakter untuk estimasi token bila provider tidak melapor. */
   inputChars?: number;
   outputChars?: number;
+  /** 0.13 tahap 1: latensi voice per tahap (ms), tanpa isi percakapan. */
+  firstTokenMs?: number | null;
+  firstTtsMs?: number | null;
+  voiceTotalMs?: number | null;
+  /** cache | elevenlabs | azure | device */
+  ttsSource?: string | null;
+  coldStart?: boolean;
 }
 
 export interface RunSummary {
@@ -54,6 +61,11 @@ export interface RunSummary {
   tokens_estimated: boolean;
   estimated_cost_usd: number | null;
   cost_note: string;
+  first_token_ms: number | null;
+  first_tts_ms: number | null;
+  voice_total_ms: number | null;
+  tts_source: string | null;
+  cold_start: boolean;
 }
 
 /** Retensi ringkasan run; baris lebih tua dibersihkan berkala. */
@@ -63,6 +75,21 @@ const MAX_BUFFER = 2000;
 const buffer: RunSummary[] = [];
 let persistFailures = 0;
 let persistSkippedNoTable = 0;
+let lastRunAtMs: number | null = null;
+
+/** Ambang idle untuk cold start: run pertama setelah jeda ini. */
+export const COLD_START_IDLE_MS = 10 * 60 * 1000;
+
+/**
+ * Cold start terdeteksi bila ini run pertama sejak proses hidup
+ * (Render free sleep me-restart proses) atau jeda sejak run terakhir
+ * melewati ambang idle. Murni dari waktu, tanpa isi percakapan.
+ */
+export function detectColdStart(nowMs: number = Date.now()): boolean {
+  const cold = lastRunAtMs == null || nowMs - lastRunAtMs > COLD_START_IDLE_MS;
+  lastRunAtMs = nowMs;
+  return cold;
+}
 
 function cleanLabel(value: unknown, fallback: string): string {
   const text = typeof value === 'string' ? value.trim().slice(0, 80) : '';
@@ -130,6 +157,11 @@ export function buildRunSummary(input: RunSummaryInput, now: Date = new Date()):
     tokens_estimated: tokensEstimated,
     estimated_cost_usd: costUsd,
     cost_note: note,
+    first_token_ms: input.firstTokenMs != null ? nonNegInt(input.firstTokenMs) : null,
+    first_tts_ms: input.firstTtsMs != null ? nonNegInt(input.firstTtsMs) : null,
+    voice_total_ms: input.voiceTotalMs != null ? nonNegInt(input.voiceTotalMs) : null,
+    tts_source: input.ttsSource ? cleanLabel(input.ttsSource, '') || null : null,
+    cold_start: input.coldStart === true,
   };
 }
 
@@ -151,9 +183,25 @@ async function persistToSupabase(summary: RunSummary): Promise<void> {
     body: JSON.stringify(summary),
   });
   if (!res.ok) {
-    // Tabel belum ada (migration 012 belum dijalankan) atau error lain:
-    // no-op tercatat, tidak pernah menggagalkan jawaban.
-    persistFailures += 1;
+    // Migration 013 (kolom voice) mungkin belum dijalankan: coba sekali
+    // lagi tanpa field voice agar pencatatan lama tetap persisten.
+    const { first_token_ms, first_tts_ms, voice_total_ms, tts_source, cold_start, ...legacy } = summary;
+    void first_token_ms; void first_tts_ms; void voice_total_ms; void tts_source; void cold_start;
+    const retry = await fetch(`${serverConfig.supabaseUrl}/rest/v1/harness_run_summaries`, {
+      method: 'POST',
+      headers: {
+        apikey: serverConfig.supabaseServiceRoleKey,
+        Authorization: `Bearer ${serverConfig.supabaseServiceRoleKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify(legacy),
+    }).catch(() => null);
+    if (!retry?.ok) {
+      // Tabel belum ada (migration 012 belum dijalankan) atau error lain:
+      // no-op tercatat, tidak pernah menggagalkan jawaban.
+      persistFailures += 1;
+    }
   }
 }
 
@@ -200,6 +248,26 @@ export interface RunAggregate {
   persistFailures: number;
   persistSkippedNoSupabase: number;
   retentionDays: number;
+  voice: {
+    runs: number;
+    avgFirstTokenMs: number | null;
+    p95FirstTokenMs: number | null;
+    avgFirstTtsMs: number | null;
+    p95FirstTtsMs: number | null;
+    avgVoiceTotalMs: number | null;
+    p95VoiceTotalMs: number | null;
+    ttsRuns: number;
+    ttsCacheHitRate: number | null;
+    coldStarts: number;
+  };
+}
+
+function avgP95(values: number[]): { avg: number | null; p95: number | null } {
+  if (!values.length) return { avg: null, p95: null };
+  const sorted = [...values].sort((a, b) => a - b);
+  const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+  const p95 = sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)];
+  return { avg, p95 };
 }
 
 export function aggregateRunSummaries(
@@ -240,6 +308,29 @@ export function aggregateRunSummaries(
     persistFailures,
     persistSkippedNoSupabase: persistSkippedNoTable,
     retentionDays: RUN_SUMMARY_RETENTION_DAYS,
+    voice: (() => {
+      const voiceRuns = today.filter(
+        (s) => s.first_token_ms != null || s.first_tts_ms != null || s.voice_total_ms != null || s.tts_source != null
+      );
+      const ft = avgP95(voiceRuns.map((s) => s.first_token_ms).filter((v): v is number => v != null));
+      const ftts = avgP95(voiceRuns.map((s) => s.first_tts_ms).filter((v): v is number => v != null));
+      const total = avgP95(voiceRuns.map((s) => s.voice_total_ms).filter((v): v is number => v != null));
+      const ttsRuns = voiceRuns.filter((s) => s.tts_source != null);
+      return {
+        runs: voiceRuns.length,
+        avgFirstTokenMs: ft.avg,
+        p95FirstTokenMs: ft.p95,
+        avgFirstTtsMs: ftts.avg,
+        p95FirstTtsMs: ftts.p95,
+        avgVoiceTotalMs: total.avg,
+        p95VoiceTotalMs: total.p95,
+        ttsRuns: ttsRuns.length,
+        ttsCacheHitRate: ttsRuns.length
+          ? ttsRuns.filter((s) => s.tts_source === 'cache').length / ttsRuns.length
+          : null,
+        coldStarts: today.filter((s) => s.cold_start).length,
+      };
+    })(),
   };
 }
 
@@ -311,4 +402,5 @@ export function resetRunTelemetryForTest(): void {
   buffer.length = 0;
   persistFailures = 0;
   persistSkippedNoTable = 0;
+  lastRunAtMs = null;
 }

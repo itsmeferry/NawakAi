@@ -125,3 +125,58 @@ test('kegagalan simpan tidak menggagalkan run', async () => {
   assert.equal(summary.provider, 'groq');
   await new Promise((resolve) => setTimeout(resolve, 10));
 });
+
+test('0.13 latensi voice tercatat tanpa isi percakapan', async () => {
+  const { detectColdStart, COLD_START_IDLE_MS } = await import('../runTelemetry.ts');
+  resetRunTelemetryForTest();
+  assert.equal(detectColdStart(1_000_000), true);
+  assert.equal(detectColdStart(1_000_000 + 60_000), false);
+  assert.equal(detectColdStart(1_000_000 + 60_000 + COLD_START_IDLE_MS + 1), true);
+  const summary = buildRunSummary({
+    surface: 'voice',
+    tier: 'fast_agent',
+    branch: 'voice',
+    provider: 'groq',
+    model: 'openai/gpt-oss-120b',
+    firstTokenMs: 420,
+    firstTtsMs: 900,
+    voiceTotalMs: 3200,
+    ttsSource: 'cache',
+    coldStart: true,
+  });
+  assert.equal(summary.first_token_ms, 420);
+  assert.equal(summary.first_tts_ms, 900);
+  assert.equal(summary.voice_total_ms, 3200);
+  assert.equal(summary.tts_source, 'cache');
+  assert.equal(summary.cold_start, true);
+  assert.ok(!JSON.stringify(summary).includes('prompt'));
+});
+
+test('0.13 agregat voice diagnostics benar', () => {
+  const now = new Date();
+  const mk = (firstTokenMs: number, firstTtsMs: number, ttsSource: string, coldStart = false) =>
+    buildRunSummary(
+      { surface: 'voice', tier: 'fast_agent', branch: 'voice', provider: 'groq', firstTokenMs, firstTtsMs, voiceTotalMs: firstTokenMs + firstTtsMs, ttsSource, coldStart },
+      now
+    );
+  const agg = aggregateRunSummaries(
+    [mk(100, 200, 'cache', true), mk(300, 400, 'elevenlabs'), mk(500, 600, 'cache')],
+    now
+  );
+  assert.equal(agg.voice.runs, 3);
+  assert.equal(agg.voice.avgFirstTokenMs, 300);
+  assert.equal(agg.voice.p95FirstTokenMs, 500);
+  assert.equal(agg.voice.avgFirstTtsMs, 400);
+  assert.equal(agg.voice.ttsRuns, 3);
+  assert.ok(Math.abs((agg.voice.ttsCacheHitRate ?? 0) - 2 / 3) < 1e-9);
+  assert.equal(agg.voice.coldStarts, 1);
+});
+
+test('0.13 kegagalan catat voice tidak menggagalkan run', () => {
+  resetRunTelemetryForTest();
+  const summary = recordRunSummary(
+    { surface: 'voice', tier: 'fast_agent', branch: 'tts', provider: 'cache', firstTtsMs: 50, ttsSource: 'cache' },
+    async () => { throw new Error('supabase down'); }
+  );
+  assert.equal(summary.first_tts_ms, 50);
+});
