@@ -97,3 +97,17 @@ test('kuota ElevenLabs habis -> Cartesia cadangan, tanpa key -> error kuota juju
   delete process.env.CARTESIA_API_KEY;
   delete process.env.CARTESIA_VOICE_ARGA;
 });
+
+test('generate ElevenLabs lewat endpoint stream latensi rendah', async () => {
+process.env.ELEVENLABS_API_KEY='test-key-stream';
+  let seenUrl = '';
+  const fetchImpl = (async (url: string) => {
+    seenUrl = String(url);
+    return new Response(new Uint8Array([0xff, 0xfb, 7]), { status: 200 });
+  }) as typeof fetch;
+  const result = await synthesizeVoice({ text: 'Kalimat uji endpoint stream.', voice: 'sena', style: 'fokus', fetchImpl });
+  assert.equal(result.provider, 'elevenlabs');
+  assert.match(seenUrl, /\/text-to-speech\/[^/]+\/stream\?/);
+  assert.match(seenUrl, /optimize_streaming_latency=2/);
+  delete process.env.ELEVENLABS_API_KEY;
+});

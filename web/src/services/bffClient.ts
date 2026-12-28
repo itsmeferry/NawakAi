@@ -450,7 +450,13 @@ export async function warmUpServer(force = false): Promise<void> {
 
   warmupInFlight = (async () => {
     const bffRoot = getBffServerRoot();
-    const targets = new Set<string>([`${getBffBaseUrl()}/health`]);
+    // /warmup ikut diping: endpoint itu memuat cache sapaan ke memori
+    // proses server (tanpa generate, tanpa kuota) selagi proses bangun
+    // dari cold start, jadi sapaan pertama tidak menunggu cache dingin.
+    const targets = new Set<string>([
+      `${getBffBaseUrl()}/health`,
+      `${getBffBaseUrl()}/warmup`,
+    ]);
 
     if (bffRoot) {
       targets.add(`${bffRoot}/api/health`);
