@@ -397,6 +397,13 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
       user_hash: prepared.userHash,
       surface,
       tier: isResearch ? 3 : (result as HubChatResult).tier,
+      ...(isResearch
+        ? {
+            route_source: (result as HubResearchResult).routeSource,
+            citations: result.citations.length,
+            relevant_citations: (result as HubResearchResult).relevantCitationCount ?? 0,
+          }
+        : {}),
       charge,
       latency_ms: Math.max(0, now() - prepared.startedAt),
     });

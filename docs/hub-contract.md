@@ -158,6 +158,12 @@ aplikasi — hanya query, karena query dikirim ke penyedia pencarian:
   berasal dari hasil pencarian, bukan jaminan kebenaran isi. Jalur
   pencarian: Gemini Google Search grounding, lalu Bing RSS Indonesia;
   jalur Bing RSS tidak resmi dan bisa berubah/diblokir.
+- Sitasi wajib relevan dengan query: token kunci query (frasa perintah
+  dan stopword dibuang) harus muncul di judul/snippet/URL sitasi.
+  Hasil provider tanpa sitasi, sitasi tak relevan, template lokal,
+  atau QA memblokir dijawab `502 PROVIDER_UNAVAILABLE` tanpa charge;
+  sebelum menyerah server mencoba provider berikutnya dan satu retry
+  kata kunci inti ke Bing RSS.
 - Bila riset jatuh ke template lokal tanpa sitasi atau QA memblokir
   output, hub menjawab event `error` `502 PROVIDER_UNAVAILABLE`
   **tanpa charge**.
