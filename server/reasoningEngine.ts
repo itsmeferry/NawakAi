@@ -4,6 +4,7 @@ import {
   callOmniRouteChatCompletion,
   callOpenAiChatCompletion,
   callOpenRouterChatCompletion,
+  callRequestyChatCompletion,
   classifyLlmErrorCode,
   extractHttpStatus,
   getProviderCooldownRemainingMs,
@@ -31,6 +32,7 @@ export const PLANNER_TIMEOUTS_MS = {
   groq: 4000,
   gemini: 6000,
   openrouter: 5000,
+  requesty: 5000,
   openai: 4000,
 } as const;
 export const PLANNER_TOTAL_BUDGET_MS = 6000;
@@ -97,6 +99,7 @@ const INTERNAL_TERM_PATTERNS: Array<[RegExp, string]> = [
   [/\bOMNIROUTE_AGENT_ID\b/g, 'agen layanan'],
   [/\bGEMINI_API_KEY\b/g, 'layanan Gemini'],
   [/\bOPENAI_API_KEY\b/g, 'layanan OpenAI'],
+  [/\bREQUESTY_API_KEY\b/g, 'layanan Requesty'],
   [/\bOPENAI_MODEL\b/g, 'model OpenAI'],
   [/\bVIDEO_API_BASE_URL\b/g, 'layanan render video'],
   [/\bVIDEO_API_KEY\b/g, 'kredensial layanan video'],
@@ -648,7 +651,7 @@ async function runLlmPlannerWithBudget(
   const errorParts: string[] = [];
 
   // Planner mengikuti prioritas router yang sama dengan chat (auto: Groq ->
-  // Gemini -> OpenRouter -> OpenAI -> OmniRoute hanya bila diaktifkan),
+  // Gemini -> OpenRouter -> Requesty -> OpenAI -> OmniRoute hanya bila diaktifkan),
   // sehingga tidak ada lagi penantian OmniRoute 503 di jalur planner.
   const plannerMessages = [
     {
@@ -663,12 +666,12 @@ async function runLlmPlannerWithBudget(
     text: string | null;
     model: string | null;
     errorSummary: string | null;
-    diagnosticProvider: 'groq' | 'openrouter' | 'omniroute' | 'gemini-fallback' | 'openai-fallback';
+    diagnosticProvider: 'groq' | 'openrouter' | 'requesty' | 'omniroute' | 'gemini-fallback' | 'openai-fallback';
   }>;
 
   const compatibleAttempt = (
     label: string,
-    diagnosticProvider: 'groq' | 'openrouter' | 'omniroute' | 'openai-fallback',
+    diagnosticProvider: 'groq' | 'openrouter' | 'requesty' | 'omniroute' | 'openai-fallback',
     configured: boolean,
     fallbackModel: string,
     call: () => Promise<{ ok: boolean; text?: string; model?: string; errorSummary?: string }>
@@ -744,6 +747,19 @@ async function runLlmPlannerWithBudget(
         callOpenRouterChatCompletion({
           temperature: 0.15,
           timeoutMs: PLANNER_TIMEOUTS_MS.openrouter,
+          responseFormatJson: true,
+          messages: plannerMessages,
+        })
+    ),
+    requesty: compatibleAttempt(
+      'requesty',
+      'requesty',
+      Boolean(serverConfig.requestyApiKey),
+      serverConfig.requestyModels[0],
+      () =>
+        callRequestyChatCompletion({
+          temperature: 0.15,
+          timeoutMs: PLANNER_TIMEOUTS_MS.requesty,
           responseFormatJson: true,
           messages: plannerMessages,
         })
@@ -993,7 +1009,7 @@ export async function planUserRequest(input: ReasoningPlanInput): Promise<Reason
 
   if (merged.source === 'heuristic' && llmOut.errorSummary) {
     merged.plannerError = sanitizeLogError(llmOut.errorSummary)
-      .replace(/\b(OMNIROUTE_API_KEY|GEMINI_API_KEY|BFF_JWT_SECRET|SUPABASE_SERVICE_ROLE_KEY|CLOUDFLARE_API_TOKEN)\b/g, '[ENV_REDACTED]');
+      .replace(/\b(OMNIROUTE_API_KEY|GEMINI_API_KEY|REQUESTY_API_KEY|BFF_JWT_SECRET|SUPABASE_SERVICE_ROLE_KEY|CLOUDFLARE_API_TOKEN)\b/g, '[ENV_REDACTED]');
     console.warn('[reasoningEngine] falling back to heuristic plannerError=%s', merged.plannerError);
   }
 

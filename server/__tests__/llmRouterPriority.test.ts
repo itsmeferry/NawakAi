@@ -1,8 +1,10 @@
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  hasRequestyConfig,
   parseModelList,
   resolveLlmPrimaryProvider,
+  resolveRequestyModels,
   resolveOmniRouteEnabled,
   serverConfig,
 } from '../config.ts';
@@ -10,6 +12,9 @@ import {
   callGroqChatCompletion,
   callOmniRouteChatCompletion,
   callOpenRouterChatCompletion,
+  callRequestyChatCompletion,
+  generateChatCompletionStream,
+  getLlmDiagnostics,
   cooldownMsForFailure,
   generateChatCompletion,
   getModelCooldownRemainingMs,
@@ -38,6 +43,9 @@ const ENV_KEYS = [
   'OPENROUTER_API_KEY',
   'OPENROUTER_BASE_URL',
   'OPENROUTER_MODELS',
+  'REQUESTY_API_KEY',
+  'REQUESTY_BASE_URL',
+  'REQUESTY_MODELS',
   'GEMINI_API_KEY',
   'OPENAI_API_KEY',
 ] as const;
@@ -65,6 +73,7 @@ describe('LLM router config defaults', () => {
     assert.equal(resolveLlmPrimaryProvider(undefined), 'auto');
     assert.equal(resolveLlmPrimaryProvider('bogus'), 'auto');
     assert.equal(resolveLlmPrimaryProvider('Groq'), 'groq');
+    assert.equal(resolveLlmPrimaryProvider('requesty'), 'requesty');
     assert.equal(serverConfig.llmPrimaryProvider, 'auto');
     assert.equal(serverConfig.omniRouteEnabled, false);
     assert.equal(resolveOmniRouteEnabled(undefined, 'https://omni.test/v1'), false);
@@ -96,11 +105,11 @@ describe('LLM router config defaults', () => {
 });
 
 describe('LLM provider priority', () => {
-  it('auto priority is Groq -> Gemini -> OpenRouter -> OpenAI, OmniRoute skipped when disabled', () => {
+  it('auto priority is Groq -> Gemini -> OpenRouter -> Requesty -> OpenAI, OmniRoute skipped when disabled', () => {
     clearProviderEnv();
     process.env.OMNIROUTE_BASE_URL = 'https://omniroute.test/v1';
     process.env.OMNIROUTE_API_KEY = 'sk-omni-test';
-    assert.deepEqual(resolveLlmProviderPriority(), ['groq', 'gemini', 'openrouter', 'openai']);
+    assert.deepEqual(resolveLlmProviderPriority(), ['groq', 'gemini', 'openrouter', 'requesty', 'openai']);
   });
 
   it('OmniRoute joins last only when explicitly enabled', () => {
@@ -111,6 +120,7 @@ describe('LLM provider priority', () => {
       'groq',
       'gemini',
       'openrouter',
+      'requesty',
       'openai',
       'omniroute',
     ]);
@@ -119,10 +129,10 @@ describe('LLM provider priority', () => {
   it('explicit primary provider goes first, rest stay as ordered fallback', () => {
     clearProviderEnv();
     process.env.LLM_PRIMARY_PROVIDER = 'openrouter';
-    assert.deepEqual(resolveLlmProviderPriority(), ['openrouter', 'groq', 'gemini', 'openai']);
+    assert.deepEqual(resolveLlmProviderPriority(), ['openrouter', 'groq', 'gemini', 'requesty', 'openai']);
     process.env.LLM_PRIMARY_PROVIDER = 'omniroute';
     // OmniRoute tetap dilewati total selama belum diaktifkan.
-    assert.deepEqual(resolveLlmProviderPriority(), ['groq', 'gemini', 'openrouter', 'openai']);
+    assert.deepEqual(resolveLlmProviderPriority(), ['groq', 'gemini', 'openrouter', 'requesty', 'openai']);
   });
 
   it('skips OmniRoute entirely (no fetch) when disabled, even with key+base set', async () => {
@@ -355,5 +365,143 @@ describe('per-model circuit breaker & health ordering', () => {
     assert.equal(glm?.coolingDown, true);
     assert.equal(glm?.failures, 1);
     assert.equal(JSON.stringify(statuses).includes('super-secret-key-value'), false);
+  });
+});
+
+describe('Requesty free-only provider', () => {
+  it('default base URL + hanya model free non-training; override di luar allowlist diabaikan', () => {
+    clearProviderEnv();
+    assert.equal(serverConfig.requestyBaseUrl, 'https://router.requesty.ai/v1');
+    assert.deepEqual(serverConfig.requestyModels, ['google/gemma-4-31b-it']);
+    assert.equal(hasRequestyConfig(), false);
+    // Model free training-permitted dan model berbayar tidak boleh masuk.
+    assert.deepEqual(
+      resolveRequestyModels('nvidia/nemotron-3.5-lightning-30b-a3b,openai/gpt-5'),
+      ['google/gemma-4-31b-it']
+    );
+    process.env.REQUESTY_MODELS = 'nvidia/nemotron-3-ultra-550b-a55b,google/gemma-4-31b-it';
+    assert.deepEqual(serverConfig.requestyModels, ['google/gemma-4-31b-it']);
+  });
+
+  it('tanpa REQUESTY_API_KEY nonaktif tanpa fetch, fallback lanjut ke OpenAI', async () => {
+    clearProviderEnv();
+    const direct = await callRequestyChatCompletion({
+      messages: [{ role: 'user', content: 'halo' }],
+      temperature: 0.2,
+    });
+    assert.equal(direct.ok, false);
+    assert.equal(direct.errorCode, 'NOT_CONFIGURED');
+
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    const urls: string[] = [];
+    globalThis.fetch = async (url) => {
+      urls.push(String(url));
+      return new Response(
+        JSON.stringify({ model: 'gpt-4o-mini', choices: [{ message: { content: 'dari OpenAI' } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+    const out = await generateChatCompletion({ prompt: 'Halo' });
+    assert.equal(out.routeSource, 'openai-fallback');
+    assert.deepEqual(urls, ['https://api.openai.com/v1/chat/completions']);
+  });
+
+  it('urutan fallback: OpenRouter gagal -> Requesty menjawab, OpenAI tidak disentuh', async () => {
+    clearProviderEnv();
+    process.env.OPENROUTER_API_KEY = 'test-key';
+    process.env.OPENROUTER_MODELS = 'model-x';
+    process.env.REQUESTY_API_KEY = 'test-requesty-key';
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    const urls: string[] = [];
+    const models: string[] = [];
+    globalThis.fetch = async (url, init) => {
+      urls.push(String(url));
+      models.push((JSON.parse(String((init as RequestInit).body)) as { model: string }).model);
+      if (String(url).includes('openrouter')) return new Response('down', { status: 503 });
+      return new Response(
+        JSON.stringify({ model: 'google/gemma-4-31b-it', choices: [{ message: { content: 'dari Requesty' } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+    const out = await generateChatCompletion({ prompt: 'Halo' });
+    assert.equal(out.routeSource, 'requesty');
+    assert.equal(out.text, 'dari Requesty');
+    assert.deepEqual(urls, [
+      'https://openrouter.ai/api/v1/chat/completions',
+      'https://router.requesty.ai/v1/chat/completions',
+    ]);
+    assert.deepEqual(models, ['model-x', 'google/gemma-4-31b-it']);
+  });
+
+  it('LLM_PRIMARY_PROVIDER=requesty menaikkan Requesty ke depan untuk tes live', async () => {
+    clearProviderEnv();
+    process.env.LLM_PRIMARY_PROVIDER = 'requesty';
+    assert.deepEqual(resolveLlmProviderPriority(), [
+      'requesty',
+      'groq',
+      'gemini',
+      'openrouter',
+      'openai',
+    ]);
+    process.env.REQUESTY_API_KEY = 'test-requesty-key';
+    process.env.GROQ_API_KEY = 'gsk-test';
+    const urls: string[] = [];
+    globalThis.fetch = async (url) => {
+      urls.push(String(url));
+      return new Response(
+        JSON.stringify({ model: 'google/gemma-4-31b-it', choices: [{ message: { content: 'forced' } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+    const out = await generateChatCompletion({ prompt: 'Halo' });
+    assert.equal(out.routeSource, 'requesty');
+    assert.deepEqual(urls, ['https://router.requesty.ai/v1/chat/completions']);
+  });
+
+  it('401 meng-cooldown provider Requesty 5 menit + diagnostics tanpa nilai key', async () => {
+    clearProviderEnv();
+    process.env.REQUESTY_API_KEY = 'super-secret-requesty-key';
+    let fetches = 0;
+    globalThis.fetch = async () => {
+      fetches += 1;
+      return new Response('unauthorized', { status: 401 });
+    };
+    const first = await callRequestyChatCompletion({
+      messages: [{ role: 'user', content: 'halo' }],
+      temperature: 0.2,
+    });
+    assert.equal(first.ok, false);
+    assert.equal(first.errorCode, 'HTTP_401');
+    assert.equal(getProviderCooldownRemainingMs('requesty') > 290_000, true);
+    assert.equal(getLlmDiagnostics().lastRequestyErrorCode, 'HTTP_401');
+    const second = await callRequestyChatCompletion({
+      messages: [{ role: 'user', content: 'halo lagi' }],
+      temperature: 0.2,
+    });
+    assert.equal(second.errorCode, 'COOLDOWN');
+    assert.equal(fetches, 1);
+    const health = getModelHealthStatuses().find((m) => m.provider === 'requesty');
+    assert.equal(health?.model, 'google/gemma-4-31b-it');
+    assert.equal(JSON.stringify(getModelHealthStatuses()).includes('super-secret-requesty-key'), false);
+    assert.equal(JSON.stringify(getProviderCooldowns()).includes('super-secret-requesty-key'), false);
+  });
+
+  it('stream delta lewat Requesty saat dipaksa jadi provider utama', async () => {
+    clearProviderEnv();
+    process.env.LLM_PRIMARY_PROVIDER = 'requesty';
+    process.env.REQUESTY_API_KEY = 'test-requesty-key';
+    globalThis.fetch = async (url) => {
+      assert.equal(String(url), 'https://router.requesty.ai/v1/chat/completions');
+      const body =
+        'data: {"choices":[{"delta":{"content":"Ha"}}]}\n\n' +
+        'data: {"choices":[{"delta":{"content":"lo"}}]}\n\n' +
+        'data: [DONE]\n\n';
+      return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    };
+    const deltas: string[] = [];
+    const out = await generateChatCompletionStream({ prompt: 'Halo' }, (d) => deltas.push(d));
+    assert.equal(out.routeSource, 'requesty');
+    assert.equal(out.text, 'Halo');
+    assert.deepEqual(deltas, ['Ha', 'lo']);
   });
 });
