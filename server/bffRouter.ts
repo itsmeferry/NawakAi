@@ -47,6 +47,7 @@ import {
 } from './voiceTts.ts';
 import { cleanMediaPrompt, generateOrEditImage, ImageGenerationError } from './imagePipeline.ts';
 import { listToolsWithPermission } from './toolRegistry.ts';
+import { listSkillsWithPermission } from './skillRegistry.ts';
 import { buildReadiness, getRunTelemetryAggregate, recordRunSummary } from './runTelemetry.ts';
 import { generateVideoArtifact, type VideoAspectRatio } from './videoPipeline.ts';
 import {
@@ -360,6 +361,7 @@ export function createBffRouter(): express.Router {
       cloudflareTextConfigured: hasCloudflareTextConfig(),
       cloudflareTextModels: serverConfig.cloudflareTextModels,
       tools: listToolsWithPermission(),
+      skills: listSkillsWithPermission(),
       runTelemetry: getRunTelemetryAggregate(),
       readiness: buildReadiness({
         providers: [

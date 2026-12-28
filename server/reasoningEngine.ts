@@ -22,6 +22,7 @@ import {
   type PromptTemplateRecord,
 } from './promptEngine.ts';
 import { dataStore } from './store.ts';
+import { resolveSelectedSkill } from './skillRegistry.ts';
 
 /**
  * Latensi tahap 3: planner LLM bersifat opsional (fallback heuristik selalu
@@ -349,10 +350,12 @@ export async function pickBestAutoTemplate(params: {
   const queryLower = params.prompt.trim().toLowerCase();
   // Mention @skill eksplisit = template pasti, tidak lewat skor/search:
   // searchQuery 3 kata pertama bisa tidak memuat template tujuannya.
-  const mentionTemplateSlug = /@buatprompt\b/.test(queryLower)
-    ? 'nawak-buat-prompt'
-    : /@wawancara\b/.test(queryLower)
-      ? 'nawak-karier-wawancara'
+  // Harness tahap 6: @mention skill diselesaikan lewat registry skill
+  // server; instruksi lengkap hanya dimuat untuk skill terpilih ini.
+  const selectedSkill = resolveSelectedSkill({ prompt: params.prompt });
+  const mentionTemplateSlug =
+    selectedSkill && ['skill-buat-prompt', 'skill-karier-wawancara'].includes(selectedSkill.entry.id)
+      ? selectedSkill.entry.templateSlug
       : null;
   if (mentionTemplateSlug) {
     const exact = CURATED_SEED_TEMPLATES.find((t) => t.slug === mentionTemplateSlug);

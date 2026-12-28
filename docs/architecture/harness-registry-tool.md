@@ -1,4 +1,4 @@
-# Harness NawakAi — Registry Tool, Loop Tool Tier 3, Compaction Konteks, Permission per Tool (Tahap 1–4)
+# Harness NawakAi — Registry Tool, Loop Tool Tier 3, Compaction Konteks, Permission per Tool, Telemetry, Skill Registry (Tahap 1–6)
 
 BFF NawakAi adalah harness-nya NawakAgent: model LLM adalah otaknya,
 sedangkan BFF menyediakan routing provider, konteks, memory opt-in,
@@ -150,8 +150,33 @@ provider. Batasnya: agregat dibaca dari ring buffer in-memory hari
 berjalan (hilang saat restart, data persistennya di Supabase), dan
 token kebanyakan masih estimasi sampai provider melaporkannya.
 
-## Yang belum (tahap berikutnya)
-- **Tahap 6:** skill/@mention masuk registry yang sama sebagai tool.
+## Tahap 6 — skill masuk registry (harness selesai 6/6)
+
+`server/skillRegistry.ts` mendaftarkan 16 skill katalog bawaan di
+registry yang sama dengan tool: id, label dan deskripsi Bahasa
+Indonesia, surface, intent, mode bawaan, slug template, token
+@mention bila ada, scope, kuota chat 1, status aktif, dan permission
+default ask (tamu ditolak; hub eksternal hanya melihat subset yang
+diizinkan scope tenant-nya). Metadata ringkas selalu terlihat —
+diagnostics terproteksi memuat field `skills` beserta permission
+efektifnya, hub capabilities memuat field aditif `skill_registry`
+subset saja — tetapi instruksi lengkap skill hanya dimuat dari
+template prompt saat skill dipilih eksplisit lewat @mention atau
+skill aktif, bukan semua skill di setiap prompt. @BuatPrompt dan
+@Wawancara tetap bekerja persis seperti sebelumnya, kini
+diselesaikan lewat registry ini. Skill kustom pengguna masuk bentuk
+registry yang sama dengan sanitasi: id/handle tidak bisa menimpa
+skill bawaan, instruksi dibatasi, scope dikunci chat dan permission
+ask sehingga tidak bisa membuka tool berdampak tanpa permission.
+
+Dengan tahap ini harness NawakAi selesai 6/6: registry tool, loop
+tool Tier 3, compaction konteks, permission per tool, ringkasan run
+persisten + cost accounting, dan skill registry. Batas jujur yang
+tersisa: executor gambar/dokumen/TTS/skill-mention masih jalur lama
+di luar registry, UI approval klien belum ada, model Tier 3 baru
+ditawari tool riset (belum memilih skill sendiri), dan katalog
+klien web masih salinan metadata yang harus disinkronkan manual
+bila skill berubah.
 
 Yang sengaja tidak dibangun: tool shell/file lokal, swarm
 multi-agent, plugin eksternal, dan MCP bebas — tidak relevan dan
