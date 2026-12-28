@@ -1,25 +1,25 @@
-<svg viewBox="0 0 880 162" xmlns="http://www.w3.org/2000/svg">
-  <rect x="0" y="0" width="280" height="162" rx="18" fill="#1E0C12" />
-  <rect x="22" y="22" width="38" height="38" rx="12" fill="#6E0F22" />
+<svg viewBox="0 0 880 162" width="880" height="162" xmlns="http://www.w3.org/2000/svg">
+  <rect x="0" y="0" width="280" height="162" rx="18" fill="#6E0F22" />
+  <rect x="22" y="22" width="38" height="38" rx="12" fill="#3A0712" />
   <text x="41" y="46" text-anchor="middle" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="15" font-weight="800" fill="#FFFFFF">01</text>
   <text x="22" y="84" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="800" fill="#FFFFFF">Teman</text>
-  <text x="22" y="106" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12.5" fill="#E69AA7" font-weight="600">Hadir Membantu</text>
-  <text x="22" y="128" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#CDBEC3">Akrab dan siap diajak bicara</text>
-  <text x="22" y="145" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#CDBEC3">tanpa istilah teknis rumit.</text>
+  <text x="22" y="106" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12.5" fill="#FFB2BE" font-weight="600">Hadir Membantu</text>
+  <text x="22" y="128" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#F4CCD4">Akrab dan siap diajak bicara</text>
+  <text x="22" y="145" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#F4CCD4">tanpa istilah teknis rumit.</text>
 
-  <rect x="300" y="0" width="280" height="162" rx="18" fill="#1E0C12" />
-  <rect x="322" y="22" width="38" height="38" rx="12" fill="#6E0F22" />
+  <rect x="300" y="0" width="280" height="162" rx="18" fill="#6E0F22" />
+  <rect x="322" y="22" width="38" height="38" rx="12" fill="#3A0712" />
   <text x="341" y="46" text-anchor="middle" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="15" font-weight="800" fill="#FFFFFF">02</text>
   <text x="322" y="84" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="800" fill="#FFFFFF">Partner</text>
-  <text x="322" y="106" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12.5" fill="#E69AA7" font-weight="600">Bekerja Bersama</text>
-  <text x="322" y="128" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#CDBEC3">Menemani dari tujuan, langkah,</text>
-  <text x="322" y="145" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#CDBEC3">eksekusi, hingga cek hasil.</text>
+  <text x="322" y="106" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12.5" fill="#FFB2BE" font-weight="600">Bekerja Bersama</text>
+  <text x="322" y="128" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#F4CCD4">Menemani dari tujuan, langkah,</text>
+  <text x="322" y="145" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#F4CCD4">eksekusi, hingga cek hasil.</text>
 
-  <rect x="600" y="0" width="280" height="162" rx="18" fill="#1E0C12" />
-  <rect x="622" y="22" width="38" height="38" rx="12" fill="#6E0F22" />
+  <rect x="600" y="0" width="280" height="162" rx="18" fill="#6E0F22" />
+  <rect x="622" y="22" width="38" height="38" rx="12" fill="#3A0712" />
   <text x="641" y="46" text-anchor="middle" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="15" font-weight="800" fill="#FFFFFF">03</text>
   <text x="622" y="84" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="800" fill="#FFFFFF">Dekat</text>
-  <text x="622" y="106" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12.5" fill="#E69AA7" font-weight="600">Dengan Manusia</text>
-  <text x="622" y="128" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#CDBEC3">Berakar dari Boso Walikan Malang,</text>
-  <text x="622" y="145" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#CDBEC3">teknologi yang membumi.</text>
+  <text x="622" y="106" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12.5" fill="#FFB2BE" font-weight="600">Dengan Manusia</text>
+  <text x="622" y="128" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#F4CCD4">Berakar dari Boso Walikan Malang,</text>
+  <text x="622" y="145" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12" fill="#F4CCD4">teknologi yang membumi.</text>
 </svg>
