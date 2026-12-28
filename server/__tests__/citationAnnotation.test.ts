@@ -83,3 +83,52 @@ describe('penandaan sitasi deterministik', () => {
     assert.match(qa.output, /\[1\]/);
   });
 });
+
+describe('klaim angka hitungan', () => {
+  it('klaim hitungan berpenanda sumber asal valid lolos QA', () => {
+    const qa = verifyOutput({
+      output:
+        'Harga emas Rp2.160.694 per gram [1]. Setara sekitar Rp67.205.157 per ons (hasil hitungan dari harga per gram [1]).',
+      intent: 'research',
+      citations,
+    });
+    assert.equal(qa.approved, true);
+    assert.equal(qa.issues.some((i) => i.code === 'research_claims_unsupported'), false);
+  });
+
+  it('klaim hitungan dengan penanda tidak valid tetap error', () => {
+    const qa = verifyOutput({
+      output:
+        'Harga emas Rp2.160.694 per gram [1]. Setara sekitar Rp67.205.157 per ons (hasil hitungan dari harga per gram [9]).',
+      intent: 'research',
+      citations,
+    });
+    assert.equal(qa.approved, false);
+    assert.equal(qa.issues.some((i) => i.code === 'research_citation_marker_invalid'), true);
+  });
+
+  it('angka bebas dan frasa hitungan tanpa penanda tetap error', () => {
+    const qa = verifyOutput({
+      output:
+        'Harga emas Rp2.160.694 per gram [1]. Kenaikannya 7,5% dalam sepekan. Setara sekitar Rp67.205.157 per ons hasil hitungan dari harga per gram.',
+      intent: 'research',
+      citations,
+    });
+    assert.equal(qa.approved, false);
+    const issue = qa.issues.find((i) => i.code === 'research_claims_unsupported');
+    assert.ok(issue);
+    assert.equal(issue.claims?.length, 2);
+  });
+
+  it('instruksi perbaikan memuat pilihan hitungan atau hapus', () => {
+    const qa = verifyOutput({
+      output: 'Harga emas Rp2.160.694 per gram [1]. Kenaikannya 7,5% dalam sepekan.',
+      intent: 'research',
+      citations,
+    });
+    const instruction = buildCitationRepairInstruction(qa.issues);
+    assert.match(instruction, /hasil hitungan dari harga per ons \[1\]/);
+    assert.match(instruction, /hapus angka\/tanggal itu/);
+    assert.match(instruction, /menambah angka baru/);
+  });
+});
