@@ -156,8 +156,12 @@ aplikasi — hanya query, karena query dikirim ke penyedia pencarian:
   `surface: "research"`, `charged: 5`.
 - Sitasi bersifat traceability: `verified: true` berarti URL benar-benar
   berasal dari hasil pencarian, bukan jaminan kebenaran isi. Jalur
-  pencarian: Gemini Google Search grounding, lalu Bing RSS Indonesia;
-  jalur Bing RSS tidak resmi dan bisa berubah/diblokir.
+  pencarian: Tavily Search API (bila `TAVILY_API_KEY` terisi di
+  server; free tier Researcher 1.000 kredit/bulan, search basic
+  1 kredit), lalu Gemini Google Search grounding, lalu Bing RSS
+  Indonesia; jalur Bing RSS tidak resmi dan bisa berubah/diblokir.
+  Tanpa `TAVILY_API_KEY` jalur Tavily dilewati dan perilaku sama
+  seperti sebelumnya.
 - Sitasi wajib relevan dengan query: token kunci query (frasa perintah
   dan stopword dibuang) harus muncul di judul/snippet/URL sitasi.
   Hasil provider tanpa sitasi, sitasi tak relevan, template lokal,
