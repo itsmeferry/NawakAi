@@ -7,18 +7,31 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-v0.12.2-stable-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.12.2-stable" />
+  <img src="https://img.shields.io/badge/VERSION-v0.13.0-rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.0-rc" />
   <img src="https://img.shields.io/badge/FORMAT-RIWAYAT%20RILIS-6E0F22?style=for-the-badge&labelColor=231B1F" alt="Riwayat Rilis" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-5A1222?style=for-the-badge&labelColor=231B1F" alt="Android and Web PWA" />
 </p>
 
 <p align="center">
   <a href="README.md"><img src="docs/branding/readme/nav-cl-readme.svg" alt="README.md" height="30" /></a>
-  <a href="#0122-stable--2026-12-27-build-140"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.12.2-stable)" height="30" /></a>
+  <a href="#0130-rc--2026-12-28-build-141"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.13.0-rc)" height="30" /></a>
   <a href="#versi-lawas"><img src="docs/branding/readme/nav-cl-legacy.svg" alt="Versi Lawas" height="30" /></a>
 </p>
 
 ---
+
+## [0.13.0-rc] · 2026-12-28 (Build 141)
+
+### NawakVoice siklus 0.13 tahap 1–6
+- **Latensi terukur**: waktu token pertama, suara pertama, dan total sesi NawakVoice kini tercatat di server (tanpa isi percakapan), termasuk penanda cold start dan sumber suara (cache/ElevenLabs/suara perangkat).
+- **Cold start lebih ringan**: sapaan yang sudah tersimpan dihangatkan saat server bangun, endpoint warmup ringan, dan jalur suara mengulang sekali saat gateway 502/503 — sapaan pertama setelah lama idle terasa lebih cepat.
+- **Azure resmi tidak dipakai**: kode dan janji fallback Azure dihapus; jalur suara resmi cache → ElevenLabs (Nadia/Arga/Sena) → suara perangkat.
+- **Approval otomatis tanpa UI tambahan**: tool yang aman (gambar, dokumen, suara, skill) untuk user terdaftar berjalan otomatis tanpa ditanya dan tanpa tampilan baru; video tetap ditolak jujur sebagai blueprint, tamu dan aplikasi hub tetap dibatasi server.
+- **Audio-device routing + echo guard**: suara NawakVoice mengikuti Bluetooth/headset/speaker dan berpindah otomatis saat perangkat dicabut/dipasang di tengah sesi; suara TTS sendiri tidak lagi memicu interupsi palsu (barge-in tetap bisa menyela).
+- **Subtitle sinkron audio nyata**: subtitle berganti mengikuti potongan suara yang benar-benar diputar di atas mata, tempo karaoke mengikuti kecepatan bicara pilihanmu, tanpa kedip/lompat.
+
+### Hub NawakAi
+- **Fase 4 sapaan suara**: sapaan aplikasi klien hub kini memakai suara master NawakAi (Nadia/Arga/Sena bergantian) lewat endpoint TTS greetings.
 
 ## [0.12.2-stable] · 2026-12-27 (Build 140)
 
