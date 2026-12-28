@@ -34,6 +34,17 @@ import {
   type HubDocumentRunner,
 } from './documents.ts';
 import {
+  buildHubGreetingText,
+  HUB_GREETING_CONTEXTS,
+  HUB_GREETING_MAX_TEXT,
+  HUB_TTS_VOICES,
+  parseHubTtsRequest,
+  peekHubTtsCache,
+  runHubTts,
+  type HubTtsResult,
+  type HubTtsRunner,
+} from './tts.ts';
+import {
   createSupabaseHubStore,
   HubRateLimiter,
   hubQuotaDay,
@@ -42,6 +53,7 @@ import {
   HUB_RATE_LIMITS,
   HUB_RESEARCH_CHARGE,
   HUB_SELECTED_RECORDS_CHARGE,
+  HUB_TTS_GENERATE_CHARGE,
   secondsUntilQuotaReset,
   type HubStore,
   type HubUsageSnapshot,
@@ -64,6 +76,8 @@ export interface HubRouterDeps {
   runner?: HubChatRunner;
   researchRunner?: HubResearchRunner;
   documentRunner?: HubDocumentRunner;
+  ttsRunner?: HubTtsRunner;
+  ttsPeek?: typeof peekHubTtsCache;
   rateLimiter?: HubRateLimiter;
   now?: () => number;
   logger?: (line: string) => void;
@@ -91,6 +105,8 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
   const runner = deps.runner ?? runHubChat;
   const researchRunner = deps.researchRunner ?? runHubResearch;
   const documentRunner = deps.documentRunner ?? runHubDocumentExtract;
+  const ttsRunner = deps.ttsRunner ?? runHubTts;
+  const ttsPeek = deps.ttsPeek ?? peekHubTtsCache;
   const rateLimiter = deps.rateLimiter ?? new HubRateLimiter();
   const now = deps.now ?? Date.now;
   const logger = deps.logger ?? ((line: string) => console.log(line));
@@ -266,6 +282,18 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
             granted: credential.scopes.includes('documents'),
           },
         ],
+        // Fase 4: sapaan suara hub (aditif).
+        tts: {
+          endpoint: '/hub/v1/tts',
+          mode: 'greeting',
+          voices: [...HUB_TTS_VOICES],
+          contexts: [...HUB_GREETING_CONTEXTS],
+          granted: credential.scopes.includes('tts'),
+          generate_charge: HUB_TTS_GENERATE_CHARGE,
+          cache_hit_charge: 0,
+          max_text_chars: HUB_GREETING_MAX_TEXT,
+          response: 'audio/mpeg',
+        },
         // Inventaris tool registry satu pintu (aditif; kontrak lama utuh).
         tools: listToolsWithPermission({ surface: 'hub', tenantId: credential.tenant_id }).map(
           ({ id, label, status, readOnly, requiresApproval, scopes, permission }) => ({
@@ -292,6 +320,10 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
           document_extract_charge: HUB_DOCUMENT_EXTRACT_CHARGE,
           document_extract_quota_pool: 'shared',
           document_extract_max_image_bytes: HUB_DOCUMENT_MAX_IMAGE_BYTES,
+          tts_generate_charge: HUB_TTS_GENERATE_CHARGE,
+          tts_cache_hit_charge: 0,
+          tts_quota_pool: 'shared',
+          tts_max_text_chars: HUB_GREETING_MAX_TEXT,
           tenant_per_minute: HUB_RATE_LIMITS.tenantPerMinute,
           user_per_minute: HUB_RATE_LIMITS.userPerMinute,
           max_concurrent_streams_per_tenant: HUB_RATE_LIMITS.maxConcurrentStreamsPerTenant,
@@ -856,7 +888,132 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
     }
   };
   router.post('/images/generate', reserved('image'));
-  router.post('/tts', reserved('tts'));
+  // Fase 4: sapaan suara hub. Respons audio biner MP3 (efisien, tanpa
+  // base64); teks sapaan yang persis dibacakan ada di header
+  // X-Nawak-Greeting-Text (URI-encoded) untuk subtitle klien. Cache
+  // hit charge 0, generate baru charge 1, gagal tanpa charge dan
+  // klien memakai sapaan statis. Audio/nama tidak disimpan sebagai
+  // respons idempotency; replay alami lewat cache teks+suara.
+  router.post('/tts', async (req, res) => {
+    const requestId = requestIdOf(req);
+    const startedAt = now();
+    try {
+      const credential = await authenticate(req, 'tts');
+      const idempotencyKey = String(req.headers['idempotency-key'] ?? '').trim();
+      if (!idempotencyKey || idempotencyKey.length > 128) {
+        throw new HubError(422, 'VALIDATION_ERROR', 'Header Idempotency-Key wajib ada.');
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawBodyOf(req).toString('utf8') || '{}');
+      } catch {
+        throw new HubError(422, 'VALIDATION_ERROR', 'Body bukan JSON yang valid.');
+      }
+      const request = parseHubTtsRequest(parsed);
+      requireTenantMatch(credential, request.app_id, request.tenant_id);
+      const userHash = hashHubUserId(request.app_id, request.tenant_id, request.user.id);
+      rateLimiter.check(`${request.app_id}:${request.tenant_id}`, userHash, now());
+      const greeting = buildHubGreetingText(request, now(), config.quotaTimezone);
+      const day = hubQuotaDay(now(), config.quotaTimezone);
+
+      let result: HubTtsResult | null = await ttsPeek({
+        request,
+        text: greeting.text,
+        style: greeting.style,
+      });
+      let charged = 0;
+      let quota: HubUsageSnapshot | null = null;
+      if (!result) {
+        const usage = await store.getUsage({
+          day,
+          appId: request.app_id,
+          tenantId: request.tenant_id,
+          userHash,
+        });
+        if (
+          usage.app_day_remaining < HUB_TTS_GENERATE_CHARGE ||
+          usage.tenant_day_remaining < HUB_TTS_GENERATE_CHARGE ||
+          (usage.user_day_remaining ?? 0) < HUB_TTS_GENERATE_CHARGE
+        ) {
+          throw new HubError(
+            429,
+            'QUOTA_EXCEEDED',
+            'Kuota hub hari ini tidak cukup untuk sapaan suara baru (butuh 1); pakai sapaan statis.',
+            secondsUntilQuotaReset(now(), config.quotaTimezone)
+          );
+        }
+        result = await ttsRunner({
+          request,
+          text: greeting.text,
+          style: greeting.style,
+          userHash,
+        });
+        if (result.cache === 'generated') {
+          const chargeResult = await store.charge({
+            day,
+            appId: request.app_id,
+            tenantId: request.tenant_id,
+            userHash,
+            surface: 'tts',
+            charge: HUB_TTS_GENERATE_CHARGE,
+          });
+          if (!chargeResult.ok) {
+            throw new HubError(
+              429,
+              'QUOTA_EXCEEDED',
+              'Kuota hub hari ini tidak cukup untuk sapaan suara baru (butuh 1); pakai sapaan statis.',
+              secondsUntilQuotaReset(now(), config.quotaTimezone)
+            );
+          }
+          charged = HUB_TTS_GENERATE_CHARGE;
+          quota = chargeResult.usage;
+        }
+      }
+      if (!quota) {
+        quota = await store.getUsage({
+          day,
+          appId: request.app_id,
+          tenantId: request.tenant_id,
+          userHash,
+        });
+      }
+      logHub({
+        request_id: requestId,
+        app_id: request.app_id,
+        tenant_id: request.tenant_id,
+        user_hash: userHash,
+        surface: 'tts',
+        voice: result.voice,
+        cache: result.cache,
+        charge: charged,
+        latency_ms: Math.max(0, now() - startedAt),
+      });
+      res.status(200);
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Content-Length', String(result.audio.length));
+      res.setHeader('Cache-Control', 'private, max-age=86400');
+      res.setHeader('X-Request-Id', requestId);
+      res.setHeader('X-Nawak-Voice', result.voice);
+      res.setHeader('X-Nawak-Style', result.style);
+      res.setHeader('X-Nawak-Period', greeting.period);
+      res.setHeader('X-Nawak-Cache', result.cache);
+      res.setHeader('X-Nawak-Charged', String(charged));
+      res.setHeader('X-Nawak-Text-Hash', result.textHash);
+      res.setHeader('X-Nawak-Greeting-Text', encodeURIComponent(result.spokenText));
+      res.setHeader('X-Nawak-Quota-App-Remaining', String(quota.app_day_remaining));
+      res.setHeader('X-Nawak-Quota-Tenant-Remaining', String(quota.tenant_day_remaining));
+      res.setHeader('X-Nawak-Quota-User-Remaining', String(quota.user_day_remaining ?? ''));
+      res.end(result.audio);
+    } catch (err) {
+      logHub({
+        request_id: requestId,
+        surface: 'tts',
+        latency_ms: Math.max(0, now() - startedAt),
+        error: err instanceof HubError ? err.code : 'PROVIDER_UNAVAILABLE',
+      });
+      sendError(res, err, requestId);
+    }
+  });
   router.post('/documents/generate', reserved('documents'));
   router.post('/agent/tasks', reserved('agent'));
   router.get('/agent/tasks/:id', reserved('agent'));

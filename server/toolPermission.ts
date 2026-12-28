@@ -116,6 +116,21 @@ export const DEFAULT_TOOL_PERMISSION_RULES: ToolPermissionRule[] = [
       reason: 'Usulan aksi hub wajib persetujuan pengguna di aplikasi pemanggil sebelum dieksekusi.',
     })
   ),
+  // Pengecualian sempit fase 4: sapaan suara hub (greeting terstruktur,
+  // scope tts, charge cache-aware) boleh dari hub; TTS teks bebas dan
+  // tool berdampak lain tetap deny dari hub di atas.
+  {
+    action: 'suara-tts',
+    resource: { surface: 'hub' },
+    effect: 'allow',
+    reason: 'Sapaan suara hub terstruktur dengan scope tts; bukan TTS teks bebas.',
+  },
+  {
+    action: 'suara-tts',
+    resource: { role: 'guest' },
+    effect: 'deny',
+    reason: 'Sapaan suara hub tidak tersedia untuk tamu.',
+  },
   ...HUB_ACTION_TOOLS.map(
     (action): ToolPermissionRule => ({
       action,

@@ -232,17 +232,17 @@ const TOOLS: ToolEntry[] = [
     id: 'suara-tts',
     label: 'Suara (TTS)',
     description:
-      'Mengubah teks menjadi suara NawakVoice lewat pipeline TTS yang sudah ada. Terdaftar sebagai inventaris; executor registry belum disambungkan.',
+      'Sapaan suara hub terstruktur (jam/nama/tenant/konteks) lewat pipeline TTS existing; cache hit tanpa charge, generate baru 1 unit. TTS teks bebas dari hub belum dibuka.',
     status: 'terdaftar',
     readOnly: false,
     requiresApproval: false,
     scopes: ['tts'],
     quotaKind: null,
-    quotaCost: 0,
+    quotaCost: 1,
     inputSchema: {
       type: 'object',
       properties: {
-        text: { type: 'string', description: 'Teks yang akan dibacakan.', minLength: 1, maxLength: 2000 },
+        text: { type: 'string', description: 'Teks sapaan hasil susunan server (maksimal 240 karakter).', minLength: 1, maxLength: 240 },
         voice: { type: 'string', description: 'Nama suara NawakVoice.', enum: ['nadia', 'arga', 'sena'] },
       },
       required: ['text'],

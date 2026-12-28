@@ -30,7 +30,7 @@ pengerasan hub tidak mengubah perilaku aplikasi utama.
 | POST | `/hub/v1/chat/stream` | `chat:stream` | Hidup (SSE) |
 | POST | `/hub/v1/research` | `research` | Hidup (SSE, fase 1b) |
 | POST | `/hub/v1/images/generate` | `image` | `501 FEATURE_NOT_ENABLED` |
-| POST | `/hub/v1/tts` | `tts` | `501 FEATURE_NOT_ENABLED` |
+| POST | `/hub/v1/tts` | `tts` | Hidup (fase 4, sapaan suara) |
 | POST | `/hub/v1/documents/extract` | `documents` | Hidup (fase 3b, charge 3) |
 | POST | `/hub/v1/documents/generate` | `documents` | `501 FEATURE_NOT_ENABLED` |
 | POST | `/hub/v1/agent/tasks` | `agent` | `501 FEATURE_NOT_ENABLED` |
@@ -57,7 +57,7 @@ Setiap request selain health membawa header:
 - `X-Nawak-Nonce`: unik per request (UUID disarankan)
 - `X-Nawak-Signature`: hex `HMAC-SHA256(secret, timestamp + "." + nonce + "." + sha256(body))`
   dengan body mentah persis seperti dikirim (body kosong untuk GET)
-- `Idempotency-Key`: wajib untuk POST berbiaya (`/chat`, `/chat/stream`, `/research`, `/documents/extract`)
+- `Idempotency-Key`: wajib untuk POST berbiaya (`/chat`, `/chat/stream`, `/research`, `/documents/extract`, `/tts`)
 - `X-Request-Id`: opsional
 
 Server menolak timestamp di luar toleransi
@@ -282,6 +282,60 @@ tetap 64 KB):
   kode ter-deploy dan aplikasi pemanggil siap. Tidak ada secret
   baru. `capabilities` mengumumkan surface `documents`, aksi
   `record_cash_tx`, dan `limits.document_extract_charge: 3`.
+
+## Sapaan suara (fase 4)
+
+`POST /hub/v1/tts` khusus greeting terstruktur, bukan TTS teks bebas
+(field `text` ditolak `422`). Scope kredensial wajib `tts`; tanpa
+scope itu request ditolak `403 SCOPE_NOT_GRANTED` sebelum penyedia
+suara berjalan. Master menyusun teks sapaan deterministik dari
+jam (Asia/Jakarta bila `period` tidak dikirim), nama, label tenant,
+dan konteks, sehingga teks dan audio selalu cocok:
+
+```json
+{
+  "app_id": "wargakita",
+  "tenant_id": "rt17",
+  "user": {"id": "user-123", "role": "pak_rt"},
+  "voice": "nadia",
+  "greeting": {
+    "period": "pagi",
+    "display_name": "Pak Ferry",
+    "tenant_label": "RT 17",
+    "context": "umum"
+  }
+}
+```
+
+- `voice` wajib `nadia|arga|sena` (satu suara penuh per sapaan;
+  rotasi Nadia → Arga → Sena diingat aplikasi pemanggil per
+  pengguna/perangkat). `greeting.context` salah satu
+  `umum|agenda|kas|warga`. Nama maksimal 40 dan label tenant
+  maksimal 30 karakter, hanya huruf/angka pendek/spasi/titik/
+  apostrof/hubung; URL dan nomor panjang ditolak. Teks sapaan hasil
+  susunan maksimal 240 karakter, gaya malam otomatis saat period
+  malam.
+- Respons sukses audio biner `audio/mpeg` (tanpa base64). Header:
+  `X-Nawak-Voice`, `X-Nawak-Style`, `X-Nawak-Period`,
+  `X-Nawak-Cache` (`memory|supabase|generated`), `X-Nawak-Charged`,
+  `X-Nawak-Text-Hash`, `X-Nawak-Greeting-Text` (URI-encoded, teks
+  persis yang dibacakan untuk subtitle), dan sisa kuota
+  `X-Nawak-Quota-*-Remaining`.
+- Cache teks+suara existing dipakai: cache hit charge **0**,
+  generate baru charge **1** dari kolam gabungan 400/200/50, gagal
+  penyedia `502 PROVIDER_UNAVAILABLE` tanpa charge. Sisa kuota di
+  bawah 1 pada cache miss ditolak `429 QUOTA_EXCEEDED` sebelum
+  penyedia berjalan. Pada semua kegagalan aplikasi pemanggil memakai
+  sapaan statis lokalnya.
+- Nama/isi sapaan tidak disimpan master sebagai respons idempotency
+  atau log; yang tersimpan hanya cache audio pipeline TTS existing
+  dengan kunci hash teks+suara. Replay alami lewat cache itu.
+- Aktivasi: pemilik server menambahkan `"tts"` ke `scopes` kedua
+  kredensial tenant di `HUB_CREDENTIALS_JSON` Render setelah kode
+  ter-deploy dan aplikasi pemanggil siap. Tidak ada secret baru.
+  `capabilities` mengumumkan surface `tts`, blok `tts`, dan
+  `limits.tts_generate_charge: 1` + `limits.tts_cache_hit_charge: 0`.
+
 
 ## Research (fase 1b)
 

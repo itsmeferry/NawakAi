@@ -123,10 +123,10 @@ test('hub auth: tenant mismatch dan scope di luar kredensial ditolak', async () 
 
 test('hub reservasi: scope diberikan tetapi permukaan belum aktif = 501', async () => {
   const config = hubTestConfig();
-  config.credentials[0].scopes = ['chat', 'chat:stream', 'tts', 'agent'];
+  config.credentials[0].scopes = ['chat', 'chat:stream', 'agent'];
   const srv = await startHubTestServer({ config });
   try {
-    for (const path of ['/tts', '/agent/tasks']) {
+    for (const path of ['/agent/tasks']) {
       const res = await fetch(`${srv.base}${path}`, {
         method: 'POST',
         headers: signedHeaders('{}'),

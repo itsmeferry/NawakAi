@@ -127,10 +127,41 @@ paths:
         '501': { $ref: '#/components/responses/HubError' }
   /tts:
     post:
-      summary: Suara TTS (direservasi, belum aktif)
+      summary: Sapaan suara greeting terstruktur (scope tts, cache hit charge 0, generate charge 1)
+      description: >
+        Khusus greeting terstruktur jam/nama/tenant/konteks, bukan TTS
+        teks bebas. Satu suara penuh nadia/arga/sena per sapaan, teks
+        hasil susunan server maksimal 240 karakter. Respons audio
+        biner audio/mpeg; header X-Nawak-Greeting-Text (URI-encoded)
+        membawa teks persis yang dibacakan, X-Nawak-Cache dan
+        X-Nawak-Charged menunjukkan cache/charge. Gagal penyedia 502
+        tanpa charge; pemanggil memakai sapaan statis lokal.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HubTtsRequest' }
       responses:
+        '200':
+          description: Audio sapaan MP3
+          headers:
+            X-Nawak-Voice: { schema: { type: string, enum: [nadia, arga, sena] } }
+            X-Nawak-Cache: { schema: { type: string, enum: [memory, supabase, generated] } }
+            X-Nawak-Charged: { schema: { type: integer, enum: [0, 1] } }
+            X-Nawak-Text-Hash: { schema: { type: string } }
+            X-Nawak-Greeting-Text: { schema: { type: string } }
+          content:
+            audio/mpeg:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/HubError' }
         '403': { $ref: '#/components/responses/HubError' }
+        '409': { $ref: '#/components/responses/HubError' }
+        '422': { $ref: '#/components/responses/HubError' }
+        '429': { $ref: '#/components/responses/HubError' }
         '501': { $ref: '#/components/responses/HubError' }
+        '502': { $ref: '#/components/responses/HubError' }
   /documents/extract:
     post:
       summary: Ekstraksi foto nota menjadi usulan record_cash_tx (scope documents, charge 3)
@@ -348,6 +379,28 @@ components:
                 app_day_remaining: { type: integer }
                 tenant_day_remaining: { type: integer }
                 user_day_remaining: { type: integer, nullable: true }
+    HubTtsRequest:
+      type: object
+      additionalProperties: false
+      required: [app_id, tenant_id, user, voice, greeting]
+      properties:
+        app_id: { type: string }
+        tenant_id: { type: string }
+        user:
+          type: object
+          required: [id]
+          properties:
+            id: { type: string, maxLength: 128 }
+            role: { type: string, maxLength: 40 }
+        voice: { type: string, enum: [nadia, arga, sena] }
+        greeting:
+          type: object
+          additionalProperties: false
+          properties:
+            period: { type: string, enum: [pagi, siang, sore, malam] }
+            display_name: { type: string, maxLength: 40 }
+            tenant_label: { type: string, maxLength: 30 }
+            context: { type: string, enum: [umum, agenda, kas, warga], default: umum }
     HubDocumentExtractRequest:
       type: object
       required: [app_id, tenant_id, user, document]
