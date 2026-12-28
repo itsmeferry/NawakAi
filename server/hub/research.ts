@@ -6,7 +6,7 @@
 // charge agar aplikasi pemanggil tidak membayar jawaban generik.
 
 import { runMultiAgentOrchestrator } from '../orchestrator.ts';
-import { countRelevantCitations } from '../webSearch.ts';
+import { countRelevantCitations, jakartaTodayLabel } from '../webSearch.ts';
 import type { HubSkill } from './registry.ts';
 import { HubError, type HubResearchRequest } from './schemas.ts';
 
@@ -65,7 +65,9 @@ export const runHubResearch: HubResearchRunner = async ({ request, userHash }) =
   try {
     result = await runMultiAgentOrchestrator({
       userId: `hub:${userHash}`,
-      prompt: `${request.query}${localeBlock}`,
+      prompt:
+        `${request.query}${localeBlock}` +
+        `\nTanggal hari ini: ${jakartaTodayLabel()} (Asia/Jakarta); frasa waktu relatif seperti bulan depan dihitung dari tanggal ini.`,
       requestedMode: 'research',
       // Satu loop saja: loop QA tidak boleh mengulang riset penuh
       // dan membakar kuota penyedia berkali-kali untuk satu charge.

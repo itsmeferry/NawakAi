@@ -35,6 +35,7 @@ async function withProviders<T>(
   delete process.env.OPENAI_API_KEY;
   delete process.env.OPENROUTER_API_KEY;
   delete process.env.GROQ_API_KEY;
+  delete process.env.JINA_API_KEY;
   if (opts.tavilyKey) process.env.TAVILY_API_KEY = opts.tavilyKey;
   else delete process.env.TAVILY_API_KEY;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
