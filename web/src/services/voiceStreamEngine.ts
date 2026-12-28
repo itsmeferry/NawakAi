@@ -801,7 +801,9 @@ export function nextVoiceProviderMode(
 ): { mode: VoiceProviderMode; switched: boolean } {
   if (current === 'device') return { mode: 'device', switched: false };
   if (generatedOk) return { mode: 'generated', switched: false };
-  return { mode: 'device', switched: current === 'generated' };
+  // Kegagalan pertama dari undecided juga perpindahan nyata ke suara
+  // perangkat: wajib diumumkan, bukan senyap.
+  return { mode: 'device', switched: true };
 }
 
 export function shouldUseGeneratedVoice(mode: VoiceProviderMode): boolean {
@@ -828,7 +830,8 @@ export class VoiceSpeechQueue {
   private generatedDisabled = false;
   private sessionLocked = false;
   private providerMode: VoiceProviderMode = 'undecided';
-  private onProviderSwitchCb?: (mode: VoiceProviderMode) => void;
+  private onProviderSwitchCb?: (mode: VoiceProviderMode, reason?: 'quota' | 'unavailable') => void;
+  private lastGeneratedErrorCode = '';
   private currentAudio: HTMLAudioElement | null = null;
   private prefetched = new Map<string, Promise<Blob | null>>();
   private onStartCb?: () => void;
@@ -844,7 +847,7 @@ export class VoiceSpeechQueue {
     characterVoice?: 'nadia' | 'arga' | 'sena';
     characterStyle?: 'santai' | 'fokus' | 'malam';
     playbackRate?: number;
-    onProviderSwitch?: (mode: VoiceProviderMode) => void;
+    onProviderSwitch?: (mode: VoiceProviderMode, reason?: 'quota' | 'unavailable') => void;
     /** Kunci identitas sesi ini sesudah configure (awal interview). */
     lockSession?: boolean;
     onStart?: () => void;
@@ -895,10 +898,12 @@ export class VoiceSpeechQueue {
     // suara perangkat selamanya; di luar sesi terkunci provider juga
     // diputuskan ulang per giliran, bukan mati permanen sekali gagal.
     this.prefetched.clear();
-    if (!this.sessionLocked) {
-      this.generatedDisabled = false;
-      this.providerMode = 'undecided';
-    }
+    // Coba lagi per giliran, termasuk sesi interview terkunci:
+    // kegagalan kuota/gateway satu giliran tidak mengunci suara
+    // perangkat selamanya. Identitas suara sesi tetap terkunci.
+    this.generatedDisabled = false;
+    this.providerMode = 'undecided';
+    this.lastGeneratedErrorCode = '';
   }
 
   enqueue(chunk: string) {
@@ -964,8 +969,9 @@ export class VoiceSpeechQueue {
           });
           void putCachedVoiceAudio(key, blob);
           return blob;
-        } catch {
+        } catch (err) {
           if (signal.aborted) return null;
+          this.lastGeneratedErrorCode = err instanceof Error ? err.name : '';
         }
       }
       return null;
@@ -1031,7 +1037,12 @@ export class VoiceSpeechQueue {
         {
           const next = nextVoiceProviderMode(this.providerMode, Boolean(blob));
           this.providerMode = next.mode;
-          if (next.switched) this.onProviderSwitchCb?.(next.mode);
+          if (next.switched) {
+            this.onProviderSwitchCb?.(
+              next.mode,
+              /QUOTA/.test(this.lastGeneratedErrorCode) ? 'quota' : 'unavailable'
+            );
+          }
         }
         if (blob) {
           // Subtitle diumumkan saat audio benar-benar mulai bunyi

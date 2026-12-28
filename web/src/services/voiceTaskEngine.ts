@@ -36,7 +36,7 @@ export interface VoiceTaskMatch {
 }
 
 const ACTION_VERB =
-  /\b(buat(?:kan)?|bikin(?:kan)?|hasilkan|generate|create|make|gambar(?:kan)?|lukis(?:kan)?|desain(?:kan)?|edit|sunting|ubah|ganti|jadikan|konversi|ekspor|export|simpan|ringkas(?:kan)?|rangkum(?:kan)?|susun(?:kan)?|rencana(?:kan)?|riset|telusuri|cari(?:kan)?|bangun(?:kan)?|tulis(?:kan)?|draft|draf)\b/i;
+  /\b(buat(?:kan)?|bikin(?:kan)?|hasilkan|generate|create|make|gambar(?:kan)?|lukis(?:kan)?|desain(?:kan)?|visualkan|ilustrasikan|animasikan|videokan|edit|sunting|ubah|ganti|jadikan|konversi|ekspor|export|simpan|ringkas(?:kan)?|rangkum(?:kan)?|susun(?:kan)?|rencana(?:kan)?|riset|telusuri|cari(?:kan)?|bangun(?:kan)?|tulis(?:kan)?|draft|draf)\b/i;
 
 /** Pertanyaan tentang cara, bukan perintah kerja: jangan eksekusi. */
 const HOW_QUESTION =
@@ -110,10 +110,21 @@ export function detectVoiceTask(
     };
   }
 
-  if (/@buatvideo\b/i.test(lower) || /\b(buat(?:kan)?|bikin(?:kan)?|generate|create|make)\b.*\b(video|klip|animasi)\b/i.test(lower)) {
+  if (
+    /@buatvideo\b/i.test(lower) ||
+    /\b(buat(?:kan)?|bikin(?:kan)?|generate|create|make)\b.*\b(video|klip|animasi)\b/i.test(lower) ||
+    // Frasa lisan alami tanpa kata benda video: "animasikan kucing ini".
+    /^\s*(tolong\s+)?(animasikan|videokan)\b/i.test(lower)
+  ) {
     return { kind: 'video', toolMode: 'video', title: 'Buat Video', spokenStart: 'Siap, videonya saya siapkan sekarang.' };
   }
-  if (/@buatgambar\b/i.test(lower) || /\b(buat(?:kan)?|bikin(?:kan)?|gambar(?:kan)?|lukis(?:kan)?|desain(?:kan)?|generate|create|make)\b.*\b(gambar|ilustrasi|poster|logo|foto|visual|wallpaper|kartu|undangan|sampul)\b/i.test(lower)) {
+  if (
+    /@buatgambar\b/i.test(lower) ||
+    /\b(buat(?:kan)?|bikin(?:kan)?|gambar(?:kan)?|lukis(?:kan)?|desain(?:kan)?|generate|create|make)\b.*\b(gambar|ilustrasi|poster|logo|foto|visual|wallpaper|kartu|undangan|sampul)\b/i.test(lower) ||
+    // Frasa lisan alami tanpa kata benda gambar: "gambarkan kucing
+    // burgundi", "lukiskan pemandangan malam", "visualkan ide ini".
+    /^\s*(tolong\s+)?(gambarkan|lukiskan|desainkan|visualkan|ilustrasikan)\b/i.test(lower)
+  ) {
     return {
       kind: 'image',
       toolMode: 'image',
@@ -121,7 +132,13 @@ export function detectVoiceTask(
       spokenStart: hasImage ? 'Siap, gambarnya saya edit sekarang.' : 'Siap, gambarnya saya buat sekarang.',
     };
   }
-  if (/@buatpdf\b/i.test(lower) || /\b(buat(?:kan)?|jadikan|konversi|ekspor|export|simpan|generate)\b.*\b(pdf|docx|dokumen|file)\b/i.test(lower)) {
+  if (
+    /@buatpdf\b/i.test(lower) ||
+    /\b(buat(?:kan)?|jadikan|konversi|ekspor|export|simpan|generate)\b.*\b(pdf|docx|dokumen|file)\b/i.test(lower) ||
+    // Dokumen disebut namanya, bukan kata "dokumen": "tuliskan surat
+    // izin", "buatkan laporan mingguan", "susun proposal kegiatan".
+    /\b(buat(?:kan)?|tulis(?:kan)?|susun(?:kan)?|bikin(?:kan)?)\b.*\b(surat|laporan|proposal|makalah|esai|artikel|notulen|berita acara)\b/i.test(lower)
+  ) {
     return { kind: 'pdf', toolMode: 'pdf', title: 'Buat Dokumen', spokenStart: 'Siap, dokumennya saya buat sekarang.' };
   }
   if (/@ringkasdokumen\b/i.test(lower) || /\b(ringkas(?:kan)?|rangkum(?:kan)?)\b/i.test(lower)) {

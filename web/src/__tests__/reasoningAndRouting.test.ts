@@ -2004,6 +2004,15 @@ describe('NawakVoice task execution detection', () => {
   it('does not execute how-questions or plain chat', () => {
     assert.equal(detectVoiceTask('gimana cara buat gambar yang bagus?'), null);
     assert.equal(detectVoiceTask('halo, apa kabar hari ini'), null);
+    // Frasa lisan alami tanpa kata benda gambar/video/dokumen.
+    assert.equal(detectVoiceTask('gambarkan kucing burgundi lagi tidur')?.toolMode, 'image');
+    assert.equal(detectVoiceTask('tolong lukiskan pemandangan malam di desa')?.toolMode, 'image');
+    assert.equal(detectVoiceTask('visualkan ide aplikasi kasir ini')?.toolMode, 'image');
+    assert.equal(detectVoiceTask('animasikan kucing ini lagi berlari')?.toolMode, 'video');
+    assert.equal(detectVoiceTask('tuliskan surat izin tidak masuk kerja')?.toolMode, 'pdf');
+    assert.equal(detectVoiceTask('buatkan laporan mingguan penjualan')?.toolMode, 'pdf');
+    assert.equal(detectVoiceTask('gimana cara menggambarkan perasaan ini?'), null);
+    assert.equal(detectVoiceTask('ceritakan soal kucing burgundi'), null);
   });
   it('edit needs a real attachment; destructive never auto-runs', () => {
     assert.equal(detectVoiceTask('edit file ini jadi lebih rapi')?.kind, 'needs_attachment');

@@ -38,7 +38,7 @@ import {
 import { generateDocumentArtifact, type ExportDocFormat } from './docGenerator.ts';
 import { extractAttachmentBuffer, MAX_EXTRACT_BYTES } from './attachmentExtract.ts';
 import {
-  hasElevenLabsConfig,
+  hasCartesiaConfig, hasElevenLabsConfig,
   loadCachedVoiceGreetings,
   prewarmVoiceGreetings,
   synthesizeVoice,
@@ -337,6 +337,7 @@ export function createBffRouter(): express.Router {
       cloudflareTextConfigured: hasCloudflareTextConfig(),
       videoProviderConfigured: hasVideoProviderConfig(),
       elevenLabsConfigured: hasElevenLabsConfig(),
+      cartesiaConfigured: hasCartesiaConfig(),
       geminiFallbackConfigured: Boolean(serverConfig.geminiApiKey),
       openaiFallbackConfigured: hasOpenAiFallbackConfig(),
       uptimeSec: getColdStartState().uptimeSec,
