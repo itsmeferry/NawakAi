@@ -22,6 +22,80 @@ export interface ResearchSearchResult {
   summary: string;
   citations: VerifiedCitation[];
   routeSource: 'omniroute' | 'gemini-grounding' | 'bing-rss' | 'local-safe';
+  relevantCitationCount?: number;
+}
+
+// --- Gerbang relevansi sitasi -------------------------------------------
+// Provider pencarian bisa meleset total (kasus live 2026-12-28: query
+// syarat KTP menghasilkan sitasi algoritma). Sitasi dianggap relevan
+// bila memuat token kunci query di judul/snippet/URL. Aturan token:
+// - frasa perintah ("cari info terbaru", "sebutkan sumbernya"), suffix
+//   locale, dan stopword Indonesia dibuang;
+// - token cocok persis, atau berbagi awalan 5 huruf untuk token >=5
+//   huruf (membuat/pembuatan) agar sinonim turunan tidak selalu ditolak;
+// - query dengan >=3 token kunci butuh >=2 token cocok pada sitasi yang
+//   sama, kecuali satu token akronim (huruf kapital di query asli,
+//   mis. KTP) yang sendirian sudah cukup khas.
+const RESEARCH_STOPWORDS = new Set([
+  'cari','carikan','info','informasi','terbaru','sebutkan','sumbernya','sumber',
+  'locale','pengguna','tolong','buatkan','buat','apa','apakah','bagaimana','kapan',
+  'dimana','di','mana','siapa','mengapa','kenapa','yang','dan','atau','untuk',
+  'dengan','dari','pada','dalam','ini','itu','saya','aku','anda','kamu','ada',
+  'adalah','akan','bisa','dapat','harus','perlu','tentang','mengenai','jelaskan',
+  'berikan','tampilkan','cek','lihat','riset','penelitian','web','internet','online',
+  'the','a','an','of','to','in','on','for','and','or','is','are','what','how','when',
+]);
+
+function normalizeResearchText(raw: string): string {
+  return raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+export function extractResearchKeywords(query: string): string[] {
+  const withoutLocale = query.replace(/\n?locale pengguna:\s*[a-z-]+\.?/gi, ' ');
+  const tokens = normalizeResearchText(withoutLocale).split(/[^a-z0-9]+/).filter(Boolean);
+  return [...new Set(tokens.filter((t) => t.length >= 3 && !RESEARCH_STOPWORDS.has(t)))];
+}
+
+export function simplifyResearchQuery(query: string): string {
+  return extractResearchKeywords(query).join(' ');
+}
+
+function researchTokenMatches(keyword: string, citationTokens: Set<string>): boolean {
+  if (citationTokens.has(keyword)) return true;
+  if (keyword.length < 5) return false;
+  const prefix = keyword.slice(0, 5);
+  for (const token of citationTokens) {
+    if (token.length >= 5 && token.slice(0, 5) === prefix) return true;
+  }
+  return false;
+}
+
+export function countRelevantCitations(
+  query: string,
+  citations: Array<Pick<VerifiedCitation, 'title' | 'url' | 'snippet'>>
+): number {
+  const keywords = extractResearchKeywords(query);
+  if (keywords.length === 0 || citations.length === 0) return 0;
+  const acronyms = new Set(
+    (query.match(/\b[A-Z]{2,}\b/g) ?? []).map((t) => t.toLowerCase())
+  );
+  let relevant = 0;
+  for (const citation of citations) {
+    const text = normalizeResearchText(`${citation.title} ${citation.snippet} ${citation.url}`);
+    const citationTokens = new Set(text.split(/[^a-z0-9]+/).filter(Boolean));
+    const matched = keywords.filter((k) => researchTokenMatches(k, citationTokens));
+    const hasAcronym = matched.some((k) => acronyms.has(k));
+    if (hasAcronym || matched.length >= Math.min(2, keywords.length)) relevant += 1;
+  }
+  return relevant;
+}
+
+export function isGroundingResultUsable(
+  query: string,
+  summary: string,
+  citations: VerifiedCitation[]
+): boolean {
+  return Boolean(summary.trim()) && citations.length > 0 && countRelevantCitations(query, citations) > 0;
 }
 
 function extractDomain(rawUrl: string): string {
@@ -114,6 +188,11 @@ async function runBingRssResearch(params: {
       snippet: item.snippet || 'Sumber dari hasil pencarian web.',
       verified: true,
     }));
+    const relevantCitationCount = countRelevantCitations(params.query, citations);
+    if (relevantCitationCount === 0) {
+      console.warn('[bing-rss] irrelevant citations count=%d relevant=0', citations.length);
+      return null;
+    }
 
     let summary = '';
     try {
@@ -156,7 +235,7 @@ async function runBingRssResearch(params: {
       status: 'fallback',
       error_code: null,
     });
-    return { query: params.query, summary, citations, routeSource: 'bing-rss' };
+    return { query: params.query, summary, citations, routeSource: 'bing-rss', relevantCitationCount };
   } catch (err) {
     console.warn(
       '[bing-rss] request error reason=%s',
@@ -206,7 +285,8 @@ export async function runLiveWebResearch(params: {
             snippet: (r.snippet || '').trim(),
             verified: true,
           }));
-        if (json.summary || citations.length > 0) {
+        const relevantCitationCount = countRelevantCitations(cleanQuery, citations);
+        if (json.summary && citations.length > 0 && relevantCitationCount > 0) {
           recordLlmDiagnosticSuccess('omniroute', 'omniroute-search');
           await dataStore.addAuditLog({
             user_id: params.userId ?? null,
@@ -223,9 +303,10 @@ export async function runLiveWebResearch(params: {
             summary: (json.summary || `Berikut hasil pencarian terbaru untuk "${cleanQuery}".`).trim(),
             citations,
             routeSource: 'omniroute',
+            relevantCitationCount,
           };
         }
-        console.warn('[omniroute-search] empty search payload');
+        console.warn('[omniroute-search] empty or irrelevant search payload citations=%d relevant=%d', citations.length, relevantCitationCount);
         recordLlmDiagnosticError('omniroute', 'omniroute-search', res.status, 'EMPTY_RESPONSE');
       } else {
         const errSnippet = await res.text().catch(() => '');
@@ -296,7 +377,8 @@ export async function runLiveWebResearch(params: {
           });
         }
 
-        if (summary) {
+        const relevantCitationCount = countRelevantCitations(cleanQuery, citations);
+        if (isGroundingResultUsable(cleanQuery, summary, citations)) {
           recordLlmDiagnosticSuccess('gemini-fallback', model);
           await dataStore.addAuditLog({
             user_id: params.userId ?? null,
@@ -313,9 +395,15 @@ export async function runLiveWebResearch(params: {
             summary,
             citations,
             routeSource: 'gemini-grounding',
+            relevantCitationCount,
           };
         }
-        console.warn('[gemini-grounding] empty text response model=%s', model);
+        console.warn(
+          '[gemini-grounding] unusable response model=%s citations=%d relevant=%d',
+          model,
+          citations.length,
+          relevantCitationCount
+        );
         recordLlmDiagnosticError('gemini-fallback', model, null, 'EMPTY_RESPONSE');
       } catch (err) {
         const errForDiag = controller.signal.aborted ? new Error('TIMEOUT after 7000ms') : err;
@@ -345,6 +433,19 @@ export async function runLiveWebResearch(params: {
   });
   if (bingResult) return bingResult;
 
+  // Retry sekali dengan kata kunci inti saja: kalimat perintah panjang
+  // kadang membuat Bing RSS kosong/meleset, kata kunci inti lebih stabil.
+  const simplifiedQuery = simplifyResearchQuery(cleanQuery);
+  if (simplifiedQuery && simplifiedQuery !== normalizeResearchText(cleanQuery).trim()) {
+    console.warn('[research] retry simplified query keywords=%d', simplifiedQuery.split(' ').length);
+    const retryResult = await runBingRssResearch({
+      userId: params.userId,
+      query: simplifiedQuery,
+      start,
+    });
+    if (retryResult) return { ...retryResult, query: cleanQuery };
+  }
+
   return {
     query: cleanQuery,
     summary:
@@ -354,5 +455,6 @@ export async function runLiveWebResearch(params: {
       `3. **Catatan**: Koneksi pencarian langsung sedang istirahat; coba kirim ulang beberapa saat lagi untuk sitasi web terbaru.`,
     citations: [],
     routeSource: 'local-safe',
+    relevantCitationCount: 0,
   };
 }

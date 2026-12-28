@@ -6,6 +6,7 @@
 // charge agar aplikasi pemanggil tidak membayar jawaban generik.
 
 import { runMultiAgentOrchestrator } from '../orchestrator.ts';
+import { countRelevantCitations } from '../webSearch.ts';
 import type { HubSkill } from './registry.ts';
 import { HubError, type HubResearchRequest } from './schemas.ts';
 
@@ -22,6 +23,34 @@ export interface HubResearchResult {
   citations: HubCitation[];
   routeSource: string;
   qaStatus: string;
+  relevantCitationCount?: number;
+}
+
+// Gerbang terakhir sebelum charge: sitasi yang tidak relevan dengan
+// query (provider meleset) diperlakukan seperti tanpa sitasi, 502
+// tanpa charge. Diekspor agar aturan ini teruji langsung.
+export function assertHubResearchUsable(params: {
+  query: string;
+  routeSource: string;
+  qaStatus: string;
+  output: string;
+  citations: HubCitation[];
+}): number {
+  const relevantCitationCount = countRelevantCitations(params.query, params.citations);
+  if (
+    params.routeSource === 'local-safe' ||
+    params.citations.length === 0 ||
+    relevantCitationCount === 0 ||
+    params.qaStatus === 'blocked' ||
+    !params.output.trim()
+  ) {
+    throw new HubError(
+      502,
+      'PROVIDER_UNAVAILABLE',
+      'Riset web tidak menemukan sumber yang bisa dikutip; coba lagi nanti.'
+    );
+  }
+  return relevantCitationCount;
 }
 
 export type HubResearchRunner = (params: {
@@ -52,24 +81,19 @@ export const runHubResearch: HubResearchRunner = async ({ request, userHash }) =
     snippet: c.snippet,
     verified: c.verified,
   }));
-  if (
-    result.routeSource === 'local-safe' ||
-    citations.length === 0 ||
-    result.qaStatus === 'blocked' ||
-    !result.output ||
-    !result.output.trim()
-  ) {
-    throw new HubError(
-      502,
-      'PROVIDER_UNAVAILABLE',
-      'Riset web tidak menemukan sumber yang bisa dikutip; coba lagi nanti.'
-    );
-  }
+  const relevantCitationCount = assertHubResearchUsable({
+    query: request.query,
+    routeSource: result.routeSource,
+    qaStatus: result.qaStatus,
+    output: result.output ?? '',
+    citations,
+  });
   // QA degraded tetap dikirim: catatan QA sudah menempel di output.
   return {
     message: result.output,
     citations,
     routeSource: result.routeSource,
     qaStatus: result.qaStatus,
+    relevantCitationCount,
   };
 };
