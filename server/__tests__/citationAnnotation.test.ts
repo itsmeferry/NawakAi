@@ -4,6 +4,7 @@ import {
   annotateUnsupportedClaims,
   buildCitationRepairInstruction,
   finalizeChatOutput,
+  stripUnsupportedClaims,
   verifyOutput,
 } from '../verifier.ts';
 
@@ -130,5 +131,78 @@ describe('klaim angka hitungan', () => {
     assert.match(instruction, /hasil hitungan dari harga per ons \[1\]/);
     assert.match(instruction, /hapus angka\/tanggal itu/);
     assert.match(instruction, /menambah angka baru/);
+  });
+});
+
+describe('penghapusan kalimat klaim tak tertandai', () => {
+  it('klaim tak tertandai terhapus dan QA lolos tanpa degraded', () => {
+    const output =
+      'Harga emas hari ini Rp2.160.694 per gram [1]. Kenaikannya 7,5% dalam sepekan. ' +
+      'Kurs rupiah berada di level 16.250 per dolar AS [2], dan pergerakan pasar dipantau pelaku pasar.';
+    const result = stripUnsupportedClaims(output, citations);
+    assert.equal(result.removed, 1);
+    assert.equal(result.usedFallback, false);
+    assert.doesNotMatch(result.output, /7,5%/);
+    assert.match(result.output, /Rp2\.160\.694 per gram \[1\]/);
+    const qa = verifyOutput({ output: result.output, intent: 'research', citations });
+    assert.equal(qa.approved, true);
+  });
+
+  it('klaim tertandai valid dan klaim hitungan sah tidak ikut terhapus', () => {
+    const output =
+      'Harga emas Rp2.160.694 per gram [1]. Setara sekitar Rp67.205.157 per ons ' +
+      '(hasil hitungan dari harga per gram [1]). Kenaikannya 7,5% dalam sepekan menurut kabar pasar.';
+    const result = stripUnsupportedClaims(output, citations);
+    assert.equal(result.removed, 1);
+    assert.match(result.output, /hasil hitungan dari harga per gram \[1\]/);
+    assert.doesNotMatch(result.output, /7,5%/);
+  });
+
+  it('bullet dan tabel tidak rusak, tanpa bullet kosong atau penanda yatim', () => {
+    const output = [
+      'Ringkasan harga dari sumber yang tersedia adalah sebagai berikut untuk hari ini.',
+      '',
+      '- Harga emas Rp2.160.694 per gram [1].',
+      '- Kenaikan mencapai 7,5% dalam sepekan.',
+      '- Kurs rupiah 16.250 per dolar AS [2].',
+      '',
+      '| Komoditas | Harga |',
+      '| --- | --- |',
+      '| Emas | Rp2.160.694 per gram [1] |',
+      '| Perak | Rp18.500 per gram |',
+      '',
+      'Catatan tambahan tanpa angka tetap dipertahankan apa adanya di sini [9].',
+    ].join('\n');
+    const result = stripUnsupportedClaims(output, citations);
+    assert.doesNotMatch(result.output, /7,5%/);
+    assert.doesNotMatch(result.output, /Perak/);
+    assert.doesNotMatch(result.output, /\[9\]/);
+    assert.doesNotMatch(result.output, /^- $/m);
+    assert.match(result.output, /\| Emas \| Rp2\.160\.694 per gram \[1\] \|/);
+    const qa = verifyOutput({ output: result.output, intent: 'research', citations });
+    assert.equal(qa.approved, true);
+  });
+
+  it('jawaban nyaris kosong diganti fallback ringkasan sumber tertandai', () => {
+    const output = 'Harga emas naik 7,5% sepekan. Perak Rp18.500 per gram.';
+    const result = stripUnsupportedClaims(output, citations);
+    assert.equal(result.usedFallback, true);
+    assert.match(result.output, /ringkasan dari sumber yang tersedia/);
+    assert.match(result.output, /\[1\]/);
+    assert.doesNotMatch(result.output, /7,5%|18\.500/);
+    const qa = verifyOutput({ output: result.output, intent: 'research', citations });
+    assert.equal(qa.approved, true);
+  });
+
+  it('finalizeChatOutput riset menghapus klaim tak tertandai, bukan degraded', () => {
+    const qa = finalizeChatOutput({
+      output:
+        'Harga emas hari ini Rp2.160.694 per gram [1]. Kenaikannya 7,5% dalam sepekan. ' +
+        'Kurs rupiah berada di level 16.250 per dolar AS [2] menurut sumber tersebut.',
+      intent: 'research',
+      citations,
+    });
+    assert.equal(qa.qaStatus, 'approved');
+    assert.doesNotMatch(qa.output, /7,5%|Catatan QA/);
   });
 });
