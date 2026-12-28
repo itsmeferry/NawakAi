@@ -48,7 +48,7 @@ import {
 import { cleanMediaPrompt, generateOrEditImage, ImageGenerationError } from './imagePipeline.ts';
 import { listToolsWithPermission } from './toolRegistry.ts';
 import { listSkillsWithPermission } from './skillRegistry.ts';
-import { buildReadiness, getRunTelemetryAggregate, recordRunSummary } from './runTelemetry.ts';
+import { buildReadiness, detectColdStart, getRunTelemetryAggregate, recordRunSummary } from './runTelemetry.ts';
 import { generateVideoArtifact, type VideoAspectRatio } from './videoPipeline.ts';
 import {
   cancelJob,
@@ -834,9 +834,13 @@ export function createBffRouter(): express.Router {
       // tidak terkirim utuh, tanpa mem-buffer seluruh jawaban.
       let result: { text: string; routeSource: string; model: string };
       let sentText = '';
+      // 0.13 tahap 1: ukur latensi voice per tahap, tanpa isi percakapan.
+      const streamStartedAt = Date.now();
+      let firstDeltaAt: number | null = null;
       const scrubber = createStreamScrubber(scrubInternalText);
       const sendDelta = (delta: string) => {
         if (!delta) return;
+        if (firstDeltaAt == null) firstDeltaAt = Date.now();
         sentText += delta;
         res.write(`data: ${JSON.stringify({ delta })}\n\n`);
       };
@@ -892,6 +896,21 @@ export function createBffRouter(): express.Router {
             route: sanitizeAgentRoute(req.body?.route, { surface: 'Voice', tier: 'fast_agent', branch: 'voice' }),
           })}\n\n`
         );
+        recordRunSummary({
+          surface: 'voice',
+          tier: 'fast_agent',
+          branch: 'voice',
+          provider: result.routeSource,
+          model: result.model,
+          routeSource: result.routeSource,
+          qaStatus: qa.qaStatus,
+          latencyMs: Date.now() - streamStartedAt,
+          firstTokenMs: firstDeltaAt != null ? firstDeltaAt - streamStartedAt : null,
+          voiceTotalMs: Date.now() - streamStartedAt,
+          coldStart: detectColdStart(),
+          inputChars: prompt.length,
+          outputChars: qa.output.length,
+        });
         res.write('data: [DONE]\n\n');
         res.end();
         return;
@@ -904,6 +923,21 @@ export function createBffRouter(): express.Router {
         templateSlug: enriched.appliedTemplateSlug,
         userPrompt: prompt,
         isReformatTask,
+      });
+      recordRunSummary({
+        surface: 'voice',
+        tier: 'fast_agent',
+        branch: 'voice',
+        provider: result.routeSource,
+        model: result.model,
+        routeSource: result.routeSource,
+        qaStatus: qa.qaStatus,
+        latencyMs: Date.now() - streamStartedAt,
+        firstTokenMs: firstDeltaAt != null ? firstDeltaAt - streamStartedAt : null,
+        voiceTotalMs: Date.now() - streamStartedAt,
+        coldStart: detectColdStart(),
+        inputChars: prompt.length,
+        outputChars: sentText.length,
       });
       res.write(
         `data: ${JSON.stringify({
@@ -1012,8 +1046,23 @@ export function createBffRouter(): express.Router {
     // TTS berbayar per kalimat: rate-limit scope sendiri (per user/IP)
     // agar tidak memakan jatah chat; tanpa kuota harian khusus.
     if (rejectIfGuarded(res, await guardCost(req, { scope: 'voice-tts' }))) return;
+    const ttsStartedAt = Date.now();
     try {
       const result = await synthesizeVoice(parsed.data);
+      // 0.13 tahap 1: chunk TTS siap + sumbernya, tanpa teks percakapan.
+      recordRunSummary({
+        surface: 'voice',
+        tier: 'fast_agent',
+        branch: 'tts',
+        provider: result.cache === 'generated' ? result.provider : 'cache',
+        routeSource: result.cache === 'generated' ? result.provider : 'cache',
+        latencyMs: Date.now() - ttsStartedAt,
+        firstTtsMs: Date.now() - ttsStartedAt,
+        voiceTotalMs: Date.now() - ttsStartedAt,
+        ttsSource: result.cache === 'generated' ? result.provider : 'cache',
+        coldStart: detectColdStart(),
+        inputChars: parsed.data.text.length,
+      });
       prewarmVoiceGreetings();
       res.setHeader('Content-Type', 'audio/mpeg');
       res.setHeader('X-Nawak-Tts-Cache', result.cache);
@@ -1022,6 +1071,20 @@ export function createBffRouter(): express.Router {
       res.setHeader('Cache-Control', 'private, max-age=86400');
       res.send(result.audio);
     } catch (err) {
+      // TTS server gagal: klien jatuh ke suara perangkat, catat jujur.
+      recordRunSummary({
+        surface: 'voice',
+        tier: 'fast_agent',
+        branch: 'tts',
+        provider: 'device',
+        routeSource: 'device',
+        latencyMs: Date.now() - ttsStartedAt,
+        firstTtsMs: Date.now() - ttsStartedAt,
+        voiceTotalMs: Date.now() - ttsStartedAt,
+        ttsSource: 'device',
+        coldStart: detectColdStart(),
+        inputChars: parsed.data.text.length,
+      });
       if (err instanceof VoiceTtsError) {
         res.status(err.status).json({ error: err.code, message: err.message });
         return;
