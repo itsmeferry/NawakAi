@@ -37,6 +37,7 @@ import {
 } from './quota.ts';
 import { findHubResearchSkill, findHubSkill, HUB_SKILLS, HUB_SURFACES, type HubSkill } from './registry.ts';
 import { listToolsWithPermission } from '../toolRegistry.ts';
+import { listHubSkills } from '../skillRegistry.ts';
 import {
   hubErrorBody,
   HubError,
@@ -205,6 +206,18 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
           granted: s.scopes.some((sc) => credential.scopes.includes(sc as HubScope)),
         })),
         skills: HUB_SKILLS.map(({ id, label, surface, scopes }) => ({ id, label, surface, scopes })),
+        // Harness tahap 6 (aditif): subset skill katalog yang diizinkan
+        // tenant/scope ini; metadata ringkas saja, tanpa instruksi lengkap.
+        skill_registry: listHubSkills(credential.scopes).map(
+          ({ id, label, description, surface, scopes, quotaCost }) => ({
+            id,
+            label,
+            description,
+            surface,
+            scopes,
+            quota_cost: quotaCost,
+          })
+        ),
         // Fase 3a: usulan aksi allowlist (aditif). Eksekusi sisi pemanggil.
         actions: [
           {
