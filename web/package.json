@@ -1,7 +1,7 @@
 {
   "name": "nawakai-web",
   "private": true,
-  "version": "0.13.0-rc",
+  "version": "0.13.1-rc",
   "type": "module",
   "scripts": {
     "dev": "node -e \"const fs=require('fs');try{fs.symlinkSync('web/node_modules','../node_modules','junction')}catch(e){if(e.code!=='EEXIST')throw e}\" && tsx ../server.ts",
