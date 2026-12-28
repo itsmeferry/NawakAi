@@ -36,9 +36,33 @@ voice agar pencatatan lama tetap persisten.
 - Total tinggi padahal token pertama rendah: jawaban terlalu panjang
   untuk voice; persingkat gaya jawaban lisan.
 
+## Tahap 2 — mitigasi cold start (server, tanpa bump)
+
+- Endpoint `GET /api/bff/v1/warmup` ringan dan cepat: memicu
+  pemanasan async, respons status/uptime seketika. Klien boleh
+  memanggilnya saat aplikasi dibuka; keep-alive eksternal manual
+  Ferry juga boleh menembaknya.
+- Pemanasan internal saat proses hidup + lewat `/warmup`: hanya
+  memuat sapaan 9 kombinasi yang SUDAH ada di cache (memori/
+  Supabase) ke memori proses. Tidak generate, jadi tidak membakar
+  kuota LLM/TTS. Sapaan belum ter-cache dilewati jujur.
+- Jalur TTS retry jujur sekali pada error gateway 502/503 dengan
+  timeout 30 detik per percobaan, agar proses baru bangun tidak
+  langsung gagal dan request tidak menggantung.
+- Cold start + jumlah retry tercatat di ringkasan run
+  (`gateway_retries`, migration 014) dan agregat diagnostics
+  `runTelemetry.voice.gatewayRetries`, tanpa isi percakapan.
+- Health memuat `uptimeSec` + `warmupState`.
+
+Batas jujur: sleep proses hosting gratis tidak bisa dihilangkan
+dari kode server saja. Mitigasi ini mengurangi dampak yang terasa
+(sapaan dari cache, retry sekali, warmup saat aplikasi dibuka),
+bukan menghilangkan cold start. Solusi tuntas: hosting selalu
+hidup (Oracle VM yang sedang diwar / tier berbayar) atau
+keep-alive eksternal yang Ferry pasang sendiri.
+
 ## Tahap berikutnya (belum dikerjakan)
 
-2. Mitigasi cold start berdasarkan angka tahap 1.
 3. Keputusan Azure fallback aktif atau resmi tidak dipakai.
 4. Klien v0.13.0-rc: UI approval menyatu permission server,
    audio-device routing, polish subtitle. Bump terakhir.
