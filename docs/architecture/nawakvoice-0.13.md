@@ -88,7 +88,35 @@ sekali. Aturan server (`server/toolPermission.ts`):
 
 Nol file web/UI berubah di tahap ini.
 
+## Tahap 5 — audio-device routing + echo guard (tanpa bump)
+
+Routing di belakang layar, tampilan UI tidak diubah:
+
+- Android 12+ memakai `setCommunicationDevice`; Android 8-11
+  (minSdk 26) fallback jujur Bluetooth SCO / speakerphone.
+  Prioritas: pilihan manual user -> Bluetooth (bila auto-route
+  aktif) -> headset kabel/USB -> speaker. Pilihan utama gagal
+  jatuh ke speaker dan dilaporkan apa adanya, tidak diklaim
+  Bluetooth.
+- `AudioDeviceCallback` mendeteksi device dicabut/dipasang tengah
+  sesi, me-reroute otomatis (pilihan manual yang hilang jatuh ke
+  fallback), lalu memberi tahu web (`audioDevicesChanged`) untuk
+  menyegarkan daftar perangkat. Callback dilepas saat mode
+  asisten mati / plugin dihancurkan; route dibersihkan
+  (`clearCommunicationDevice`, SCO berhenti, mode normal).
+- Audio focus + MediaSession yang ada tidak diubah.
+- Echo guard barge-in (`web/src/services/bargeInEchoGuard.ts`):
+  kalibrasi noise 260 ms dan sustained ±170 ms dipertahankan,
+  ditambah lantai gema adaptif agar suara TTS sendiri lewat
+  speaker tidak memicu interupsi palsu. Monitor tetap khusus web;
+  di Android native mikrofon tetap milik SpeechRecognizer, jadi
+  barge-in native belum diklaim.
+
+Masuk APK berikutnya. Tes HP Ferry: speaker saja, Bluetooth,
+headset kabel bila ada, bicara menyela saat TTS bicara, cabut
+device tengah sesi lalu pasang lagi.
+
 ## Tahap berikutnya (belum dikerjakan)
 
-5. Audio-device routing + uji echo barge-in, polish subtitle
-   dari tes HP, lalu bump v0.13.0-rc terakhir setelah verifikasi.
+6. Polish subtitle dari tes HP, lalu bump v0.13.0-rc terakhir
+   setelah verifikasi.

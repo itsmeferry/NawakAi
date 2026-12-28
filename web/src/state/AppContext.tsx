@@ -155,6 +155,7 @@ import {
   OtaDownloadProgressEvent,
   setHapticFeedbackEnabled,
   subscribeAppResume,
+  subscribeAudioDevicesChanged,
   subscribeNativeSystemEvents,
   subscribeVoiceHardwareEvents,
   syncNativeLauncherIconTheme,
@@ -1597,6 +1598,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const chosen = audioDevices.find((d) => d.id === id);
     if (chosen) showToast(ok ? `Audio NawakVoice dialihkan ke ${chosen.label}` : `Perangkat ${chosen.label} tidak dapat dipilih di browser ini; audio tetap di keluaran bawaan.`);
   };
+
+  // Device audio dicabut/dipasang tengah sesi: native me-reroute,
+  // daftar di web disegarkan tanpa mengubah tampilan.
+  useEffect(() => subscribeAudioDevicesChanged(() => void refreshAudioDevices()), []);
 
   const refreshOmniRouteBackgroundSync = async (
     source: OmniRouteEngineState['syncSource'] = 'worker-idle'

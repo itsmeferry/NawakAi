@@ -13,12 +13,15 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
@@ -83,11 +86,26 @@ class NawakSystemPlugin : Plugin() {
     private var pendingTtsPitch: Float = 1.0f
     private var pendingTtsVolume: Float = 1.0f
 
+    // 0.13 tahap 5: routing audio NawakVoice di belakang layar.
+    @Volatile private var assistantAudioEnabled = false
+    @Volatile private var preferBluetoothRoute = true
+    @Volatile private var manualAudioDeviceId: Int? = null
+    @Volatile private var audioDeviceCallbackRegistered = false
+    private val audioDeviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+            onAudioDevicesChangedNative("added")
+        }
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+            onAudioDevicesChangedNative("removed")
+        }
+    }
+
     override fun load() {
         ensureNotificationChannels()
     }
 
     override fun handleOnDestroy() {
+        unregisterAudioDeviceCallback()
         releaseSpeechRecognizer()
         releaseTextToSpeech()
         super.handleOnDestroy()
@@ -502,46 +520,152 @@ class NawakSystemPlugin : Plugin() {
         call.resolve(res)
     }
 
+    private fun audioDeviceKind(type: Int): String = when {
+        isBluetoothDevice(type) -> "bluetooth"
+        type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+            type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+            type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+            type == AudioDeviceInfo.TYPE_USB_DEVICE -> "wired"
+        type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "earpiece"
+        else -> "speaker"
+    }
+
+    private fun registerAudioDeviceCallback(audioManager: AudioManager) {
+        if (audioDeviceCallbackRegistered) return
+        try {
+            audioManager.registerAudioDeviceCallback(
+                audioDeviceCallback,
+                Handler(Looper.getMainLooper())
+            )
+            audioDeviceCallbackRegistered = true
+        } catch (_: Exception) {
+            // OEM tanpa callback: routing awal tetap jalan, perubahan
+            // device tengah sesi tidak terdeteksi (jujur, tanpa janji).
+        }
+    }
+
+    private fun unregisterAudioDeviceCallback() {
+        if (!audioDeviceCallbackRegistered) return
+        try {
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            audioManager?.unregisterAudioDeviceCallback(audioDeviceCallback)
+        } catch (_: Exception) {
+        }
+        audioDeviceCallbackRegistered = false
+    }
+
+    private fun onAudioDevicesChangedNative(reason: String) {
+        // Device dicabut/dipasang tengah sesi: reroute ke pilihan
+        // manual bila masih ada, kalau tidak fallback Bluetooth ->
+        // headset kabel -> speaker. Web diberi tahu untuk refresh.
+        if (assistantAudioEnabled) {
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            if (audioManager != null) {
+                try {
+                    routeAssistantAudio(audioManager)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        notifyListeners("audioDevicesChanged", JSObject().apply { put("reason", reason) })
+    }
+
+    /**
+     * Route audio komunikasi NawakVoice. Android 12+ memakai
+     * setCommunicationDevice; Android 8-11 (minSdk 26) fallback jujur
+     * Bluetooth SCO / speakerphone. Mengembalikan (routed, kind, id).
+     */
+    private fun routeAssistantAudio(audioManager: AudioManager): Triple<Boolean, String, String> {
+        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val devices = audioManager.availableCommunicationDevices
+            val manual = manualAudioDeviceId?.let { id -> devices.firstOrNull { it.id == id } }
+            val preferred = manual
+                ?: (if (preferBluetoothRoute) devices.firstOrNull { isBluetoothDevice(it.type) } else null)
+                ?: devices.firstOrNull { audioDeviceKind(it.type) == "wired" }
+                ?: devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            if (preferred != null && audioManager.setCommunicationDevice(preferred)) {
+                return Triple(true, audioDeviceKind(preferred.type), preferred.id.toString())
+            }
+            // Pilihan utama gagal: fallback speaker, jangan diam-diam klaim Bluetooth.
+            val speaker = devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            if (speaker != null && audioManager.setCommunicationDevice(speaker)) {
+                return Triple(true, "speaker", speaker.id.toString())
+            }
+            return Triple(false, "speaker", "")
+        }
+
+        @Suppress("DEPRECATION")
+        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val manual = manualAudioDeviceId?.let { id -> outputs.firstOrNull { it.id == id } }
+        val manualKind = manual?.let { audioDeviceKind(it.type) }
+        val hasBluetooth = outputs.any { isBluetoothDevice(it.type) }
+        val hasWired = outputs.any { audioDeviceKind(it.type) == "wired" }
+        val wantKind = manualKind
+            ?: if (preferBluetoothRoute && hasBluetooth) "bluetooth"
+            else if (hasWired) "wired" else "speaker"
+        return try {
+            when (wantKind) {
+                "bluetooth" -> {
+                    @Suppress("DEPRECATION") audioManager.isSpeakerphoneOn = false
+                    @Suppress("DEPRECATION") audioManager.startBluetoothSco()
+                    @Suppress("DEPRECATION") audioManager.isBluetoothScoOn = true
+                    @Suppress("DEPRECATION")
+                    Triple(audioManager.isBluetoothScoOn, "bluetooth", manual?.id?.toString() ?: "")
+                }
+                "wired" -> {
+                    @Suppress("DEPRECATION") audioManager.stopBluetoothSco()
+                    @Suppress("DEPRECATION") audioManager.isBluetoothScoOn = false
+                    @Suppress("DEPRECATION") audioManager.isSpeakerphoneOn = false
+                    Triple(true, "wired", manual?.id?.toString() ?: "")
+                }
+                else -> {
+                    @Suppress("DEPRECATION") audioManager.stopBluetoothSco()
+                    @Suppress("DEPRECATION") audioManager.isBluetoothScoOn = false
+                    @Suppress("DEPRECATION") audioManager.isSpeakerphoneOn = true
+                    @Suppress("DEPRECATION")
+                    Triple(audioManager.isSpeakerphoneOn, "speaker", manual?.id?.toString() ?: "")
+                }
+            }
+        } catch (_: Exception) {
+            Triple(false, wantKind, "")
+        }
+    }
+
+    private fun clearAssistantAudioRoute(audioManager: AudioManager) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                audioManager.clearCommunicationDevice()
+            }
+            @Suppress("DEPRECATION") audioManager.stopBluetoothSco()
+            @Suppress("DEPRECATION") audioManager.isBluetoothScoOn = false
+            @Suppress("DEPRECATION") audioManager.isSpeakerphoneOn = false
+        } catch (_: Exception) {
+        }
+        audioManager.mode = AudioManager.MODE_NORMAL
+    }
+
     @PluginMethod
     fun setAssistantAudioMode(call: PluginCall) {
         val enabled = call.getBoolean("enabled") ?: true
-        val preferBluetooth = call.getBoolean("preferBluetooth") ?: true
+        preferBluetoothRoute = call.getBoolean("preferBluetooth") ?: true
+        assistantAudioEnabled = enabled
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
-        var bluetoothActive = false
+        var routed = false
+        var activeKind = "speaker"
+        var activeDeviceId = ""
         if (audioManager != null) {
             try {
                 if (enabled) {
-                    audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val commDevices = audioManager.availableCommunicationDevices
-                        val preferred = if (preferBluetooth) {
-                            commDevices.firstOrNull { isBluetoothDevice(it.type) }
-                                ?: commDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET || it.type == AudioDeviceInfo.TYPE_USB_HEADSET }
-                        } else {
-                            commDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-                        }
-                        if (preferred != null) {
-                            audioManager.setCommunicationDevice(preferred)
-                            bluetoothActive = isBluetoothDevice(preferred.type)
-                        }
-                    } else if (preferBluetooth) {
-                        @Suppress("DEPRECATION")
-                        audioManager.startBluetoothSco()
-                        @Suppress("DEPRECATION")
-                        audioManager.isBluetoothScoOn = true
-                        bluetoothActive = true
-                    }
+                    registerAudioDeviceCallback(audioManager)
+                    val result = routeAssistantAudio(audioManager)
+                    routed = result.first
+                    activeKind = result.second
+                    activeDeviceId = result.third
                 } else {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        audioManager.clearCommunicationDevice()
-                    } else {
-                        @Suppress("DEPRECATION")
-                        audioManager.stopBluetoothSco()
-                        @Suppress("DEPRECATION")
-                        audioManager.isBluetoothScoOn = false
-                    }
-                    audioManager.mode = AudioManager.MODE_NORMAL
+                    unregisterAudioDeviceCallback()
+                    clearAssistantAudioRoute(audioManager)
                 }
             } catch (_: SecurityException) {
                 // Bluetooth runtime permission may be denied by user
@@ -552,7 +676,10 @@ class NawakSystemPlugin : Plugin() {
 
         val res = JSObject().apply {
             put("mode", if (enabled) "MODE_IN_COMMUNICATION" else "MODE_NORMAL")
-            put("bluetoothActive", bluetoothActive)
+            put("bluetoothActive", enabled && routed && activeKind == "bluetooth")
+            put("routed", routed)
+            put("activeKind", activeKind)
+            put("activeDeviceId", activeDeviceId)
         }
         call.resolve(res)
     }
@@ -567,16 +694,11 @@ class NawakSystemPlugin : Plugin() {
             null
         }
 
+        val seenIds = mutableSetOf<Int>()
         val devices = audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS) ?: emptyArray()
         devices.forEach { dev ->
-            val kind = when {
-                isBluetoothDevice(dev.type) -> "bluetooth"
-                dev.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                    dev.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                    dev.type == AudioDeviceInfo.TYPE_USB_HEADSET -> "wired"
-                dev.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "earpiece"
-                else -> "speaker"
-            }
+            if (!seenIds.add(dev.id)) return@forEach
+            val kind = audioDeviceKind(dev.type)
             val label = dev.productName?.toString()?.takeIf { it.isNotBlank() } ?: when (kind) {
                 "bluetooth" -> "Perangkat Audio Bluetooth"
                 "wired" -> "Headset Kabel / USB-C"
@@ -609,21 +731,38 @@ class NawakSystemPlugin : Plugin() {
 
     @PluginMethod
     fun setPreferredAudioDevice(call: PluginCall) {
-        val deviceId = call.getString("deviceId")?.toIntOrNull()
+        val rawId = call.getString("deviceId")
+        val deviceId = rawId?.toIntOrNull()
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         var routed = false
+        var activeKind = "speaker"
 
-        if (audioManager != null && deviceId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (audioManager != null) {
             try {
-                val target = audioManager.availableCommunicationDevices.firstOrNull { it.id == deviceId }
-                if (target != null) {
-                    routed = audioManager.setCommunicationDevice(target)
+                if (rawId == "default-speaker" || rawId == "builtin-speaker" || deviceId == null) {
+                    manualAudioDeviceId = null
+                } else {
+                    val known = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                        .any { it.id == deviceId }
+                    manualAudioDeviceId = if (known) deviceId else null
                 }
+                assistantAudioEnabled = true
+                registerAudioDeviceCallback(audioManager)
+                val result = routeAssistantAudio(audioManager)
+                // Klaim berhasil hanya bila device manual benar-benar aktif,
+                // atau pilihan default ter-route.
+                routed = result.first &&
+                    (manualAudioDeviceId == null || result.third == manualAudioDeviceId.toString() ||
+                        Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
+                activeKind = result.second
             } catch (_: Exception) {
                 routed = false
             }
         }
-        call.resolve(JSObject().apply { put("routed", routed) })
+        call.resolve(JSObject().apply {
+            put("routed", routed)
+            put("activeKind", activeKind)
+        })
     }
 
     @PluginMethod

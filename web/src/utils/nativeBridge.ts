@@ -11,9 +11,12 @@ interface NawakSystemBridgePlugin {
   setAssistantAudioMode(opts: { enabled: boolean; preferBluetooth: boolean }): Promise<{
     mode: string;
     bluetoothActive: boolean;
+    routed?: boolean;
+    activeKind?: string;
+    activeDeviceId?: string;
   }>;
   listAudioOutputs(): Promise<{ devices: AudioOutputDeviceInfo[] }>;
-  setPreferredAudioDevice(opts: { deviceId: string }): Promise<{ routed: boolean }>;
+  setPreferredAudioDevice(opts: { deviceId: string }): Promise<{ routed: boolean; activeKind?: string }>;
   enterVoicePip(): Promise<{ supported: boolean; active: boolean }>;
   openChatBubble(opts: { title: string; preview: string }): Promise<{ opened: boolean }>;
   handoffSession(opts: {
@@ -78,7 +81,8 @@ interface NawakSystemBridgePlugin {
       | 'speechDictationResult'
       | 'speechDictationLevel'
       | 'speechDictationState'
-      | 'ttsStateChanged',
+      | 'ttsStateChanged'
+      | 'audioDevicesChanged',
     listenerFunc: (data: Record<string, unknown>) => void
   ): Promise<{ remove: () => Promise<void> }>;
 }
@@ -256,6 +260,19 @@ export async function selectAudioOutputDevice(deviceId: string): Promise<boolean
     preferredAudioSinkId = deviceId;
     return true;
   } catch { return false; }
+}
+
+/**
+ * Perubahan perangkat audio native (Bluetooth/headset dicabut atau
+ * dipasang tengah sesi). Native sudah me-reroute sendiri; web cukup
+ * menyegarkan daftar perangkat agar pilihan aktif tetap jujur.
+ */
+export function subscribeAudioDevicesChanged(onChanged: () => void): () => void {
+  if (!isNativeApp() || !NawakSystemBridge.addListener) return () => {};
+  const pending = NawakSystemBridge.addListener('audioDevicesChanged', () => onChanged());
+  return () => {
+    void pending.then((h) => h.remove()).catch(() => {});
+  };
 }
 
 export async function openQuickChatBubble(title: string, preview: string): Promise<boolean> {
