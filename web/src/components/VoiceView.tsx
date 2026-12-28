@@ -74,7 +74,7 @@ import {
 import { CameraCaptureModal } from './CameraCaptureModal';
 import { VoiceCalibrationDrawer } from './VoiceCalibrationDrawer';
 import { VoiceOrb } from './VoiceOrb';
-import { chunkSubtitle, deriveVoiceThemeVars, detectVoiceIntent, resolveVoicePalette, stageWordDelayMs, thinkingChain, voiceGreeting, type ThinkingStep } from '../services/voiceExpression';
+import { chunkSubtitle, deriveVoiceThemeVars, detectVoiceIntent, resolveVoicePalette, stageWordDelayMs, subtitleChunkIndexForWord, thinkingChain, voiceGreeting, type ThinkingStep } from '../services/voiceExpression';
 import { voiceCombo } from '../services/voiceCharacters';
 import { VoiceSettingsModal } from './VoiceSettingsSheet';
 
@@ -925,6 +925,8 @@ export const VoiceView: React.FC = () => {
         // Interview: kunci suara terpilih selama sesi; pindah provider
         // (generated -> perangkat) diumumkan, tidak diam-diam bergantian.
         lockSession: interviewStarting,
+        // Subtitle mengikuti chunk audio yang benar-benar mulai diputar.
+        onChunkStart: (chunk) => { if (mountedRef.current && !abortCtrl.signal.aborted) setAssistantSpeech(chunk); },
         onProviderSwitch: () => {
           if (mountedRef.current) {
             flashInlineFeedback(
@@ -1411,6 +1413,7 @@ export const VoiceView: React.FC = () => {
       voiceUri: settings.voiceTtsVoiceUri,
       characterVoice: settings.voicePreset ?? 'nadia',
       characterStyle: settings.voicePersona,
+      onChunkStart: (chunk) => { if (mountedRef.current) setAssistantSpeech(chunk); },
       onDrain: () => {
         if (mountedRef.current && voiceStateRef.current === 'SPEAKING') {
           setVoiceState('IDLE');
@@ -1510,21 +1513,11 @@ export const VoiceView: React.FC = () => {
       const nextIdx = stageWordIdx + 1;
       const word = stageAllWords[nextIdx] || '';
       const comboRate = voiceCombo(settings.voicePreset, settings.voicePersona).rate;
-      const delay = nextIdx === 0 ? 140 : stageWordDelayMs(word, 'speak', comboRate);
+      const playbackRate = Math.max(0.8, Math.min(1.4, settings.speechRate || 1));
+      const delay = nextIdx === 0 ? 0 : stageWordDelayMs(word, 'speak', comboRate) / playbackRate;
       const timer = window.setTimeout(() => {
         setStageWordIdx(nextIdx);
-        let acc = 0;
-        let ci = 0;
-        for (let k = 0; k < stageChunks.length; k++) {
-          const len = stageChunks[k].split(/\s+/).filter(Boolean).length;
-          if (nextIdx >= acc && nextIdx < acc + len) {
-            ci = k;
-            break;
-          }
-          acc += len;
-          ci = k;
-        }
-        setStageChunkIdx(ci);
+        setStageChunkIdx(subtitleChunkIndexForWord(stageChunks, nextIdx));
       }, delay);
       return () => window.clearTimeout(timer);
     }
@@ -1537,6 +1530,7 @@ export const VoiceView: React.FC = () => {
     stageWordIdx,
     settings.voicePreset,
     settings.voicePersona,
+    settings.speechRate,
   ]);
 
   const safeChunkIdx = Math.min(stageChunkIdx, Math.max(0, stageChunks.length - 1));

@@ -421,6 +421,18 @@ export function chunkSubtitle(text: string, maxWords = 7): string[] {
   return chunks.map((c) => c.join(' '));
 }
 
+/** Indeks chunk subtitle untuk posisi kata global (karaoke sinkron audio). */
+export function subtitleChunkIndexForWord(chunks: string[], wordIdx: number): number {
+  if (!chunks.length) return 0;
+  let acc = 0;
+  for (let k = 0; k < chunks.length; k++) {
+    const len = chunks[k].split(/\s+/).filter(Boolean).length;
+    if (wordIdx < acc + len) return k;
+    acc += len;
+  }
+  return chunks.length - 1;
+}
+
 /** Hitung durasi jeda karaoke per kata mengikuti tempo suara dan tanda baca (v14). */
 export function stageWordDelayMs(word: string, mode: 'listen' | 'speak', rate = 1): number {
   const safeRate = Math.max(0.7, Math.min(1.6, rate || 1));

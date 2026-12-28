@@ -977,7 +977,7 @@ export class VoiceSpeechQueue {
     return promise;
   }
 
-  private playBlob(blob: Blob, signal: AbortSignal): Promise<'done' | 'interrupted'> {
+  private playBlob(blob: Blob, signal: AbortSignal, onPlaying?: () => void): Promise<'done' | 'interrupted'> {
     return new Promise((resolve) => {
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
@@ -991,10 +991,13 @@ export class VoiceSpeechQueue {
         if (this.currentAudio === audio) this.currentAudio = null;
         resolve(result);
       };
-      audio.onended = () => finish('done');
-      audio.onerror = () => finish('done');
+      let announced = false;
+      const announce = () => { if (!announced) { announced = true; onPlaying?.(); } };
+      audio.onplaying = announce;
+      audio.onended = () => { announce(); finish('done'); };
+      audio.onerror = () => { announce(); finish('done'); };
       signal.addEventListener('abort', () => { audio.pause(); finish('interrupted'); }, { once: true });
-      audio.play().catch(() => finish('done'));
+      audio.play().catch(() => { announce(); finish('done'); });
     });
   }
 
@@ -1031,8 +1034,9 @@ export class VoiceSpeechQueue {
           if (next.switched) this.onProviderSwitchCb?.(next.mode);
         }
         if (blob) {
-          this.onChunkStartCb?.(nextChunk);
-          const result = await this.playBlob(blob, signal);
+          // Subtitle diumumkan saat audio benar-benar mulai bunyi
+          // (event playing), bukan saat fetch selesai.
+          const result = await this.playBlob(blob, signal, () => this.onChunkStartCb?.(nextChunk));
           if (result === 'interrupted' || signal.aborted) { this.active = false; return; }
           played = true;
         } else {
