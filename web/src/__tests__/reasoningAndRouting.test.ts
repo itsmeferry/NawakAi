@@ -24,7 +24,7 @@ import { computeCoverCropRect } from '../utils/mediaIntent';
 import { DEFAULT_IMAGE_SUBJECT_OPTIONS } from '../data/creativeTemplates';
 import { dedupeConsecutiveCodeBlocks } from '../utils/markdownDedupe';
 import { resolveComposerToolMode } from '../services/ngobrolRoute';
-import { INTENT_EYE_MAP, NAWAK_EYE_ASSETS, STATE_EYE_MAP, VOICE_PALETTES, VOICE_THINKING_SCALES, chunkSubtitle, deriveVoiceThemeVars, detectVoiceIntent, nawakEyeUrl, resolveNawakEyeFile, resolveVoicePalette, subtitleChunkIndexForWord, thinkingChain, voiceGreeting } from '../services/voiceExpression';
+import { INTENT_EYE_MAP, NAWAK_EYE_ASSETS, STATE_EYE_MAP, VOICE_PALETTES, VOICE_THINKING_SCALES, chunkSubtitle, deriveVoiceThemeVars, detectVoiceIntent, nawakEyeUrl, resolveNawakEyeFile, resolveVoicePalette, subtitleChunkIndexForWord, subtitleHeadlineSizeClass, thinkingChain, voiceGreeting } from '../services/voiceExpression';
 import { MATERIAL_YOU_WALLPAPER_SEEDS, OFFICIAL_NAWAKAI_COLOR_THEMES, OFFICIAL_V4_COLOR_THEMES, resolvePaletteTheme } from '../theme/tokens';
 import { VOICE_COMBOS_CLIENT, voiceAudioCacheKey, voiceCombo } from '../services/voiceCharacters';
 import { detectVoiceTask } from '../services/voiceTaskEngine';
@@ -1837,6 +1837,13 @@ describe('NawakVoice v12 expression & thinking', () => {
     assert.equal(subtitleChunkIndexForWord(syncChunks, 0), 0);
     assert.equal(subtitleChunkIndexForWord(syncChunks, 8), syncChunks.length - 1);
     assert.equal(subtitleChunkIndexForWord([], 3), 0);
+  });
+  it('ukuran headline subtitle turun untuk chunk panjang agar tidak bertumpuk', () => {
+    assert.equal(subtitleHeadlineSizeClass('Halo Ferry'), 'size-xl');
+    assert.equal(subtitleHeadlineSizeClass('Senang bisa ngobrol lagi denganmu'), 'size-l');
+    assert.equal(subtitleHeadlineSizeClass('visual di sini, keterbatasanku cuma bisa bantu'), 'size-m');
+    assert.equal(subtitleHeadlineSizeClass('satu dua tiga empat lima enam tujuh'), 'size-m');
+    assert.equal(subtitleHeadlineSizeClass('   '), 'size-xl');
   });
   it('greeting mengikuti waktu', () => {
     assert.match(voiceGreeting('Ferry', new Date(2026, 11, 24, 8)).headline, /Selamat pagi, Ferry/);
