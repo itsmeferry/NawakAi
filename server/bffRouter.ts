@@ -27,6 +27,7 @@ import {
 } from './auth.ts';
 import {
   hasCloudflareImageConfig,
+  hasCloudflareTextConfig,
   hasGroqConfig,
   hasOpenAiFallbackConfig,
   hasOpenRouterConfig,
@@ -331,6 +332,7 @@ export function createBffRouter(): express.Router {
       openRouterConfigured: hasOpenRouterConfig(),
       requestyConfigured: hasRequestyConfig(),
       cloudflareImageConfigured: hasCloudflareImageConfig(),
+      cloudflareTextConfigured: hasCloudflareTextConfig(),
       videoProviderConfigured: hasVideoProviderConfig(),
       elevenLabsConfigured: hasElevenLabsConfig(),
       azureSpeechConfigured: hasAzureSpeechConfig(),
@@ -353,6 +355,8 @@ export function createBffRouter(): express.Router {
       openRouterModels: serverConfig.openRouterModels,
       requestyConfigured: hasRequestyConfig(),
       requestyModels: serverConfig.requestyModels,
+      cloudflareTextConfigured: hasCloudflareTextConfig(),
+      cloudflareTextModels: serverConfig.cloudflareTextModels,
       providerCooldowns: getProviderCooldowns(),
       modelHealth: getModelHealthStatuses(),
       omniRouteTimeoutMs: serverConfig.omniRouteTimeoutMs,
