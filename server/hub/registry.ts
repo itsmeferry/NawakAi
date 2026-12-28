@@ -5,7 +5,7 @@
 export interface HubSkill {
   id: string;
   label: string;
-  surface: 'chat';
+  surface: 'chat' | 'research';
   scopes: string[];
   instruction: string;
 }
@@ -43,6 +43,14 @@ export const HUB_SKILLS: HubSkill[] = [
     instruction:
       'Analisis angka/tabel yang diberikan: sebutkan total, tren, dan anomali yang benar-benar terlihat dari data; jangan mengarang angka di luar data.',
   },
+  {
+    id: 'riset-web',
+    label: 'Riset Web',
+    surface: 'research',
+    scopes: ['research'],
+    instruction:
+      'Riset web dengan sitasi sumber yang benar-benar ditemukan; bedakan fakta dari sumber dan sintesis.',
+  },
 ];
 
 export const HUB_DEFAULT_SKILL = 'chat-umum';
@@ -55,9 +63,13 @@ export function findHubSkill(id: string | undefined): HubSkill | null {
 export const HUB_SURFACES = [
   { id: 'chat', label: 'Chat', enabled: true, scopes: ['chat'] },
   { id: 'chat:stream', label: 'Chat Stream', enabled: true, scopes: ['chat:stream'] },
-  { id: 'research', label: 'Riset Web', enabled: false, scopes: ['research'] },
+  { id: 'research', label: 'Riset Web', enabled: true, scopes: ['research'] },
   { id: 'image', label: 'Gambar', enabled: false, scopes: ['image'] },
   { id: 'tts', label: 'Suara (TTS)', enabled: false, scopes: ['tts'] },
   { id: 'documents', label: 'Dokumen', enabled: false, scopes: ['documents'] },
   { id: 'agent', label: 'Tugas Agent', enabled: false, scopes: ['agent'] },
 ] as const;
+
+export function findHubResearchSkill(): HubSkill {
+  return HUB_SKILLS.find((s) => s.id === 'riset-web') as HubSkill;
+}

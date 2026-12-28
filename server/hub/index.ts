@@ -16,28 +16,33 @@ import {
   type HubScope,
 } from './auth.ts';
 import { chargeForTier, runHubChat, type HubChatResult, type HubChatRunner } from './chat.ts';
+import { runHubResearch, type HubResearchResult, type HubResearchRunner } from './research.ts';
 import {
   createSupabaseHubStore,
   HubRateLimiter,
   hubQuotaDay,
   HUB_CHAT_LIMITS,
   HUB_RATE_LIMITS,
+  HUB_RESEARCH_CHARGE,
   secondsUntilQuotaReset,
   type HubStore,
   type HubUsageSnapshot,
 } from './quota.ts';
-import { findHubSkill, HUB_SKILLS, HUB_SURFACES, type HubSkill } from './registry.ts';
+import { findHubResearchSkill, findHubSkill, HUB_SKILLS, HUB_SURFACES, type HubSkill } from './registry.ts';
 import {
   hubErrorBody,
   HubError,
   parseHubChatRequest,
+  parseHubResearchRequest,
   type HubChatRequest,
+  type HubResearchRequest,
 } from './schemas.ts';
 
 export interface HubRouterDeps {
   config?: HubConfig;
   store?: HubStore;
   runner?: HubChatRunner;
+  researchRunner?: HubResearchRunner;
   rateLimiter?: HubRateLimiter;
   now?: () => number;
   logger?: (line: string) => void;
@@ -48,7 +53,7 @@ const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 
 interface PreparedChat {
   credential: HubCredential;
-  request: HubChatRequest;
+  request: HubChatRequest | HubResearchRequest;
   skill: HubSkill;
   userHash: string;
   requestId: string;
@@ -63,6 +68,7 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
   const config = deps.config ?? loadHubConfig();
   const store = deps.store ?? createSupabaseHubStore();
   const runner = deps.runner ?? runHubChat;
+  const researchRunner = deps.researchRunner ?? runHubResearch;
   const rateLimiter = deps.rateLimiter ?? new HubRateLimiter();
   const now = deps.now ?? Date.now;
   const logger = deps.logger ?? ((line: string) => console.log(line));
@@ -195,6 +201,8 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
           chat_app_day: HUB_CHAT_LIMITS.appDay,
           chat_tenant_day: HUB_CHAT_LIMITS.tenantDay,
           chat_user_day: HUB_CHAT_LIMITS.userDay,
+          research_charge: HUB_RESEARCH_CHARGE,
+          research_quota_pool: 'shared',
           tenant_per_minute: HUB_RATE_LIMITS.tenantPerMinute,
           user_per_minute: HUB_RATE_LIMITS.userPerMinute,
           max_concurrent_streams_per_tenant: HUB_RATE_LIMITS.maxConcurrentStreamsPerTenant,
@@ -227,6 +235,8 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
           chat_app_day: HUB_CHAT_LIMITS.appDay,
           chat_tenant_day: HUB_CHAT_LIMITS.tenantDay,
           chat_user_day: HUB_CHAT_LIMITS.userDay,
+          research_charge: HUB_RESEARCH_CHARGE,
+          research_quota_pool: 'shared',
         },
       });
     } catch (err) {
@@ -236,7 +246,7 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
 
   const prepareChat = async (
     req: express.Request,
-    scope: 'chat' | 'chat:stream'
+    scope: 'chat' | 'chat:stream' | 'research'
   ): Promise<{ prepared: PreparedChat } | { replay: Record<string, unknown> }> => {
     const credential = await authenticate(req, scope);
     const idempotencyKey = String(req.headers['idempotency-key'] ?? '').trim();
@@ -249,10 +259,11 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
     } catch {
       throw new HubError(422, 'VALIDATION_ERROR', 'Body bukan JSON yang valid.');
     }
-    const request = parseHubChatRequest(parsed);
+    const request =
+      scope === 'research' ? parseHubResearchRequest(parsed) : parseHubChatRequest(parsed);
     requireTenantMatch(credential, request.app_id, request.tenant_id);
-    const skill = findHubSkill(request.skill);
-    if (!skill) {
+    const skill = scope === 'research' ? findHubResearchSkill() : findHubSkill(request.skill);
+    if (!skill || (scope !== 'research' && skill.surface !== 'chat')) {
       throw new HubError(422, 'VALIDATION_ERROR', `Skill ${request.skill} tidak dikenal hub.`);
     }
     const userHash = hashHubUserId(request.app_id, request.tenant_id, request.user.id);
@@ -294,16 +305,19 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
       tenantId: request.tenant_id,
       userHash,
     });
+    const minRemaining = scope === 'research' ? HUB_RESEARCH_CHARGE : 1;
     if (
-      usage.app_day_remaining <= 0 ||
-      usage.tenant_day_remaining <= 0 ||
-      (usage.user_day_remaining ?? 0) <= 0
+      usage.app_day_remaining < minRemaining ||
+      usage.tenant_day_remaining < minRemaining ||
+      (usage.user_day_remaining ?? 0) < minRemaining
     ) {
       await store.releaseIdempotency(credential.key_id, idempotencyKey).catch(() => undefined);
       throw new HubError(
         429,
         'QUOTA_EXCEEDED',
-        'Kuota chat hub hari ini habis.',
+        scope === 'research'
+          ? 'Kuota hub hari ini tidak cukup untuk satu riset (butuh 5).'
+          : 'Kuota chat hub hari ini habis.',
         secondsUntilQuotaReset(now(), config.quotaTimezone)
       );
     }
@@ -326,10 +340,13 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
 
   const finalizeChat = async (
     prepared: PreparedChat,
-    result: HubChatResult,
+    result: HubChatResult | HubResearchResult,
     surface: string
   ): Promise<Record<string, unknown>> => {
-    const charge = chargeForTier(result.tier);
+    const isResearch = surface === 'research';
+    const charge = isResearch
+      ? HUB_RESEARCH_CHARGE
+      : chargeForTier((result as HubChatResult).tier);
     const charged = await store.charge({
       day: prepared.day,
       appId: prepared.request.app_id,
@@ -345,7 +362,7 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
       throw new HubError(
         429,
         'QUOTA_EXCEEDED',
-        'Kuota chat hub hari ini habis.',
+        isResearch ? 'Kuota hub hari ini tidak cukup untuk satu riset (butuh 5).' : 'Kuota chat hub hari ini habis.',
         secondsUntilQuotaReset(now(), config.quotaTimezone)
       );
     }
@@ -353,7 +370,13 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
       request_id: prepared.requestId,
       session_id: prepared.sessionId,
       message: result.message,
-      route: { tier: result.tier, label: result.tierLabel, rerouted: result.rerouted },
+      route: isResearch
+        ? { tier: 3, label: 'Riset Web', rerouted: false }
+        : {
+            tier: (result as HubChatResult).tier,
+            label: (result as HubChatResult).tierLabel,
+            rerouted: (result as HubChatResult).rerouted,
+          },
       skill: prepared.skill.id,
       citations: result.citations,
       proposed_actions: [],
@@ -373,7 +396,7 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
       tenant_id: prepared.request.tenant_id,
       user_hash: prepared.userHash,
       surface,
-      tier: result.tier,
+      tier: isResearch ? 3 : (result as HubChatResult).tier,
       charge,
       latency_ms: Math.max(0, now() - prepared.startedAt),
     });
@@ -381,13 +404,20 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
   };
 
   const runPrepared = async (prepared: PreparedChat, surface: string) => {
-    let result: HubChatResult;
+    let result: HubChatResult | HubResearchResult;
     try {
-      result = await runner({
-        request: prepared.request,
-        skill: prepared.skill,
-        userHash: prepared.userHash,
-      });
+      result =
+        surface === 'research'
+          ? await researchRunner({
+              request: prepared.request as HubResearchRequest,
+              skill: prepared.skill,
+              userHash: prepared.userHash,
+            })
+          : await runner({
+              request: prepared.request as HubChatRequest,
+              skill: prepared.skill,
+              userHash: prepared.userHash,
+            });
     } catch (err) {
       await store
         .releaseIdempotency(prepared.credential.key_id, prepared.idempotencyKey)
@@ -420,11 +450,13 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
     }
   });
 
-  router.post('/chat/stream', async (req, res) => {
+  const streamHandler =
+    (scope: 'chat:stream' | 'research', surface: string) =>
+    async (req: express.Request, res: express.Response) => {
     const requestId = requestIdOf(req);
     let releaseStream: (() => void) | null = null;
     try {
-      const outcome = await prepareChat(req, 'chat:stream');
+      const outcome = await prepareChat(req, scope);
       const tenantKey =
         'replay' in outcome
           ? null
@@ -479,7 +511,7 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
       }, 15_000);
       let body: Record<string, unknown>;
       try {
-        body = await runPrepared(prepared, 'chat:stream');
+        body = await runPrepared(prepared, surface);
       } finally {
         clearInterval(heartbeat);
       }
@@ -507,7 +539,11 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
     } finally {
       releaseStream?.();
     }
-  });
+    };
+  router.post('/chat/stream', streamHandler('chat:stream', 'chat:stream'));
+  // Fase 1b: riset selalu SSE (heartbeat menjaga koneksi selama
+  // riset 10-30 detik); event sama seperti chat stream.
+  router.post('/research', streamHandler('research', 'research'));
 
   const reserved = (scope: HubScope) => async (req: express.Request, res: express.Response) => {
     const requestId = requestIdOf(req);
@@ -518,7 +554,6 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
       sendError(res, err, requestId);
     }
   };
-  router.post('/research', reserved('research'));
   router.post('/images/generate', reserved('image'));
   router.post('/tts', reserved('tts'));
   router.post('/documents/generate', reserved('documents'));
