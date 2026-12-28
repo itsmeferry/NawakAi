@@ -147,6 +147,7 @@ export interface OmniChatResult {
     | 'groq'
     | 'openrouter'
     | 'requesty'
+    | 'cloudflare'
     | 'omniroute'
     | 'gemini-fallback'
     | 'openai-fallback'
@@ -161,24 +162,26 @@ export type LlmProvider =
   | 'groq'
   | 'openrouter'
   | 'requesty'
+  | 'cloudflare'
   | 'omniroute'
   | 'gemini-fallback'
   | 'openai-fallback';
 
 /** Nama provider yang tampil di diagnostics/prioritas router. */
-export type LlmRouterProvider = 'groq' | 'gemini' | 'openrouter' | 'requesty' | 'openai' | 'omniroute';
+export type LlmRouterProvider = 'groq' | 'gemini' | 'openrouter' | 'requesty' | 'cloudflare' | 'openai' | 'omniroute';
 
 const AUTO_PROVIDER_PRIORITY: LlmRouterProvider[] = [
   'groq',
   'gemini',
   'openrouter',
   'requesty',
+  'cloudflare',
   'openai',
   'omniroute',
 ];
 
 /**
- * Urutan prioritas aktif. "auto": Groq -> Gemini -> OpenRouter -> Requesty -> OpenAI ->
+ * Urutan prioritas aktif. "auto": Groq -> Gemini -> OpenRouter -> Requesty -> Cloudflare -> OpenAI ->
  * OmniRoute. Provider utama eksplisit naik ke depan, sisanya tetap jadi
  * fallback berurutan. OmniRoute hanya masuk daftar bila diaktifkan
  * (OMNIROUTE_ENABLED=true + base URL terisi); selain itu dilewati total.
@@ -204,6 +207,7 @@ export interface LlmDiagnosticSnapshot {
   lastGroqErrorCode: string | null;
   lastOpenRouterErrorCode: string | null;
   lastRequestyErrorCode: string | null;
+  lastCloudflareErrorCode: string | null;
   lastSuccessProvider: LlmProvider | null;
   lastSuccessModel: string | null;
   lastSuccessAt: string | null;
@@ -221,6 +225,7 @@ const llmDiagnostics: LlmDiagnosticSnapshot = {
   lastGroqErrorCode: null,
   lastOpenRouterErrorCode: null,
   lastRequestyErrorCode: null,
+  lastCloudflareErrorCode: null,
   lastSuccessProvider: null,
   lastSuccessModel: null,
   lastSuccessAt: null,
@@ -242,6 +247,7 @@ export function resetLlmDiagnostics(): void {
   llmDiagnostics.lastGroqErrorCode = null;
   llmDiagnostics.lastOpenRouterErrorCode = null;
   llmDiagnostics.lastRequestyErrorCode = null;
+  llmDiagnostics.lastCloudflareErrorCode = null;
   resetProviderCircuitBreakers();
   llmDiagnostics.lastSuccessProvider = null;
   llmDiagnostics.lastSuccessModel = null;
@@ -362,6 +368,7 @@ export function getProviderCooldowns(
     gemini: 'gemini-fallback',
     openrouter: 'openrouter',
     requesty: 'requesty',
+    cloudflare: 'cloudflare',
     openai: 'openai-fallback',
     omniroute: 'omniroute',
   };
@@ -549,6 +556,7 @@ export function getModelHealthStatuses(now: number = Date.now()): ModelHealthSta
     ['gemini', 'gemini-fallback', serverConfig.geminiFallbackModels],
     ['openrouter', 'openrouter', serverConfig.openRouterModels],
     ['requesty', 'requesty', serverConfig.requestyModels],
+    ['cloudflare', 'cloudflare', serverConfig.cloudflareTextModels],
     ['openai', 'openai-fallback', serverConfig.openaiFallbackModels],
   ];
   if (serverConfig.omniRouteEnabled) {
@@ -664,6 +672,8 @@ export function recordLlmDiagnosticError(
     llmDiagnostics.lastOpenRouterErrorCode = code;
   } else if (provider === 'requesty') {
     llmDiagnostics.lastRequestyErrorCode = code;
+  } else if (provider === 'cloudflare') {
+    llmDiagnostics.lastCloudflareErrorCode = code;
   } else {
     llmDiagnostics.lastOpenAiErrorCode = code;
   }
@@ -834,10 +844,12 @@ interface OpenAiCompatibleParams {
   signal?: AbortSignal;
   responseFormatJson?: boolean;
   extraHeaders?: Record<string, string>;
+  /** Field body tambahan per model, mis. matikan thinking Gemma di Cloudflare. */
+  extraBodyForModel?: (model: string) => Record<string, unknown> | undefined;
 }
 
 /**
- * Adapter OpenAI-compatible bersama untuk Groq, OpenRouter, Requesty, OpenAI, dan
+ * Adapter OpenAI-compatible bersama untuk Groq, OpenRouter, Requesty, Cloudflare, OpenAI, dan
  * OmniRoute. Menghormati circuit breaker per provider+model: provider
  * cooldown (kredensial) atau semua model cooldown = dilewati tanpa fetch;
  * model yang gagal cooldown sendiri, model berikutnya tetap dicoba.
@@ -907,6 +919,7 @@ export async function callOpenAiCompatibleChatCompletion(
           temperature: params.temperature,
           messages: params.messages,
           ...(params.responseFormatJson ? { response_format: { type: 'json_object' } } : {}),
+          ...(params.extraBodyForModel?.(model) ?? {}),
         }),
       });
 
@@ -1085,6 +1098,35 @@ export async function callRequestyChatCompletion(params: {
   });
 }
 
+export async function callCloudflareChatCompletion(params: {
+  messages: LlmMessage[];
+  temperature: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  responseFormatJson?: boolean;
+}): Promise<LlmAttemptResult> {
+  // Cadangan terakhir sebelum OpenAI: kredensial sama dengan NawakImage,
+  // kuota Neurons berbagi dengan gambar. Tanpa account id/token adapter
+  // bersama mengembalikan NOT_CONFIGURED tanpa fetch. Thinking Gemma
+  // dimatikan agar jawaban cepat dan hemat Neurons.
+  return callOpenAiCompatibleChatCompletion({
+    provider: 'cloudflare',
+    label: 'cloudflare',
+    baseUrl: serverConfig.cloudflareTextBaseUrl,
+    apiKey: serverConfig.cloudflareApiToken || null,
+    models: serverConfig.cloudflareTextModels,
+    messages: params.messages,
+    temperature: params.temperature,
+    timeoutMs: Math.max(2000, Math.min(30000, params.timeoutMs ?? 12000)),
+    signal: params.signal,
+    responseFormatJson: params.responseFormatJson,
+    extraBodyForModel: (model) =>
+      model.includes('gemma-4')
+        ? { chat_template_kwargs: { enable_thinking: false } }
+        : undefined,
+  });
+}
+
 export async function callOmniRouteChatCompletion(params: {
   messages: LlmMessage[];
   temperature: number;
@@ -1259,7 +1301,7 @@ export async function generateChatCompletion(params: {
   };
 
   const tryOpenAiCompatible = (
-    provider: 'groq' | 'openrouter' | 'requesty' | 'openai-fallback',
+    provider: 'groq' | 'openrouter' | 'requesty' | 'cloudflare' | 'openai-fallback',
     label: string,
     call: () => Promise<LlmAttemptResult>,
     configured: boolean,
@@ -1316,6 +1358,18 @@ export async function generateChatCompletion(params: {
       Boolean(serverConfig.requestyApiKey),
       serverConfig.requestyModels[0]
     ),
+    cloudflare: tryOpenAiCompatible(
+      'cloudflare',
+      'Cloudflare',
+      () =>
+        callCloudflareChatCompletion({
+          messages,
+          temperature,
+          timeoutMs: structured ? 24000 : 12000,
+        }),
+      Boolean(serverConfig.cloudflareAccountId && serverConfig.cloudflareApiToken),
+      serverConfig.cloudflareTextModels[0]
+    ),
     openai: tryOpenAiCompatible(
       'openai-fallback',
       'OpenAI',
@@ -1332,7 +1386,7 @@ export async function generateChatCompletion(params: {
   };
 
   // Teks saja: urutan prioritas router (auto: Groq -> Gemini -> OpenRouter
-  // -> Requesty -> OpenAI -> OmniRoute hanya bila diaktifkan). Groq/OpenRouter/Requesty menerima
+  // -> Requesty -> Cloudflare -> OpenAI -> OmniRoute hanya bila diaktifkan). Groq/OpenRouter/Requesty/Cloudflare menerima
   // pesan teks saja.
   // Dengan gambar: Gemini (vision terbukti) -> OpenAI (image_url) ->
   // OmniRoute (content parts, hanya bila diaktifkan) terakhir, agar model
@@ -1360,7 +1414,7 @@ export async function generateChatCompletion(params: {
 
 /**
  * Streaming delta nyata mengikuti prioritas router yang sama
- * (auto: Groq -> Gemini -> OpenRouter -> Requesty -> OpenAI -> OmniRoute bila aktif).
+ * (auto: Groq -> Gemini -> OpenRouter -> Requesty -> Cloudflare -> OpenAI -> OmniRoute bila aktif).
  * Provider pertama yang mengirim delta menang; kegagalan sebelum delta
  * pertama jatuh ke provider berikutnya, kegagalan di tengah stream
  * menghentikan (tidak mengulang jawaban dari awal). Dipakai NawakVoice
@@ -1390,6 +1444,7 @@ export async function generateChatCompletionStream(
   const streamOpenAiCompatible = async (cfg: {
     provider: LlmProvider; label: string; baseUrl: string; apiKey: string | null;
     models: string[]; extraHeaders?: Record<string, string>;
+    extraBodyForModel?: (model: string) => Record<string, unknown> | undefined;
   }): Promise<{ text: string; model: string } | null> => {
     if (!cfg.baseUrl || !cfg.apiKey) return null;
     if (getProviderCooldownRemainingMs(cfg.provider) > 0) return null;
@@ -1406,7 +1461,7 @@ export async function generateChatCompletionStream(
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}`, Accept: 'text/event-stream', ...(cfg.extraHeaders ?? {}) },
           signal: controller.signal,
-          body: JSON.stringify({ model, temperature, stream: true, messages }),
+          body: JSON.stringify({ model, temperature, stream: true, messages, ...(cfg.extraBodyForModel?.(model) ?? {}) }),
         });
         if (!res.ok || !res.body) {
           const code = classifyLlmErrorCode(res.status, `HTTP_${res.status}`);
@@ -1501,6 +1556,7 @@ export async function generateChatCompletionStream(
     gemini: async () => { const r = await streamGemini(); return r && { ...r, routeSource: 'gemini-fallback' as const }; },
     openrouter: async () => { const r = await streamOpenAiCompatible({ provider: 'openrouter', label: 'openrouter', baseUrl: serverConfig.openRouterBaseUrl, apiKey: serverConfig.openRouterApiKey, models: serverConfig.openRouterModels, extraHeaders: { 'HTTP-Referer': serverConfig.appUrl, 'X-Title': 'NawakAi' } }); return r && { ...r, routeSource: 'openrouter' as const }; },
     requesty: async () => { const r = await streamOpenAiCompatible({ provider: 'requesty', label: 'requesty', baseUrl: serverConfig.requestyBaseUrl, apiKey: serverConfig.requestyApiKey, models: serverConfig.requestyModels }); return r && { ...r, routeSource: 'requesty' as const }; },
+    cloudflare: async () => { const r = await streamOpenAiCompatible({ provider: 'cloudflare', label: 'cloudflare', baseUrl: serverConfig.cloudflareTextBaseUrl, apiKey: serverConfig.cloudflareApiToken || null, models: serverConfig.cloudflareTextModels, extraBodyForModel: (model) => model.includes('gemma-4') ? { chat_template_kwargs: { enable_thinking: false } } : undefined }); return r && { ...r, routeSource: 'cloudflare' as const }; },
     openai: async () => { const r = await streamOpenAiCompatible({ provider: 'openai-fallback', label: 'openai', baseUrl: serverConfig.openaiBaseUrl, apiKey: serverConfig.openaiApiKey, models: serverConfig.openaiFallbackModels }); return r && { ...r, routeSource: 'openai-fallback' as const }; },
     omniroute: async () => {
       if (!serverConfig.omniRouteEnabled) return null;

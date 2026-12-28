@@ -27,6 +27,7 @@ export type LlmPrimaryProvider =
   | 'gemini'
   | 'openrouter'
   | 'requesty'
+  | 'cloudflare'
   | 'openai'
   | 'omniroute';
 
@@ -71,12 +72,42 @@ export function resolveRequestyModels(raw?: string): string[] {
   return allowed.length > 0 ? allowed : [...SAFE_REQUESTY_MODELS];
 }
 
+// Cloudflare Workers AI teks: cadangan terakhir sebelum OpenAI memakai
+// kredensial yang sama dengan NawakImage. Kuota 10.000 Neurons/hari
+// berbagi dengan gambar; di Workers Free kuota habis = request gagal
+// tanpa tagihan, sedangkan Workers Paid menagih di atas alokasi gratis.
+// Allowlist hanya model teks hemat terverifikasi docs resmi Cloudflare
+// (Gemma 4 26B A4B $0.10/$0.30 per M token, GLM-4.7-Flash $0.0605/$0.40);
+// CLOUDFLARE_TEXT_MODEL di luar allowlist diabaikan agar tidak diam-diam
+// memakai model mahal yang menghabiskan Neurons.
+export const SAFE_CLOUDFLARE_TEXT_MODELS = [
+  '@cf/google/gemma-4-26b-a4b-it',
+  '@cf/zai-org/glm-4.7-flash',
+] as const;
+export const DEFAULT_CLOUDFLARE_TEXT_MODELS = ['@cf/google/gemma-4-26b-a4b-it'] as const;
+
+export function resolveCloudflareTextModels(raw?: string): string[] {
+  const requested = parseModelList(raw, DEFAULT_CLOUDFLARE_TEXT_MODELS);
+  const allowed = requested.filter((m) =>
+    (SAFE_CLOUDFLARE_TEXT_MODELS as readonly string[]).includes(m)
+  );
+  const rejected = requested.filter((m) => !allowed.includes(m));
+  if (rejected.length > 0) {
+    console.warn(
+      '[config] Mengabaikan CLOUDFLARE_TEXT_MODEL di luar allowlist hemat: %s',
+      rejected.join(',')
+    );
+  }
+  return allowed.length > 0 ? allowed : [...DEFAULT_CLOUDFLARE_TEXT_MODELS];
+}
+
 export function resolveLlmPrimaryProvider(raw?: string): LlmPrimaryProvider {
   const candidate = (raw ?? '').trim().toLowerCase();
   return candidate === 'groq' ||
     candidate === 'gemini' ||
     candidate === 'openrouter' ||
     candidate === 'requesty' ||
+    candidate === 'cloudflare' ||
     candidate === 'openai' ||
     candidate === 'omniroute'
     ? candidate
@@ -302,9 +333,27 @@ export const serverConfig = {
   s3AccessKeyId: getEnv('S3_ACCESS_KEY_ID', ''),
   s3SecretAccessKey: getEnv('S3_SECRET_ACCESS_KEY', ''),
 
-  cloudflareAccountId: getEnv('CLOUDFLARE_ACCOUNT_ID', ''),
-  cloudflareApiToken: getEnv('CLOUDFLARE_API_TOKEN', ''),
-  cloudflareImageModel: getEnv('CLOUDFLARE_IMAGE_MODEL', '@cf/black-forest-labs/flux-1-schnell'),
+  // Kredensial Cloudflare hanya dibaca di server (gambar + teks);
+  // diagnostics hanya menampilkan boolean, tidak pernah nilai/token.
+  get cloudflareAccountId(): string {
+    return getEnv('CLOUDFLARE_ACCOUNT_ID', '');
+  },
+  get cloudflareApiToken(): string {
+    return getEnv('CLOUDFLARE_API_TOKEN', '');
+  },
+  get cloudflareImageModel(): string {
+    return getEnv('CLOUDFLARE_IMAGE_MODEL', '@cf/black-forest-labs/flux-1-schnell');
+  },
+  get cloudflareTextModels(): string[] {
+    return resolveCloudflareTextModels(process.env.CLOUDFLARE_TEXT_MODEL);
+  },
+  /** Base OpenAI-compatible Workers AI; kosong bila account id belum diisi. */
+  get cloudflareTextBaseUrl(): string {
+    const accountId = this.cloudflareAccountId;
+    return accountId
+      ? `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1`
+      : '';
+  },
 
   videoProvider: getEnv('VIDEO_PROVIDER', 'generic').toLowerCase(),
   videoApiBaseUrl: getEnv('VIDEO_API_BASE_URL', '').replace(/\/+$/, ''),
@@ -338,6 +387,10 @@ export function hasOpenAiFallbackConfig(): boolean {
 }
 
 export function hasCloudflareImageConfig(): boolean {
+  return Boolean(serverConfig.cloudflareAccountId && serverConfig.cloudflareApiToken);
+}
+
+export function hasCloudflareTextConfig(): boolean {
   return Boolean(serverConfig.cloudflareAccountId && serverConfig.cloudflareApiToken);
 }
 

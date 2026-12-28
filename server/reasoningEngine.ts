@@ -1,4 +1,5 @@
 import {
+  callCloudflareChatCompletion,
   callGeminiTextWithFallback,
   callGroqChatCompletion,
   callOmniRouteChatCompletion,
@@ -33,6 +34,7 @@ export const PLANNER_TIMEOUTS_MS = {
   gemini: 6000,
   openrouter: 5000,
   requesty: 5000,
+  cloudflare: 4000,
   openai: 4000,
 } as const;
 export const PLANNER_TOTAL_BUDGET_MS = 6000;
@@ -103,8 +105,8 @@ const INTERNAL_TERM_PATTERNS: Array<[RegExp, string]> = [
   [/\bOPENAI_MODEL\b/g, 'model OpenAI'],
   [/\bVIDEO_API_BASE_URL\b/g, 'layanan render video'],
   [/\bVIDEO_API_KEY\b/g, 'kredensial layanan video'],
-  [/\bCLOUDFLARE_ACCOUNT_ID\b/g, 'layanan render gambar'],
-  [/\bCLOUDFLARE_API_TOKEN\b/g, 'akses layanan gambar'],
+  [/\bCLOUDFLARE_ACCOUNT_ID\b/g, 'layanan Cloudflare'],
+  [/\bCLOUDFLARE_API_TOKEN\b/g, 'akses layanan Cloudflare'],
   [/\bVITE_[A-Z0-9_]+\b/g, 'pengaturan aplikasi'],
   [/\b002_prompt_templates\.sql\b/gi, 'pustaka prompt'],
   [/\bprompt_templates\b/gi, 'template asisten'],
@@ -651,7 +653,7 @@ async function runLlmPlannerWithBudget(
   const errorParts: string[] = [];
 
   // Planner mengikuti prioritas router yang sama dengan chat (auto: Groq ->
-  // Gemini -> OpenRouter -> Requesty -> OpenAI -> OmniRoute hanya bila diaktifkan),
+  // Gemini -> OpenRouter -> Requesty -> Cloudflare -> OpenAI -> OmniRoute hanya bila diaktifkan),
   // sehingga tidak ada lagi penantian OmniRoute 503 di jalur planner.
   const plannerMessages = [
     {
@@ -666,12 +668,12 @@ async function runLlmPlannerWithBudget(
     text: string | null;
     model: string | null;
     errorSummary: string | null;
-    diagnosticProvider: 'groq' | 'openrouter' | 'requesty' | 'omniroute' | 'gemini-fallback' | 'openai-fallback';
+    diagnosticProvider: 'groq' | 'openrouter' | 'requesty' | 'cloudflare' | 'omniroute' | 'gemini-fallback' | 'openai-fallback';
   }>;
 
   const compatibleAttempt = (
     label: string,
-    diagnosticProvider: 'groq' | 'openrouter' | 'requesty' | 'omniroute' | 'openai-fallback',
+    diagnosticProvider: 'groq' | 'openrouter' | 'requesty' | 'cloudflare' | 'omniroute' | 'openai-fallback',
     configured: boolean,
     fallbackModel: string,
     call: () => Promise<{ ok: boolean; text?: string; model?: string; errorSummary?: string }>
@@ -760,6 +762,19 @@ async function runLlmPlannerWithBudget(
         callRequestyChatCompletion({
           temperature: 0.15,
           timeoutMs: PLANNER_TIMEOUTS_MS.requesty,
+          responseFormatJson: true,
+          messages: plannerMessages,
+        })
+    ),
+    cloudflare: compatibleAttempt(
+      'cloudflare',
+      'cloudflare',
+      Boolean(serverConfig.cloudflareAccountId && serverConfig.cloudflareApiToken),
+      serverConfig.cloudflareTextModels[0],
+      () =>
+        callCloudflareChatCompletion({
+          temperature: 0.15,
+          timeoutMs: PLANNER_TIMEOUTS_MS.cloudflare,
           responseFormatJson: true,
           messages: plannerMessages,
         })

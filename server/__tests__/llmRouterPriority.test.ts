@@ -1,14 +1,17 @@
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  hasCloudflareTextConfig,
   hasRequestyConfig,
   parseModelList,
+  resolveCloudflareTextModels,
   resolveLlmPrimaryProvider,
   resolveRequestyModels,
   resolveOmniRouteEnabled,
   serverConfig,
 } from '../config.ts';
 import {
+  callCloudflareChatCompletion,
   callGroqChatCompletion,
   callOmniRouteChatCompletion,
   callOpenRouterChatCompletion,
@@ -46,6 +49,9 @@ const ENV_KEYS = [
   'REQUESTY_API_KEY',
   'REQUESTY_BASE_URL',
   'REQUESTY_MODELS',
+  'CLOUDFLARE_ACCOUNT_ID',
+  'CLOUDFLARE_API_TOKEN',
+  'CLOUDFLARE_TEXT_MODEL',
   'GEMINI_API_KEY',
   'OPENAI_API_KEY',
 ] as const;
@@ -74,6 +80,7 @@ describe('LLM router config defaults', () => {
     assert.equal(resolveLlmPrimaryProvider('bogus'), 'auto');
     assert.equal(resolveLlmPrimaryProvider('Groq'), 'groq');
     assert.equal(resolveLlmPrimaryProvider('requesty'), 'requesty');
+    assert.equal(resolveLlmPrimaryProvider('cloudflare'), 'cloudflare');
     assert.equal(serverConfig.llmPrimaryProvider, 'auto');
     assert.equal(serverConfig.omniRouteEnabled, false);
     assert.equal(resolveOmniRouteEnabled(undefined, 'https://omni.test/v1'), false);
@@ -105,11 +112,11 @@ describe('LLM router config defaults', () => {
 });
 
 describe('LLM provider priority', () => {
-  it('auto priority is Groq -> Gemini -> OpenRouter -> Requesty -> OpenAI, OmniRoute skipped when disabled', () => {
+  it('auto priority is Groq -> Gemini -> OpenRouter -> Requesty -> Cloudflare -> OpenAI, OmniRoute skipped when disabled', () => {
     clearProviderEnv();
     process.env.OMNIROUTE_BASE_URL = 'https://omniroute.test/v1';
     process.env.OMNIROUTE_API_KEY = 'sk-omni-test';
-    assert.deepEqual(resolveLlmProviderPriority(), ['groq', 'gemini', 'openrouter', 'requesty', 'openai']);
+    assert.deepEqual(resolveLlmProviderPriority(), ['groq', 'gemini', 'openrouter', 'requesty', 'cloudflare', 'openai']);
   });
 
   it('OmniRoute joins last only when explicitly enabled', () => {
@@ -121,6 +128,7 @@ describe('LLM provider priority', () => {
       'gemini',
       'openrouter',
       'requesty',
+      'cloudflare',
       'openai',
       'omniroute',
     ]);
@@ -129,10 +137,10 @@ describe('LLM provider priority', () => {
   it('explicit primary provider goes first, rest stay as ordered fallback', () => {
     clearProviderEnv();
     process.env.LLM_PRIMARY_PROVIDER = 'openrouter';
-    assert.deepEqual(resolveLlmProviderPriority(), ['openrouter', 'groq', 'gemini', 'requesty', 'openai']);
+    assert.deepEqual(resolveLlmProviderPriority(), ['openrouter', 'groq', 'gemini', 'requesty', 'cloudflare', 'openai']);
     process.env.LLM_PRIMARY_PROVIDER = 'omniroute';
     // OmniRoute tetap dilewati total selama belum diaktifkan.
-    assert.deepEqual(resolveLlmProviderPriority(), ['groq', 'gemini', 'openrouter', 'requesty', 'openai']);
+    assert.deepEqual(resolveLlmProviderPriority(), ['groq', 'gemini', 'openrouter', 'requesty', 'cloudflare', 'openai']);
   });
 
   it('skips OmniRoute entirely (no fetch) when disabled, even with key+base set', async () => {
@@ -441,6 +449,7 @@ describe('Requesty free-only provider', () => {
       'groq',
       'gemini',
       'openrouter',
+      'cloudflare',
       'openai',
     ]);
     process.env.REQUESTY_API_KEY = 'test-requesty-key';
@@ -501,6 +510,156 @@ describe('Requesty free-only provider', () => {
     const deltas: string[] = [];
     const out = await generateChatCompletionStream({ prompt: 'Halo' }, (d) => deltas.push(d));
     assert.equal(out.routeSource, 'requesty');
+    assert.equal(out.text, 'Halo');
+    assert.deepEqual(deltas, ['Ha', 'lo']);
+  });
+});
+
+describe('Cloudflare Workers AI text provider', () => {
+  it('default model hemat + allowlist menolak model mahal di luar daftar', () => {
+    clearProviderEnv();
+    assert.deepEqual(serverConfig.cloudflareTextModels, ['@cf/google/gemma-4-26b-a4b-it']);
+    assert.equal(serverConfig.cloudflareTextBaseUrl, '');
+    assert.equal(hasCloudflareTextConfig(), false);
+    assert.deepEqual(resolveCloudflareTextModels('@cf/moonshotai/kimi-k2.6'), [
+      '@cf/google/gemma-4-26b-a4b-it',
+    ]);
+    process.env.CLOUDFLARE_TEXT_MODEL = '@cf/zai-org/glm-4.7-flash,@cf/moonshotai/kimi-k2.6';
+    assert.deepEqual(serverConfig.cloudflareTextModels, ['@cf/zai-org/glm-4.7-flash']);
+  });
+
+  it('tanpa kredensial nonaktif tanpa fetch, fallback lanjut ke OpenAI', async () => {
+    clearProviderEnv();
+    const direct = await callCloudflareChatCompletion({
+      messages: [{ role: 'user', content: 'halo' }],
+      temperature: 0.2,
+    });
+    assert.equal(direct.ok, false);
+    assert.equal(direct.errorCode, 'NOT_CONFIGURED');
+
+    process.env.OPENAI_API_KEY = 'sk-test-openai';
+    const urls: string[] = [];
+    globalThis.fetch = async (url) => {
+      urls.push(String(url));
+      return new Response(
+        JSON.stringify({ model: 'gpt-4o-mini', choices: [{ message: { content: 'dari OpenAI' } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+    const out = await generateChatCompletion({ prompt: 'Halo' });
+    assert.equal(out.routeSource, 'openai-fallback');
+    assert.deepEqual(urls, ['https://api.openai.com/v1/chat/completions']);
+  });
+
+  it('urutan fallback: Requesty nonaktif -> Cloudflare menjawab, OpenAI tidak disentuh', async () => {
+    clearProviderEnv();
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acct-test-123';
+    process.env.CLOUDFLARE_API_TOKEN = 'super-secret-cf-token';
+    process.env.OPENAI_API_KEY = 'sk-test-openai';
+    const urls: string[] = [];
+    const bodies: Array<Record<string, unknown>> = [];
+    globalThis.fetch = async (url, init) => {
+      urls.push(String(url));
+      bodies.push(JSON.parse(String((init as RequestInit).body)) as Record<string, unknown>);
+      return new Response(
+        JSON.stringify({
+          model: '@cf/google/gemma-4-26b-a4b-it',
+          choices: [{ message: { content: 'dari Cloudflare' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+    const out = await generateChatCompletion({ prompt: 'Halo' });
+    assert.equal(out.routeSource, 'cloudflare');
+    assert.equal(out.text, 'dari Cloudflare');
+    assert.deepEqual(urls, [
+      'https://api.cloudflare.com/client/v4/accounts/acct-test-123/ai/v1/chat/completions',
+    ]);
+    assert.equal(bodies[0].model, '@cf/google/gemma-4-26b-a4b-it');
+    assert.deepEqual(bodies[0].chat_template_kwargs, { enable_thinking: false });
+  });
+
+  it('LLM_PRIMARY_PROVIDER=cloudflare menaikkan Cloudflare ke depan untuk tes live', async () => {
+    clearProviderEnv();
+    process.env.LLM_PRIMARY_PROVIDER = 'cloudflare';
+    assert.deepEqual(resolveLlmProviderPriority(), [
+      'cloudflare',
+      'groq',
+      'gemini',
+      'openrouter',
+      'requesty',
+      'openai',
+    ]);
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acct-test-123';
+    process.env.CLOUDFLARE_API_TOKEN = 'super-secret-cf-token';
+    process.env.GROQ_API_KEY = 'gsk-test';
+    const urls: string[] = [];
+    globalThis.fetch = async (url) => {
+      urls.push(String(url));
+      return new Response(
+        JSON.stringify({
+          model: '@cf/google/gemma-4-26b-a4b-it',
+          choices: [{ message: { content: 'forced' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+    const out = await generateChatCompletion({ prompt: 'Halo' });
+    assert.equal(out.routeSource, 'cloudflare');
+    assert.deepEqual(urls, [
+      'https://api.cloudflare.com/client/v4/accounts/acct-test-123/ai/v1/chat/completions',
+    ]);
+  });
+
+  it('403 meng-cooldown provider Cloudflare 5 menit + diagnostics tanpa token/account', async () => {
+    clearProviderEnv();
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acct-test-123';
+    process.env.CLOUDFLARE_API_TOKEN = 'super-secret-cf-token';
+    let fetches = 0;
+    globalThis.fetch = async () => {
+      fetches += 1;
+      return new Response('forbidden', { status: 403 });
+    };
+    const first = await callCloudflareChatCompletion({
+      messages: [{ role: 'user', content: 'halo' }],
+      temperature: 0.2,
+    });
+    assert.equal(first.ok, false);
+    assert.equal(first.errorCode, 'HTTP_403');
+    assert.equal(getProviderCooldownRemainingMs('cloudflare') > 290_000, true);
+    assert.equal(getLlmDiagnostics().lastCloudflareErrorCode, 'HTTP_403');
+    const second = await callCloudflareChatCompletion({
+      messages: [{ role: 'user', content: 'halo lagi' }],
+      temperature: 0.2,
+    });
+    assert.equal(second.errorCode, 'COOLDOWN');
+    assert.equal(fetches, 1);
+    const health = getModelHealthStatuses().find((m) => m.provider === 'cloudflare');
+    assert.equal(health?.model, '@cf/google/gemma-4-26b-a4b-it');
+    const diagJson = JSON.stringify([getModelHealthStatuses(), getProviderCooldowns()]);
+    assert.equal(diagJson.includes('super-secret-cf-token'), false);
+    assert.equal(diagJson.includes('acct-test-123'), false);
+  });
+
+  it('stream delta lewat Cloudflare saat dipaksa jadi provider utama', async () => {
+    clearProviderEnv();
+    process.env.LLM_PRIMARY_PROVIDER = 'cloudflare';
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acct-test-123';
+    process.env.CLOUDFLARE_API_TOKEN = 'super-secret-cf-token';
+    globalThis.fetch = async (url) => {
+      assert.equal(
+        String(url),
+        'https://api.cloudflare.com/client/v4/accounts/acct-test-123/ai/v1/chat/completions'
+      );
+      const body =
+        'data: {"choices":[{"delta":{"content":"Ha"}}]}\n\n' +
+        'data: {"choices":[{"delta":{"content":"lo"}}]}\n\n' +
+        'data: [DONE]\n\n';
+      return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    };
+    const deltas: string[] = [];
+    const out = await generateChatCompletionStream({ prompt: 'Halo' }, (d) => deltas.push(d));
+    assert.equal(out.routeSource, 'cloudflare');
     assert.equal(out.text, 'Halo');
     assert.deepEqual(deltas, ['Ha', 'lo']);
   });
