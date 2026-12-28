@@ -167,6 +167,29 @@ const INTERNAL_TERM_PATTERNS: RegExp[] = [
 ];
 
 const CITATION_MARKER_PATTERN = /\[(\d+)\]/g;
+
+/**
+ * Penanda klaim angka turunan: angka hasil hitungan/konversi dari angka
+ * bersumber (mis. per gram dari per ons, selisih/persen dua harga) tidak
+ * muncul persis di snippet sumber. Klaim seperti itu sah hanya bila
+ * dinyatakan sebagai hitungan DAN menunjuk penanda [n] sumber asalnya
+ * yang valid — bukan disajikan seolah dikutip langsung.
+ */
+const CALCULATION_CLAIM_PATTERN =
+  /(hasil hitungan|dihitung dari|perhitungan dari|konversi dari|selisih dari|dikonversi dari)/i;
+
+/** Kalimat klaim tertandai sah: URL sumber, atau [n] valid (kutipan langsung maupun hitungan dari sumber asal). */
+function isSupportedClaimSentence(sentence: string, validCitationCount: number): boolean {
+  if (/https?:\/\//i.test(sentence)) return true;
+  const markers = [...sentence.matchAll(CITATION_MARKER_PATTERN)].map((m) => Number(m[1]));
+  // Klaim hitungan tanpa penanda sumber asal sama tidak tertandainya
+  // dengan angka bebas; frasa hitungan saja bukan rujukan.
+  if (CALCULATION_CLAIM_PATTERN.test(sentence) && markers.length === 0) return false;
+  if (markers.length === 0) return false;
+  // Penanda di luar daftar sumber tidak mendukung klaim apa pun,
+  // termasuk klaim hitungan; error penanda tidak valid tetap terbit.
+  return markers.every((n) => n >= 1 && n <= validCitationCount);
+}
 const OUTPUT_URL_PATTERN = /https?:\/\/[^\s)\]}>"']+/gi;
 
 /** Klaim faktual yang wajib bisa ditelusuri ke sumber: angka, persen, uang, tanggal/tahun. */
@@ -315,8 +338,7 @@ export function verifyOutput(input: VerifierInput): VerifierResult {
       const unsupportedClaims = sentences.filter(
         (sentence) =>
           FACTUAL_CLAIM_PATTERN.test(sentence) &&
-          !/\[\d+\]/.test(sentence) &&
-          !/https?:\/\//i.test(sentence)
+          !isSupportedClaimSentence(sentence, validCitations.length)
       );
       if (unsupportedClaims.length > 0) {
         issues.push({
@@ -481,11 +503,15 @@ export function buildCitationRepairInstruction(issues: VerifierIssue[]): string 
     'Perbaiki HANYA penandaan sitasi pada jawaban riset berikut. ' +
     'Klaim angka/tanggal ini belum ditandai rujukan sumbernya:\n' +
     `${claimList}\n` +
-    'Untuk tiap klaim, tambahkan penanda [n] di akhir kalimatnya HANYA bila ' +
-    'sumber bernomor itu benar-benar memuat angka/tanggal tersebut. ' +
-    'Bila tidak ada sumber yang memuatnya, hapus angka/tanggal itu atau ' +
-    'lunakkan jadi tanpa angka. Dilarang mengarang sumber, mengubah isi ' +
-    'lain, atau menulis ulang bebas. Kembalikan jawaban utuh hasil perbaikan.'
+    'Untuk tiap klaim, pilih salah satu: (1) tambahkan penanda [n] di akhir ' +
+    'kalimatnya HANYA bila sumber bernomor itu benar-benar memuat ' +
+    'angka/tanggal tersebut; (2) bila angka itu hasil hitungan/konversi ' +
+    'dari angka bersumber, nyatakan sebagai hitungan dari sumber asalnya, ' +
+    'contoh: "Setara sekitar Rp69.000 per gram (hasil hitungan dari harga ' +
+    'per ons [1])."; atau (3) bila tidak bisa ditelusur ke sumber mana ' +
+    'pun, hapus angka/tanggal itu atau lunakkan jadi tanpa angka. ' +
+    'Dilarang mengarang sumber, menambah angka baru, mengubah isi lain, ' +
+    'atau menulis ulang bebas. Kembalikan jawaban utuh hasil perbaikan.'
   );
 }
 

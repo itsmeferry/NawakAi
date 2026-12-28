@@ -211,7 +211,7 @@ async function summarizeSearchItems(params: {
         `Tanggal hari ini: ${jakartaTodayLabel()} (Asia/Jakarta); frasa waktu relatif dihitung dari tanggal ini.\n` +
         `Susun ringkasan riset web dalam Bahasa Indonesia untuk pertanyaan: "${params.query}".\n` +
         `Gunakan HANYA sumber berikut, jangan menambah fakta di luar sumber. ` +
-        `Tulis poin-poin temuan utama. ATURAN SITASI WAJIB: setiap kalimat/poin yang memuat angka, harga, persen, atau tanggal HARUS diakhiri penanda [n] dari sumber yang benar-benar memuat angka/tanggal itu, contoh: "Harga emas Rp2.160.694 per gram [1]." Dilarang angka/tanggal tanpa penanda.\n\n${sourceList}`,
+        `Tulis poin-poin temuan utama. ATURAN SITASI WAJIB: setiap kalimat/poin yang memuat angka, harga, persen, atau tanggal HARUS diakhiri penanda [n] dari sumber yang benar-benar memuat angka/tanggal itu, contoh: "Harga emas Rp2.160.694 per gram [1]." Dilarang angka/tanggal tanpa penanda. Angka turunan hasil hitungan/konversi (mis. per gram dari per ons, selisih/persen dua harga) wajib dinyatakan sebagai hitungan dari angka sumber asalnya dengan penanda sumber itu, contoh: "Setara sekitar Rp69.000 per gram (hasil hitungan dari harga per ons [1])." Dilarang menyajikan angka turunan seolah dikutip langsung; bila tidak bisa ditelusur ke sumber, jangan tulis angkanya.\n\n${sourceList}`,
       comboTier: 'combo-structured',
     });
     summary = (completion.text ?? '').trim();

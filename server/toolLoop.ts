@@ -241,7 +241,7 @@ export async function runResearchToolLoop(params: {
       messages.push({
         role: 'user',
         content:
-          'Berhenti memanggil tool. Jawab sekarang berdasarkan hasil riset di atas. ATURAN SITASI WAJIB: setiap kalimat yang memuat angka, harga, persen, atau tanggal HARUS diakhiri penanda [n] dari sumber yang benar-benar memuat angka/tanggal itu, contoh: "Harga emas Rp2.160.694 per gram [1]." Dilarang angka/tanggal tanpa penanda dan dilarang mengarang sumber lain.',
+          'Berhenti memanggil tool. Jawab sekarang berdasarkan hasil riset di atas. ATURAN SITASI WAJIB: setiap kalimat yang memuat angka, harga, persen, atau tanggal HARUS diakhiri penanda [n] dari sumber yang benar-benar memuat angka/tanggal itu, contoh: "Harga emas Rp2.160.694 per gram [1]." Dilarang angka/tanggal tanpa penanda dan dilarang mengarang sumber lain. Angka turunan hasil hitungan/konversi (mis. per gram dari per ons, selisih/persen dua harga) wajib dinyatakan sebagai hitungan dari angka sumber asalnya dengan penanda sumber itu, contoh: "Setara sekitar Rp69.000 per gram (hasil hitungan dari harga per ons [1])." Dilarang menyajikan angka turunan seolah dikutip langsung; bila tidak bisa ditelusur ke sumber, jangan tulis angkanya.',
       });
     }
 
