@@ -1,13 +1,21 @@
 // Registry tool server satu pintu (harness tahap 1).
 //
 // Fondasi agar kemampuan BFF terinventaris di satu tempat dengan skema
-// input, scope, kuota, dan flag approval yang seragam. Tahap ini TIDAK
-// mengubah routing Tier/chat/voice dan model belum memilih tool sendiri
-// (loop tool Tier 3 adalah tahap 2). Tool pertama yang benar-benar
-// terhubung ke executor yang ada adalah riset web (baca-saja); tool lain
-// terdaftar sebagai inventaris jujur sampai executor-nya disambungkan.
+// input, scope, kuota, dan flag approval yang seragam. Tool pertama yang
+// benar-benar terhubung ke executor yang ada adalah riset web
+// (baca-saja); tool lain terdaftar sebagai inventaris jujur sampai
+// executor-nya disambungkan. Sejak harness tahap 4 executeTool
+// mengevaluasi permission per tool (toolPermission.ts) sebelum executor
+// jalan: deny berhenti, ask berhenti menunggu persetujuan, allow lanjut
+// ke guardCost/kuota.
 
 import { guardCost, type CostGuardResult, type QuotaKind } from './jobQueue.ts';
+import {
+  evaluateToolPermission,
+  type ToolPermissionContext,
+  type ToolPermissionDecision,
+  type ToolPermissionRule,
+} from './toolPermission.ts';
 import { runLiveWebResearch, type ResearchSearchResult } from './webSearch.ts';
 
 export type ToolStatus = 'aktif' | 'terdaftar' | 'blueprint';
@@ -57,10 +65,15 @@ interface ToolEntry extends ToolDefinition {
 export interface ToolExecuteContext {
   req?: { auth?: { sub: string } | null; ip?: string };
   userId?: string;
+  /** Persetujuan pengguna yang sudah diberikan (mis. gerbang Studio). */
   approved?: boolean;
+  /** Konteks permission tahap 4: tier/role/tenant/surface pemanggil. */
+  permission?: ToolPermissionContext;
 }
 
 export interface ToolExecuteDeps {
+  /** Aturan permission pengganti untuk test; produksi memakai bawaan. */
+  permissionRules?: ToolPermissionRule[];
   researchExecutor?: (params: { userId?: string; query: string }) => Promise<ResearchSearchResult>;
   guard?: (
     req: { auth?: { sub: string } | null; ip?: string },
@@ -68,12 +81,23 @@ export interface ToolExecuteDeps {
   ) => Promise<CostGuardResult>;
 }
 
+export interface ToolApprovalRequired {
+  toolId: string;
+  label: string;
+  /** Ringkasan dampak untuk ditampilkan klien; tanpa isi input/PII. */
+  impact: string;
+  quotaKind: QuotaKind | null;
+  quotaCost: number;
+}
+
 export type ToolExecuteResult =
-  | { ok: true; toolId: string; result: unknown }
+  | { ok: true; toolId: string; result: unknown; permission: ToolPermissionDecision }
   | {
       ok: false;
       toolId: string;
       error: { code: string; message: string; status: number; issues?: string[] };
+      permission?: ToolPermissionDecision;
+      approvalRequired?: ToolApprovalRequired;
     };
 
 const TOOLS: ToolEntry[] = [
@@ -233,6 +257,17 @@ export function getTool(id: string): ToolDefinition | null {
   return entry ? toDefinition(entry) : null;
 }
 
+/** Inventaris tool beserta efek permission efektif pada konteks ini. */
+export function listToolsWithPermission(
+  ctx: ToolPermissionContext = {}
+): Array<ToolDefinition & { permission: ToolPermissionDecision }> {
+  return TOOLS.map((entry) => ({
+    ...toDefinition(entry),
+    permission: evaluateToolPermission(entry, ctx),
+  }));
+}
+
+
 /**
  * Validasi input terhadap skema tool. Isu hanya menyebut nama field dan
  * aturan yang dilanggar, tidak pernah menggemakan nilai input pengguna.
@@ -314,6 +349,38 @@ export async function executeTool(
       error: { code: 'TOOL_NOT_FOUND', message: 'Tool tidak terdaftar di registry NawakAi.', status: 404 },
     };
   }
+  const permission = evaluateToolPermission(entry, ctx.permission ?? {}, deps.permissionRules);
+  if (permission.effect === 'deny') {
+    return {
+      ok: false,
+      toolId: id,
+      permission,
+      error: {
+        code: entry.status === 'blueprint' ? 'TOOL_BLUEPRINT' : 'TOOL_PERMISSION_DENIED',
+        message: permission.reason,
+        status: entry.status === 'blueprint' ? 501 : 403,
+      },
+    };
+  }
+  if (permission.effect === 'ask' && !ctx.approved) {
+    return {
+      ok: false,
+      toolId: id,
+      permission,
+      approvalRequired: {
+        toolId: entry.id,
+        label: entry.label,
+        impact: entry.description,
+        quotaKind: entry.quotaKind,
+        quotaCost: entry.quotaCost,
+      },
+      error: {
+        code: 'TOOL_APPROVAL_REQUIRED',
+        message: permission.reason,
+        status: 403,
+      },
+    };
+  }
   const validated = validateToolInput(toDefinition(entry), input);
   if (!validated.ok) {
     return {
@@ -341,17 +408,6 @@ export async function executeTool(
       },
     };
   }
-  if (entry.requiresApproval && !ctx.approved) {
-    return {
-      ok: false,
-      toolId: id,
-      error: {
-        code: 'TOOL_APPROVAL_REQUIRED',
-        message: 'Tool ini berdampak dan wajib persetujuan pengguna sebelum dieksekusi.',
-        status: 403,
-      },
-    };
-  }
   if (ctx.req) {
     const guard = deps.guard ?? guardCost;
     const guarded = await guard(ctx.req, {
@@ -363,13 +419,14 @@ export async function executeTool(
       return {
         ok: false,
         toolId: id,
+        permission,
         error: { code: guarded.body.error, message: guarded.body.message, status: guarded.status },
       };
     }
   }
   try {
     const result = await entry.executor(validated.value, ctx, deps);
-    return { ok: true, toolId: id, result };
+    return { ok: true, toolId: id, result, permission };
   } catch {
     // Detail error executor tidak diteruskan: bisa memuat secret/PII.
     return {
