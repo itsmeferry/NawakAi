@@ -8,6 +8,7 @@ test('registry lengkap, id unik, status jujur', () => {
     tools.map((t) => [t.id, t.status]),
     [
       ['riset-web', 'aktif'],
+      ['hub-create-event', 'terdaftar'],
       ['buat-gambar', 'terdaftar'],
       ['buat-dokumen', 'terdaftar'],
       ['suara-tts', 'terdaftar'],

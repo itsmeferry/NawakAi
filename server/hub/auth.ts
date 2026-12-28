@@ -9,6 +9,7 @@ export type HubScope =
   | 'chat'
   | 'chat:stream'
   | 'research'
+  | 'actions'
   | 'image'
   | 'tts'
   | 'documents'
@@ -34,6 +35,7 @@ const KNOWN_SCOPES = new Set<string>([
   'chat',
   'chat:stream',
   'research',
+  'actions',
   'image',
   'tts',
   'documents',

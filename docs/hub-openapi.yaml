@@ -3,7 +3,7 @@ info:
   title: NawakAi Hub
   version: v1
   description: >
-    Pintu aplikasi eksternal ke NawakAi master (fase 0 chat + stream, fase 1b research, fase 2b selected_records charge 3).
+    Pintu aplikasi eksternal ke NawakAi master (fase 0 chat + stream, fase 1b research, fase 2b selected_records charge 3, fase 3a usulan create_event).
     Kontrak lengkap di docs/hub-contract.md.
 servers:
   - url: https://nawakai.onrender.com/hub/v1
@@ -43,7 +43,7 @@ paths:
         '502': { $ref: '#/components/responses/HubError' }
   /chat:
     post:
-      summary: Chat hub (scope chat; konteks selected_records charge 3)
+      summary: Chat hub (scope chat; selected_records charge 3; allowed_actions create_event butuh scope actions)
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -229,6 +229,13 @@ components:
         tools:
           type: array
           items: {}
+        allowed_actions:
+          type: array
+          maxItems: 10
+          items: { type: string, enum: [create_event] }
+          description: >-
+            Fase 3a: hanya create_event yang dikenal (tipe lain dibuang);
+            butuh scope actions, charge tetap 1, tier dibatasi 1/2.
         locale: { type: string, example: id-ID }
     HubResearchRequest:
       type: object
@@ -273,12 +280,33 @@ components:
               verified: { type: boolean }
         proposed_actions:
           type: array
-          items: {}
+          maxItems: 1
+          items:
+            type: object
+            required: [version, action_id, type, summary, params, risk, requires_approval, expires_at]
+            properties:
+              version: { type: integer, enum: [1] }
+              action_id: { type: string, format: uuid }
+              type: { type: string, enum: [create_event] }
+              summary: { type: string }
+              params:
+                type: object
+                required: [title, event_date, event_time, location, description]
+                properties:
+                  title: { type: string }
+                  event_date: { type: string, format: date }
+                  event_time: { type: string, example: '07:00' }
+                  location: { type: string }
+                  description: { type: string }
+              risk: { type: string, enum: [low] }
+              requires_approval: { type: boolean, enum: [true] }
+              expires_at: { type: string, format: date-time }
         usage:
           type: object
           properties:
             surface: { type: string }
             context_kind: { type: string, enum: [selected_records] }
+            proposed_action_count: { type: integer }
             charged: { type: integer }
             day: { type: string }
             quota:

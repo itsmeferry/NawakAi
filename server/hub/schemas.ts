@@ -55,6 +55,7 @@ export interface HubChatRequest {
   messages: HubChatMessage[];
   context?: { kind: 'none' | 'aggregate' | 'selected_records'; data?: unknown };
   tools?: unknown[];
+  allowed_actions?: string[];
   locale?: string;
 }
 
@@ -161,6 +162,18 @@ export function parseHubChatRequest(raw: unknown): HubChatRequest {
   if (raw.tools !== undefined && !Array.isArray(raw.tools)) {
     throw new HubError(422, 'VALIDATION_ERROR', 'Field tools harus berupa array.');
   }
+  // allowed_actions fase 3a: hanya string pendek; tipe tak dikenal
+  // dibuang di sanitizeAllowedActions, bukan ditolak, agar injeksi
+  // tipe aksi lain tidak pernah menjadi usulan.
+  let allowed_actions: string[] | undefined;
+  if (raw.allowed_actions !== undefined) {
+    if (!Array.isArray(raw.allowed_actions) || raw.allowed_actions.length > 10) {
+      throw new HubError(422, 'VALIDATION_ERROR', 'Field allowed_actions harus array maksimal 10 item.');
+    }
+    allowed_actions = raw.allowed_actions
+      .filter((a): a is string => typeof a === 'string' && a.length <= 64)
+      .map((a) => a.trim());
+  }
 
   return {
     app_id,
@@ -179,6 +192,7 @@ export function parseHubChatRequest(raw: unknown): HubChatRequest {
     messages,
     ...(context ? { context } : {}),
     ...(Array.isArray(raw.tools) ? { tools: raw.tools } : {}),
+    ...(allowed_actions ? { allowed_actions } : {}),
     ...(typeof raw.locale === 'string' && raw.locale.trim()
       ? { locale: raw.locale.trim().slice(0, 16) }
       : {}),

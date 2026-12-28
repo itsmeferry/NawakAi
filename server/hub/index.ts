@@ -16,6 +16,12 @@ import {
   type HubScope,
 } from './auth.ts';
 import { chargeForTier, runHubChat, type HubChatResult, type HubChatRunner } from './chat.ts';
+import {
+  extractHubProposedActions,
+  sanitizeAllowedActions,
+  HUB_ACTION_EXPIRES_SEC,
+  type HubActionType,
+} from './actions.ts';
 import { runHubResearch, type HubResearchResult, type HubResearchRunner } from './research.ts';
 import {
   createSupabaseHubStore,
@@ -199,6 +205,17 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
           granted: s.scopes.some((sc) => credential.scopes.includes(sc as HubScope)),
         })),
         skills: HUB_SKILLS.map(({ id, label, surface, scopes }) => ({ id, label, surface, scopes })),
+        // Fase 3a: usulan aksi allowlist (aditif). Eksekusi sisi pemanggil.
+        actions: [
+          {
+            type: 'create_event',
+            version: 1,
+            risk: 'low',
+            requires_approval: true,
+            expires_in_sec: HUB_ACTION_EXPIRES_SEC,
+            granted: credential.scopes.includes('actions'),
+          },
+        ],
         // Inventaris tool registry satu pintu (aditif; kontrak lama utuh).
         tools: listToolsWithPermission({ surface: 'hub', tenantId: credential.tenant_id }).map(
           ({ id, label, status, readOnly, requiresApproval, scopes, permission }) => ({
@@ -220,6 +237,8 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
           research_quota_pool: 'shared',
           selected_records_charge: HUB_SELECTED_RECORDS_CHARGE,
           selected_records_quota_pool: 'shared',
+          action_charge: 1,
+          action_quota_pool: 'shared',
           tenant_per_minute: HUB_RATE_LIMITS.tenantPerMinute,
           user_per_minute: HUB_RATE_LIMITS.userPerMinute,
           max_concurrent_streams_per_tenant: HUB_RATE_LIMITS.maxConcurrentStreamsPerTenant,
@@ -284,6 +303,18 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
     const request =
       scope === 'research' ? parseHubResearchRequest(parsed) : parseHubChatRequest(parsed);
     requireTenantMatch(credential, request.app_id, request.tenant_id);
+    // Fase 3a: allowed_actions butuh scope actions; tanpa scope itu
+    // request ditolak sebelum runner/kuota, bukan diam-diam tanpa aksi.
+    const allowedActions: HubActionType[] =
+      scope === 'research'
+        ? []
+        : sanitizeAllowedActions((request as HubChatRequest).allowed_actions);
+    if (allowedActions.length > 0) {
+      requireHubScope(credential, 'actions');
+      // Aksi deterministik: tier dibatasi 1/2, charge tetap 1.
+      const chatReq = request as HubChatRequest;
+      if (chatReq.route?.tier === 3) chatReq.route = { tier: 2 };
+    }
     const skill = scope === 'research' ? findHubResearchSkill() : findHubSkill(request.skill);
     if (!skill || (scope !== 'research' && skill.surface !== 'chat')) {
       throw new HubError(422, 'VALIDATION_ERROR', `Skill ${request.skill} tidak dikenal hub.`);
@@ -374,11 +405,32 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
   ): Promise<Record<string, unknown>> => {
     const isResearch = surface === 'research';
     const selectedRecords = !isResearch && isSelectedRecords(prepared.request);
+    const allowedActions = isResearch
+      ? []
+      : sanitizeAllowedActions((prepared.request as HubChatRequest).allowed_actions);
     const charge = isResearch
       ? HUB_RESEARCH_CHARGE
       : selectedRecords
         ? Math.max(HUB_SELECTED_RECORDS_CHARGE, chargeForTier((result as HubChatResult).tier))
-        : chargeForTier((result as HubChatResult).tier);
+        : allowedActions.length > 0
+          ? 1
+          : chargeForTier((result as HubChatResult).tier);
+    // Ekstraksi usulan deterministik dari pesan user terakhir.
+    const extraction = isResearch
+      ? { actions: [] }
+      : extractHubProposedActions({
+          prompt:
+            [...(prepared.request as HubChatRequest).messages]
+              .reverse()
+              .find((m) => m.role === 'user')?.content ?? '',
+          allowedActions,
+          nowMs: now(),
+        });
+    const message = extraction.actions.length
+      ? `${result.message}\n\nUsulan agenda siap ditinjau: ${extraction.actions[0].summary}. Setujui di aplikasi untuk menyimpan agenda ini; usulan kedaluwarsa dalam 15 menit.`
+      : extraction.clarification
+        ? `${result.message}\n\n${extraction.clarification}`
+        : result.message;
     const charged = await store.charge({
       day: prepared.day,
       appId: prepared.request.app_id,
@@ -405,7 +457,7 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
     const body: Record<string, unknown> = {
       request_id: prepared.requestId,
       session_id: prepared.sessionId,
-      message: result.message,
+      message,
       route: isResearch
         ? { tier: 3, label: 'Riset Web', rerouted: false }
         : {
@@ -415,10 +467,11 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
           },
       skill: prepared.skill.id,
       citations: result.citations,
-      proposed_actions: [],
+      proposed_actions: extraction.actions,
       usage: {
         surface,
         ...(selectedRecords ? { context_kind: 'selected_records' } : {}),
+        ...(extraction.actions.length ? { proposed_action_count: extraction.actions.length } : {}),
         charged: charge,
         day: prepared.day,
         quota: quotaPayload(charged.usage),
@@ -539,7 +592,7 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
         });
         send('token', { text: String(body.message ?? '') });
         send('citations', { citations: body.citations ?? [] });
-        send('proposed_actions', { proposed_actions: [] });
+        send('proposed_actions', { proposed_actions: body.proposed_actions ?? [] });
         send('done', body);
         res.end();
         return;
@@ -565,7 +618,7 @@ export function createHubRouter(deps: HubRouterDeps = {}): express.Router {
         send('token', { text: message.slice(i, i + 80) });
       }
       send('citations', { citations: body.citations ?? [] });
-      send('proposed_actions', { proposed_actions: [] });
+      send('proposed_actions', { proposed_actions: body.proposed_actions ?? [] });
       send('done', body);
       res.end();
     } catch (err) {

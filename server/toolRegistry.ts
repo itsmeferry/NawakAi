@@ -137,6 +137,30 @@ const TOOLS: ToolEntry[] = [
     },
   },
   {
+    id: 'hub-create-event',
+    label: 'Usulan Agenda Hub',
+    description:
+      'Mengusulkan agenda create_event ke aplikasi hub pemanggil; eksekusi hanya sisi pemanggil setelah persetujuan pengguna. Master tidak menulis database pemanggil.',
+    status: 'terdaftar',
+    readOnly: false,
+    requiresApproval: true,
+    scopes: ['actions'],
+    quotaKind: null,
+    quotaCost: 0,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Judul agenda.', minLength: 1, maxLength: 120 },
+        event_date: { type: 'string', description: 'Tanggal agenda YYYY-MM-DD Asia/Jakarta.', minLength: 10, maxLength: 10 },
+        event_time: { type: 'string', description: 'Jam agenda HH:MM Asia/Jakarta.', minLength: 5, maxLength: 5 },
+        location: { type: 'string', description: 'Lokasi agenda.', maxLength: 200 },
+        description: { type: 'string', description: 'Keterangan agenda.', maxLength: 500 },
+      },
+      required: ['title', 'event_date', 'event_time'],
+      additionalProperties: false,
+    },
+  },
+  {
     id: 'buat-gambar',
     label: 'Buat Gambar',
     description:
