@@ -27,6 +27,7 @@ export type LlmPrimaryProvider =
   | 'gemini'
   | 'openrouter'
   | 'cloudflare'
+  | 'zai'
   | 'openai'
   | 'omniroute';
 
@@ -47,7 +48,7 @@ export const DEFAULT_OPENROUTER_MODELS = [
   'recursive/flint-v1.1:free',
 ] as const;
 
-// Cloudflare Workers AI teks: cadangan terakhir sebelum OpenAI memakai
+// Cloudflare Workers AI teks: cadangan sebelum Z.ai memakai
 // kredensial yang sama dengan NawakImage. Kuota 10.000 Neurons/hari
 // berbagi dengan gambar; di Workers Free kuota habis = request gagal
 // tanpa tagihan, sedangkan Workers Paid menagih di atas alokasi gratis.
@@ -60,6 +61,32 @@ export const SAFE_CLOUDFLARE_TEXT_MODELS = [
   '@cf/zai-org/glm-4.7-flash',
 ] as const;
 export const DEFAULT_CLOUDFLARE_TEXT_MODELS = ['@cf/google/gemma-4-26b-a4b-it'] as const;
+
+// Z.ai (GLM) teks: fallback gratis setelah Cloudflare, sebelum OpenAI.
+// Endpoint OpenAI-compatible resmi https://api.z.ai/api/paas/v4.
+// Allowlist HANYA dua model Flash yang terverifikasi $0 (input/output)
+// pada halaman harga resmi Z.ai; varian berbayar (glm-4.7, glm-4.7-flashx,
+// glm-5.x, dst.) di ZAI_MODELS diabaikan agar tidak diam-diam menagih.
+// Rate limit akun gratis tidak dipublikasikan (konkurensi dinamis),
+// jadi health/cooldown router yang menangani 429/5xx.
+export const DEFAULT_ZAI_BASE_URL = 'https://api.z.ai/api/paas/v4';
+export const SAFE_ZAI_MODELS = ['glm-4.7-flash', 'glm-4.5-flash'] as const;
+export const DEFAULT_ZAI_MODELS = [...SAFE_ZAI_MODELS] as const;
+
+export function resolveZaiModels(raw?: string): string[] {
+  const requested = parseModelList(raw, DEFAULT_ZAI_MODELS);
+  const allowed = requested.filter((m) =>
+    (SAFE_ZAI_MODELS as readonly string[]).includes(m)
+  );
+  const rejected = requested.filter((m) => !allowed.includes(m));
+  if (rejected.length > 0) {
+    console.warn(
+      '[config] Mengabaikan ZAI_MODELS di luar allowlist gratis: %s',
+      rejected.join(',')
+    );
+  }
+  return allowed.length > 0 ? allowed : [...DEFAULT_ZAI_MODELS];
+}
 
 export function resolveCloudflareTextModels(raw?: string): string[] {
   const requested = parseModelList(raw, DEFAULT_CLOUDFLARE_TEXT_MODELS);
@@ -82,6 +109,7 @@ export function resolveLlmPrimaryProvider(raw?: string): LlmPrimaryProvider {
     candidate === 'gemini' ||
     candidate === 'openrouter' ||
     candidate === 'cloudflare' ||
+    candidate === 'zai' ||
     candidate === 'openai' ||
     candidate === 'omniroute'
     ? candidate
@@ -285,6 +313,17 @@ export const serverConfig = {
   get openRouterModels(): string[] {
     return parseModelList(process.env.OPENROUTER_MODELS, DEFAULT_OPENROUTER_MODELS);
   },
+  // Kunci Z.ai hanya dibaca di server; diagnostics hanya boolean.
+  get zaiApiKey(): string | null {
+    const key = process.env.ZAI_API_KEY?.trim();
+    return key ? key : null;
+  },
+  get zaiBaseUrl(): string {
+    return getEnv('ZAI_BASE_URL', DEFAULT_ZAI_BASE_URL).replace(/\/+$/, '');
+  },
+  get zaiModels(): string[] {
+    return resolveZaiModels(process.env.ZAI_MODELS);
+  },
   supabaseUrl: getEnv('SUPABASE_URL', '').replace(/\/+$/, ''),
   supabaseServiceRoleKey: getEnv('SUPABASE_SERVICE_ROLE_KEY', ''),
   supabaseStorageBucket: getEnv('SUPABASE_STORAGE_BUCKET', 'nawakai-artifacts'),
@@ -343,6 +382,10 @@ export function hasGroqConfig(): boolean {
 
 export function hasOpenRouterConfig(): boolean {
   return Boolean(serverConfig.openRouterApiKey);
+}
+
+export function hasZaiConfig(): boolean {
+  return Boolean(serverConfig.zaiApiKey);
 }
 
 

@@ -95,7 +95,7 @@ Pengguna cukup menyampaikan tujuan. **NawakAgent** menganalisis maksud, memilih 
 <p align="center"><img src="docs/branding/readme/wf-group-bff.svg" alt="3 · BFF Satu Pintu dan Routing" width="100%" /></p>
 
 - **BFF · Satu Pintu:** Ngobrol, Studio, dan Voice masuk melalui server yang sama; kunci provider tidak disimpan di aplikasi. Di dalamnya berjalan harness: tool registry, permission otomatis untuk tool aman bagi pengguna terdaftar (tanpa UI tambahan; video tetap ditolak sebagai blueprint), context compaction, skill registry, telemetry latensi/biaya tanpa isi percakapan, serta warmup dan retry gateway agar sapaan pertama setelah idle terasa lebih cepat.
-- **Router LLM:** Groq → Gemini → OpenRouter → Cloudflare Workers AI → OpenAI, dengan health dan cooldown per provider/model.
+- **Router LLM:** Groq → Gemini → OpenRouter → Cloudflare Workers AI → Z.ai (GLM Flash gratis) → OpenAI, dengan health dan cooldown per provider/model.
 - **Riset web:** Tavily → Jina → Gemini grounding → Bing, melewati gerbang relevansi sitasi sebelum kuota dikenakan; klaim angka/tanggal harus tertandai sumbernya.
 
 <p align="center"><img src="docs/branding/readme/wf-group-exec.svg" alt="4 · Cabang Eksekusi dan Integrasi" width="100%" /></p>
