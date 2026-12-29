@@ -7,16 +7,30 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-v0.13.1--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.1-rc" />
+  <img src="https://img.shields.io/badge/VERSION-v0.13.2--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.2-rc" />
   <img src="https://img.shields.io/badge/FORMAT-RIWAYAT%20RILIS-6E0F22?style=for-the-badge&labelColor=231B1F" alt="Riwayat Rilis" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-5A1222?style=for-the-badge&labelColor=231B1F" alt="Android and Web PWA" />
 </p>
 
 <p align="center">
   <a href="README.md"><img src="docs/branding/readme/nav-cl-readme.svg" alt="README.md" height="30" /></a>
-  <a href="#0131-rc--2026-12-28-build-142"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.13.1-rc)" height="30" /></a>
+  <a href="#0132-rc--2026-12-29-build-143"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.13.2-rc)" height="30" /></a>
   <a href="#versi-lawas"><img src="docs/branding/readme/nav-cl-legacy.svg" alt="Versi Lawas" height="30" /></a>
 </p>
+
+---
+
+## [0.13.2-rc] · 2026-12-29 (Build 143)
+
+### Perbaikan NawakVoice
+- **Fallback suara jujur**: bila kuota suara resmi habis, aplikasi memberi tahu apa adanya dan mencoba lagi pada giliran berikutnya, bukan diam-diam mengunci suara perangkat.
+- **Deteksi tugas lebih longgar**: perintah lisan alami seperti "gambarkan kucing burgundi" kini dikenali sebagai tugas gambar, begitu pula video dan dokumen.
+- **Suara lebih hemat**: ElevenLabs memakai model Flash v2.5 dengan kredit setengah, suara Nadia/Arga/Sena tetap sama.
+- **Subtitle tidak tumpang tindih**: area subtitle menyesuaikan panjang teks dan huruf mengecil untuk kalimat panjang.
+- **Lebih realtime**: warmup saat Voice dibuka, potongan pertama lebih pendek, deteksi akhir bicara lebih cepat, dan kalimat pembuka sambil menunggu jawaban berat.
+
+### Router
+- **Z.ai fallback gratis**: GLM Flash menjadi cadangan setelah Cloudflare sebelum OpenAI, hanya model gratis yang diizinkan.
 
 ---
 
