@@ -72,7 +72,7 @@ export async function startHubTestServer(
     now?: () => number;
   } = {}
 ): Promise<{ base: string; store: HubStore; close: () => Promise<void> }> {
-  const store = deps.store ?? createMemoryHubStore();
+  const store = deps.store ?? createMemoryHubStore(deps.now);
   const app = express();
   app.use(
     '/hub/v1',
