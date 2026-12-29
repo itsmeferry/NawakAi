@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Copy, Download, Share2, Wand2, X } from 'lucide-react';
+import { Check, Copy, Download, Minus, Plus, Share2, Wand2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../state/AppContext';
 import { downloadArtifactToDevice } from '../utils/downloadArtifact';
@@ -33,6 +33,38 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
   const [copyState, setCopyState] = useState<'idle' | 'copied'>('idle');
   const [saveState, setSaveState] = useState<'idle' | 'done'>('idle');
   const [inlineMsg, setInlineMsg] = useState<string | null>(null);
+  const [zoomScale, setZoomScale] = useState(1);
+  const [zoomOffset, setZoomOffset] = useState({ x: 0, y: 0 });
+  const [zoomInteracting, setZoomInteracting] = useState(false);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ distance: number; scale: number; offset: { x: number; y: number } } | null>(null);
+  const dragRef = useRef<{ x: number; y: number; offset: { x: number; y: number }; moved: boolean } | null>(null);
+  const lastTapRef = useRef(0);
+
+  const clampZoom = (value: number) => Math.max(1, Math.min(4, value));
+  const clampOffset = (offset: { x: number; y: number }, scale: number) => {
+    const limit = Math.max(0, (scale - 1) * 260);
+    return {
+      x: Math.max(-limit, Math.min(limit, offset.x)),
+      y: Math.max(-limit, Math.min(limit, offset.y)),
+    };
+  };
+  const applyZoom = (nextScale: number, nextOffset = zoomOffset) => {
+    const scale = clampZoom(nextScale);
+    setZoomScale(scale);
+    setZoomOffset(scale <= 1 ? { x: 0, y: 0 } : clampOffset(nextOffset, scale));
+  };
+  const resetZoom = () => {
+    setZoomScale(1);
+    setZoomOffset({ x: 0, y: 0 });
+  };
+
+  useEffect(() => {
+    resetZoom();
+    pointersRef.current.clear();
+    pinchRef.current = null;
+    dragRef.current = null;
+  }, [media?.url, media?.type]);
 
   const flashInlineMsg = (msg: string) => {
     setInlineMsg(msg);
@@ -53,6 +85,19 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
+      } else if (media.type === 'image' && (e.key === '+' || e.key === '=')) {
+        e.preventDefault();
+        setZoomScale((scale) => clampZoom(scale + 0.25));
+      } else if (media.type === 'image' && e.key === '-') {
+        e.preventDefault();
+        setZoomScale((scale) => {
+          const next = clampZoom(scale - 0.25);
+          if (next <= 1) setZoomOffset({ x: 0, y: 0 });
+          return next;
+        });
+      } else if (media.type === 'image' && e.key === '0') {
+        e.preventDefault();
+        resetZoom();
       }
     };
     window.addEventListener('keydown', handleKey);
@@ -166,29 +211,98 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
           )}
         </div>
 
-        {/* Center Media Canvas (supports vertical swipe to dismiss & native pinch-zoom) */}
+        {/* Center Media Canvas: gambar pinch/double-tap/wheel/drag zoom,
+            swipe vertikal menutup hanya saat skala 1. */}
         <div
-          style={{ touchAction: 'pan-y pinch-zoom' }}
-          onTouchStart={(e) => {
-            if (e.touches.length !== 1) return;
-            const target = e.currentTarget;
-            target.dataset.touchStartX = String(e.touches[0].clientX);
-            target.dataset.touchStartY = String(e.touches[0].clientY);
+          style={{ touchAction: isVideo ? 'pan-y pinch-zoom' : 'none' }}
+          onClick={(e) => e.stopPropagation()}
+          onWheel={(e) => {
+            if (isVideo) return;
+            e.preventDefault();
+            applyZoom(zoomScale + (e.deltaY < 0 ? 0.2 : -0.2));
           }}
-          onTouchEnd={(e) => {
-            if (e.changedTouches.length !== 1) return;
-            const target = e.currentTarget;
-            const sx = Number(target.dataset.touchStartX ?? 'NaN');
-            const sy = Number(target.dataset.touchStartY ?? 'NaN');
-            if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
-            const dx = e.changedTouches[0].clientX - sx;
-            const dy = e.changedTouches[0].clientY - sy;
-            if (Math.abs(dy) > 76 && Math.abs(dy) > Math.abs(dx) * 1.35) {
-              void triggerHapticLight(reducedMotion);
-              onClose();
+          onDoubleClick={(e) => {
+            if (isVideo) return;
+            e.preventDefault();
+            if (zoomScale > 1) resetZoom();
+            else applyZoom(2.5, { x: 0, y: 0 });
+          }}
+          onPointerDown={(e) => {
+            if (isVideo) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            setZoomInteracting(true);
+            if (pointersRef.current.size === 2) {
+              const [a, b] = [...pointersRef.current.values()];
+              pinchRef.current = {
+                distance: Math.hypot(a.x - b.x, a.y - b.y),
+                scale: zoomScale,
+                offset: zoomOffset,
+              };
+              dragRef.current = null;
+            } else if (pointersRef.current.size === 1) {
+              dragRef.current = { x: e.clientX, y: e.clientY, offset: zoomOffset, moved: false };
             }
           }}
-          className="flex-1 min-h-0 flex items-center justify-center px-4 py-2 overflow-hidden"
+          onPointerMove={(e) => {
+            if (isVideo || !pointersRef.current.has(e.pointerId)) return;
+            pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (pointersRef.current.size === 2 && pinchRef.current) {
+              const [a, b] = [...pointersRef.current.values()];
+              const distance = Math.hypot(a.x - b.x, a.y - b.y);
+              if (pinchRef.current.distance > 0) {
+                applyZoom(
+                  pinchRef.current.scale * (distance / pinchRef.current.distance),
+                  pinchRef.current.offset
+                );
+              }
+              return;
+            }
+            const drag = dragRef.current;
+            if (!drag) return;
+            const dx = e.clientX - drag.x;
+            const dy = e.clientY - drag.y;
+            if (Math.abs(dx) + Math.abs(dy) > 6) drag.moved = true;
+            if (zoomScale > 1) {
+              setZoomOffset(clampOffset({ x: drag.offset.x + dx, y: drag.offset.y + dy }, zoomScale));
+            }
+          }}
+          onPointerUp={(e) => {
+            if (isVideo) return;
+            const drag = dragRef.current;
+            pointersRef.current.delete(e.pointerId);
+            if (pointersRef.current.size < 2) pinchRef.current = null;
+            if (pointersRef.current.size === 0) {
+              setZoomInteracting(false);
+              if (drag && e.pointerType !== 'mouse' && !drag.moved) {
+                const now = Date.now();
+                if (now - lastTapRef.current < 320) {
+                  if (zoomScale > 1) resetZoom();
+                  else applyZoom(2.5, { x: 0, y: 0 });
+                  lastTapRef.current = 0;
+                } else {
+                  lastTapRef.current = now;
+                }
+              } else if (drag && zoomScale <= 1) {
+                const dx = e.clientX - drag.x;
+                const dy = e.clientY - drag.y;
+                if (Math.abs(dy) > 76 && Math.abs(dy) > Math.abs(dx) * 1.35) {
+                  void triggerHapticLight(reducedMotion);
+                  onClose();
+                }
+              }
+              dragRef.current = null;
+            }
+          }}
+          onPointerCancel={(e) => {
+            pointersRef.current.delete(e.pointerId);
+            if (pointersRef.current.size === 0) {
+              setZoomInteracting(false);
+              pinchRef.current = null;
+              dragRef.current = null;
+            }
+          }}
+          className="flex-1 min-h-0 flex items-center justify-center px-4 py-2 overflow-hidden select-none"
         >
           {isVideo ? (
             <motion.video
@@ -206,15 +320,16 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
               className="max-h-full max-w-full rounded-2xl object-contain shadow-2xl"
             />
           ) : (
-            <motion.img
-              initial={reducedMotion ? false : { scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={reducedMotion ? undefined : { scale: 0.95, opacity: 0 }}
-              transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+            <img
               src={media.url}
               alt={media.name}
-              onClick={(e) => e.stopPropagation()}
-              className="max-h-full max-w-full rounded-2xl object-contain shadow-2xl"
+              draggable={false}
+              style={{
+                transform: `translate3d(${zoomOffset.x}px, ${zoomOffset.y}px, 0) scale(${zoomScale})`,
+                transition: zoomInteracting || reducedMotion ? 'none' : 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                cursor: zoomScale > 1 ? 'grab' : 'zoom-in',
+              }}
+              className="max-h-full max-w-full rounded-2xl object-contain shadow-2xl will-change-transform"
             />
           )}
         </div>
@@ -228,6 +343,40 @@ export const MediaLightboxViewer: React.FC<MediaLightboxViewerProps> = ({
           onClick={(e) => e.stopPropagation()}
           className="px-4 pt-3 flex flex-col items-center gap-2 shrink-0"
         >
+          {!isVideo && (
+            <div
+              style={{ backgroundColor: 'rgba(30, 31, 32, 0.96)', borderColor: 'rgba(255, 255, 255, 0.08)' }}
+              className="inline-flex items-center gap-1 rounded-full border px-1.5 py-1"
+              aria-label="Kontrol zoom gambar"
+            >
+              <button
+                type="button"
+                onClick={() => applyZoom(zoomScale - 0.25)}
+                disabled={zoomScale <= 1}
+                aria-label="Perkecil gambar"
+                className="w-10 h-10 rounded-full text-white inline-flex items-center justify-center hover:bg-white/12 disabled:opacity-35 touch-manipulation"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={resetZoom}
+                aria-label="Atur ulang zoom gambar"
+                className="min-w-14 h-10 px-2 rounded-full text-white text-xs font-semibold tabular-nums hover:bg-white/12 touch-manipulation"
+              >
+                {Math.round(zoomScale * 100)}%
+              </button>
+              <button
+                type="button"
+                onClick={() => applyZoom(zoomScale + 0.25)}
+                disabled={zoomScale >= 4}
+                aria-label="Perbesar gambar"
+                className="w-10 h-10 rounded-full text-white inline-flex items-center justify-center hover:bg-white/12 disabled:opacity-35 touch-manipulation"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+          )}
           {inlineMsg && (
             <div className="text-[11.5px] font-medium text-amber-200/95 bg-white/10 px-3 py-1 rounded-full">
               {inlineMsg}

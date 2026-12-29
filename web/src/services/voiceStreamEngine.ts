@@ -1034,7 +1034,7 @@ export class VoiceSpeechQueue {
     return promise;
   }
 
-  private playBlob(blob: Blob, signal: AbortSignal, onPlaying?: () => void): Promise<'done' | 'interrupted'> {
+  private playBlob(blob: Blob, signal: AbortSignal, onPlaying?: () => void): Promise<'done' | 'interrupted' | 'failed'> {
     return new Promise((resolve) => {
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
@@ -1043,18 +1043,27 @@ export class VoiceSpeechQueue {
       const sink = getPreferredAudioSinkId();
       if (sink && 'setSinkId' in audio) void (audio as HTMLAudioElement & {setSinkId:(id:string)=>Promise<void>}).setSinkId(sink).catch(()=>{});
       this.currentAudio = audio;
-      const finish = (result: 'done' | 'interrupted') => {
+      let settled = false;
+      let started = false;
+      const finish = (result: 'done' | 'interrupted' | 'failed') => {
+        if (settled) return;
+        settled = true;
         URL.revokeObjectURL(url);
         if (this.currentAudio === audio) this.currentAudio = null;
         resolve(result);
       };
       let announced = false;
-      const announce = () => { if (!announced) { announced = true; onPlaying?.(); } };
+      const announce = () => {
+        started = true;
+        if (!announced) { announced = true; onPlaying?.(); }
+      };
       audio.onplaying = announce;
       audio.onended = () => { announce(); finish('done'); };
-      audio.onerror = () => { announce(); finish('done'); };
+      // Gagal sebelum bunyi (mis. autoplay WebView ditolak saat sapaan
+      // masuk) bukan 'done' senyap: pemanggil jatuh ke suara perangkat.
+      audio.onerror = () => finish(started ? 'done' : 'failed');
       signal.addEventListener('abort', () => { audio.pause(); finish('interrupted'); }, { once: true });
-      audio.play().catch(() => { announce(); finish('done'); });
+      audio.play().catch(() => finish(started ? 'done' : 'failed'));
     });
   }
 
@@ -1100,7 +1109,13 @@ export class VoiceSpeechQueue {
           // (event playing), bukan saat fetch selesai.
           const result = await this.playBlob(blob, signal, () => this.onChunkStartCb?.(nextChunk));
           if (result === 'interrupted' || signal.aborted) { this.active = false; return; }
-          played = true;
+          if (result === 'failed') {
+            this.generatedDisabled = true;
+            this.providerMode = 'device';
+            this.onProviderSwitchCb?.('device', 'unavailable');
+          } else {
+            played = true;
+          }
         } else {
           // Cache kosong dan ElevenLabs gagal/belum terkonfigurasi:
           // suara perangkat untuk kalimat ini, server tidak dicoba
