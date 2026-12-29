@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
 import App from './App.tsx';
+import './styles/theme-tokens.css';
 import './styles/nawakai-android17-m3-expressive.css';
 import './index.css';
 import './styles/nawakvoice-v14.css';

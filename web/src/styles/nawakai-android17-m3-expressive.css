@@ -181,18 +181,31 @@ a.nawak-card-surface:active {
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    var(--md-background) 0%,
-    rgba(var(--md-background-rgb), 0.72) 45%,
+    var(--nk-bg-header-glass, rgba(250, 246, 244, 0.88)) 0%,
+    rgba(var(--md-background-rgb), 0.52) 55%,
     rgba(0, 0, 0, 0) 100%
   );
+  isolation: isolate;
+}
+
+.nawak-header-scrim::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 54%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 54%, transparent 100%);
 }
 
 .dark .nawak-header-scrim,
 [data-theme="dark"] .nawak-header-scrim {
   background: linear-gradient(
     to bottom,
-    #000000 0%,
-    rgba(0, 0, 0, 0.72) 45%,
+    rgba(0, 0, 0, 0.86) 0%,
+    rgba(0, 0, 0, 0.56) 55%,
     rgba(0, 0, 0, 0) 100%
   );
 }
@@ -329,18 +342,18 @@ a.nawak-card-surface:active {
 
 /* Minimal Centered Sub-Page Header Pill (Riwayat, Tugas & Agen, Keahlian, Pustaka) */
 .nawak-subpage-header-pill {
-  background-color: var(--md-surface-container-high, #e8eaed);
-  border: 1px solid var(--md-outline-variant, rgba(26, 28, 34, 0.10));
-  color: var(--md-on-surface, #1a1c22);
-  box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.14);
+  background-color: var(--nk-bg-surface-1, #FFFFFF);
+  border: 0;
+  color: var(--nk-text-primary, #211518);
+  box-shadow: var(--nk-shadow-pill);
 }
 
 .dark .nawak-subpage-header-pill,
 [data-theme="dark"] .nawak-subpage-header-pill {
-  background-color: #1e1f20;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #e6e8ec;
-  box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+  background-color: var(--nk-bg-surface-1, #110E10);
+  border: 0;
+  color: var(--nk-text-primary, #F7F1F3);
+  box-shadow: var(--nk-shadow-pill);
 }
 
 .nawak-composer-textarea {

@@ -128,7 +128,7 @@ export const HomeView: React.FC = () => {
                 color: 'var(--md-on-surface)',
                 backdropFilter: 'blur(20px) saturate(155%)',
                 WebkitBackdropFilter: 'blur(20px) saturate(155%)',
-                boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.28)',
+                boxShadow: 'var(--nk-shadow-pill)',
               }}
               className="lg:hidden pointer-events-auto w-10 h-10 rounded-full inline-flex items-center justify-center m3-pressable touch-manipulation"
             >
@@ -148,7 +148,7 @@ export const HomeView: React.FC = () => {
               color: 'var(--md-on-surface)',
               backdropFilter: 'blur(20px) saturate(155%)',
               WebkitBackdropFilter: 'blur(20px) saturate(155%)',
-              boxShadow: '0 4px 16px -4px rgba(0, 0, 0, 0.24)',
+              boxShadow: 'var(--nk-shadow-pill)',
             }}
             className="pointer-events-auto justify-self-center inline-flex items-center justify-center h-9 px-3.5 rounded-full m3-pressable min-w-0 max-w-full"
           >
@@ -217,7 +217,7 @@ export const HomeView: React.FC = () => {
               backgroundColor: 'var(--md-bento-voice-bg)',
               color: 'var(--md-bento-voice-fg)',
             }}
-            className="group row-span-2 text-left rounded-[24px] p-3.5 sm:p-5 flex flex-col justify-between min-h-[174px] sm:min-h-[208px] m3-transition m3-pressable hover:brightness-[0.97] shadow-sm"
+            className="group row-span-2 text-left rounded-[24px] p-3.5 sm:p-5 flex flex-col justify-between min-h-[174px] sm:min-h-[208px] m3-transition m3-pressable hover:brightness-[0.97] nk-card nk-touchable"
           >
             <div className="flex items-start justify-between w-full">
               <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center">
@@ -245,7 +245,7 @@ export const HomeView: React.FC = () => {
               backgroundColor: 'var(--md-bento-ngobrol-bg)',
               color: 'var(--md-bento-ngobrol-fg)',
             }}
-            className="group text-left rounded-[22px] p-3.5 sm:p-4 flex flex-col justify-between min-h-[82px] sm:min-h-[96px] m3-transition m3-pressable hover:brightness-[0.97] shadow-sm"
+            className="group text-left rounded-[22px] p-3.5 sm:p-4 flex flex-col justify-between min-h-[82px] sm:min-h-[96px] m3-transition m3-pressable hover:brightness-[0.97] nk-card nk-touchable"
           >
             <div className="flex items-start justify-between w-full">
               <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center">
@@ -272,7 +272,7 @@ export const HomeView: React.FC = () => {
               backgroundColor: 'var(--md-bento-studio-bg)',
               color: 'var(--md-bento-studio-fg)',
             }}
-            className="group text-left rounded-[22px] p-3.5 sm:p-4 flex flex-col justify-between min-h-[82px] sm:min-h-[96px] m3-transition m3-pressable hover:brightness-[0.97] shadow-sm"
+            className="group text-left rounded-[22px] p-3.5 sm:p-4 flex flex-col justify-between min-h-[82px] sm:min-h-[96px] m3-transition m3-pressable hover:brightness-[0.97] nk-card nk-touchable"
           >
             <div className="flex items-start justify-between w-full">
               <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center">
@@ -301,11 +301,11 @@ export const HomeView: React.FC = () => {
               navigate('skills');
             }}
             style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
+              backgroundColor: 'var(--nk-bg-surface-1)',
               color: 'var(--md-on-surface)',
+              boxShadow: 'var(--nk-shadow-pill)',
             }}
-            className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between text-left m3-transition m3-pressable nawak-row-interactive nawak-card-surface"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border-0 flex items-center justify-between text-left m3-transition m3-pressable nawak-row-interactive nawak-card-surface nk-pill nk-touchable"
           >
             <span className="flex items-center gap-2 text-xs sm:text-sm font-medium min-w-0">
               <Shapes style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
@@ -324,11 +324,11 @@ export const HomeView: React.FC = () => {
               navigate('tasks');
             }}
             style={{
-              backgroundColor: 'var(--md-surface-container-low)',
-              borderColor: 'var(--md-outline-variant)',
+              backgroundColor: 'var(--nk-bg-surface-1)',
               color: 'var(--md-on-surface)',
+              boxShadow: 'var(--nk-shadow-pill)',
             }}
-            className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between text-left m3-transition m3-pressable nawak-row-interactive nawak-card-surface"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border-0 flex items-center justify-between text-left m3-transition m3-pressable nawak-row-interactive nawak-card-surface nk-pill nk-touchable"
           >
             <span className="flex items-center gap-2 text-xs sm:text-sm font-medium min-w-0">
               <CheckCircle2 style={{ color: 'var(--md-success)' }} className="w-4 h-4 shrink-0" />
@@ -363,10 +363,10 @@ export const HomeView: React.FC = () => {
           {!hasHistory ? (
             <div
               style={{
-                backgroundColor: 'var(--md-surface-container-low)',
-                borderColor: 'var(--md-outline-variant)',
+                backgroundColor: 'var(--nk-bg-surface-1)',
+                boxShadow: 'var(--nk-shadow-card)',
               }}
-              className="rounded-2xl border p-4 text-center space-y-2"
+              className="rounded-2xl border-0 p-4 text-center space-y-2 nk-card"
             >
               <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
                 {t.noHistoryEmpty}
@@ -415,11 +415,11 @@ export const HomeView: React.FC = () => {
                       }
                     }}
                     style={{
-                      backgroundColor: 'var(--md-surface-container-low)',
-                      borderColor: 'var(--md-outline-variant)',
+                      backgroundColor: 'var(--nk-bg-surface-1)',
                       color: 'var(--md-on-surface)',
+                      boxShadow: 'var(--nk-shadow-card)',
                     }}
-                    className="w-full text-left p-3 rounded-2xl border m3-transition m3-pressable nawak-row-interactive flex items-center justify-between gap-3 nawak-card-surface nawak-activity-item"
+                    className="w-full text-left p-3 rounded-2xl border-0 m3-transition m3-pressable nawak-row-interactive flex items-center justify-between gap-3 nawak-card-surface nawak-activity-item nk-activity-card nk-touchable"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span

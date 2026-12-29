@@ -307,9 +307,9 @@
 .nawak-drawer-bottom-fade {
   background: linear-gradient(
     to top,
-    var(--md-navigation-container) 0%,
-    var(--md-navigation-container) calc(100% - 20px),
-    rgba(var(--md-navigation-container-rgb), 0.55) calc(100% - 10px),
+    rgba(var(--md-navigation-container-rgb), 0.96) 0%,
+    rgba(var(--md-navigation-container-rgb), 0.90) calc(100% - 20px),
+    rgba(var(--md-navigation-container-rgb), 0.38) calc(100% - 8px),
     transparent 100%
   );
 }
@@ -318,9 +318,9 @@
 [data-theme="dark"] .nawak-drawer-bottom-fade {
   background: linear-gradient(
     to top,
-    #0b0c0f 0%,
-    #0b0c0f calc(100% - 20px),
-    rgba(11, 12, 15, 0.55) calc(100% - 10px),
+    rgba(11, 8, 10, 0.96) 0%,
+    rgba(11, 8, 10, 0.90) calc(100% - 20px),
+    rgba(11, 8, 10, 0.36) calc(100% - 8px),
     transparent 100%
   );
 }
@@ -620,3 +620,9 @@ button:active, [role="button"]:active, .nav-item:active {
 @media (prefers-reduced-motion: reduce){.nawak-tl-collapse,.nawak-tl-node,.nawak-tl-row{transition:none!important}.nawak-tl-dot-active::after{animation:none}}
 :root[data-reduced-motion="true"] .nawak-tl-collapse,:root[data-reduced-motion="true"] .nawak-tl-node,:root[data-reduced-motion="true"] .nawak-tl-row{transition:none!important}
 :root[data-reduced-motion="true"] .nawak-tl-dot-active::after{animation:none}
+
+.nawak-activity-item {
+  contain: layout style paint;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

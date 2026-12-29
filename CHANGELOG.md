@@ -22,6 +22,12 @@
 
 ## [0.13.2-rc] · 2026-12-29 (Build 143)
 
+### Peningkatan UI Global (Borderless, Light Mode & Profil)
+- **Token tema global (`web/src/styles/theme-tokens.css`):** menambahkan pasangan token semantik **Dark OLED** (`#000000`) dan **Light Mode** (`#FAF6F4` warm cream, kartu `#FFFFFF`, ikon wrap `#F2E5E8`, Burgundy `#6E0F22`) serta bayangan ambient **Good Shadow** yang lembut dan tersebar tanpa bayangan abu-abu kaku.
+- **Perbaikan penuh Light Mode pada Profil, Kelola Profil & Personalisasi:** seluruh kanvas, header pill, tombol kembali, hero card, badge edit avatar, icon wrapper, kartu `Keluar`, pill (`Terverifikasi` bersih tanpa centang, `Developer`, `2/5`), serta bottom sheet kini sinkron penuh di Light Mode dan Dark OLED tanpa bocor hitam.
+- **Global Borderless & Tipografi:** menghapus border `1px` kaku pada kartu `Keahlian`, `NawakAgent`, `Aktivitas Terbaru` (Beranda), kartu Profil, serta `nawak-subpage-header-pill`; mengunci pewarisan font `Plus Jakarta Sans` (display/judul) dan `DM Sans` (body/label) secara global (tanpa `Inter`, tanpa fungsi campur CSS).
+- **Drawer, frosted header & feel sentuh:** mempertipis fade bawah Drawer agar item riwayat terbawah tetap terbaca jelas, melembutkan divider tonal, menambahkan blur ter-mask pada `nawak-header-scrim`, `contain: layout style paint` pada kartu scroll, kurva pegas M3 Expressive (`.nk-touchable`), serta haptik ringan pada toggle Notifikasi dan aksi Keluar di Profil.
+
 ### Perbaikan NawakVoice
 - **Fallback suara jujur**: bila kuota suara resmi habis, aplikasi memberi tahu apa adanya dan mencoba lagi pada giliran berikutnya, bukan diam-diam mengunci suara perangkat.
 - **Deteksi tugas lebih longgar**: perintah lisan alami seperti "gambarkan kucing burgundi" kini dikenali sebagai tugas gambar, begitu pula video dan dokumen.

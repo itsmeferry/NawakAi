@@ -1,0 +1,223 @@
+/* ============================================================================
+ * NawakAi — Global Semantic Design Tokens (Dark OLED & Light Mode)
+ * Pure CSS parity (offline APK safe), solid/rgba tokens only, Burgundy Klasik core.
+ * ============================================================================ */
+
+:root {
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: var(--font-body);
+}
+
+/* === DARK OLED (DEFAULT / [data-theme="dark"] / .dark) === */
+:root,
+[data-theme="dark"],
+.dark {
+  --nk-bg-canvas: #000000;
+  --nk-bg-surface-1: #110E10;      /* Elevated card base */
+  --nk-bg-surface-2: #1A1417;      /* Icon wrapper / secondary chip */
+  --nk-bg-surface-3: #241B1F;      /* Pressed / pill container */
+  --nk-bg-drawer: #0B080A;
+  --nk-bg-header-glass: rgba(11, 8, 10, 0.82);
+
+  --nk-text-primary: #F7F1F3;
+  --nk-text-secondary: #C6B6BC;    /* High contrast on dark */
+  --nk-text-muted: #9E8D93;        /* Section labels, WCAG AA+ */
+  --nk-text-on-brand: #FFFFFF;
+
+  --nk-brand: #6E0F22;
+  --nk-brand-strong: #8E1D34;
+  --nk-brand-deep: #3A0712;
+  --nk-brand-soft-bg: #2E0C15;
+  --nk-brand-soft-fg: #FFB2BE;
+
+  --nk-icon-wrap-bg: #261B20;      /* Always visible vs surface-1 */
+  --nk-icon-wrap-fg: #F7E8EC;
+  --nk-icon-wrap-brand-bg: #6E0F22;
+  --nk-icon-wrap-brand-fg: #FFFFFF;
+
+  --nk-danger-bg: #2A0E14;
+  --nk-danger-icon-bg: #4A1420;
+  --nk-danger-fg: #FF8DA1;
+  --nk-danger-sub: #E09BA8;
+
+  --nk-success-bg: #102B20;
+  --nk-success-fg: #8CE2B7;
+
+  --nk-divider: rgba(255, 255, 255, 0.055);
+  --nk-ripple: rgba(255, 178, 190, 0.14);
+
+  /* Good Shadow (Dark: subtle ambient elevation, no harsh white glow) */
+  --nk-shadow-pill: 0 10px 28px -8px rgba(0, 0, 0, 0.65), 0 2px 10px -2px rgba(110, 15, 34, 0.18);
+  --nk-shadow-card: 0 8px 24px -10px rgba(0, 0, 0, 0.55);
+  --nk-shadow-sheet: 0 -10px 36px -8px rgba(0, 0, 0, 0.72);
+}
+
+/* === LIGHT MODE ([data-theme="light"] / .light) === */
+[data-theme="light"],
+.light {
+  --nk-bg-canvas: #FAF6F4;         /* Warm cream canvas (NO black leak!) */
+  --nk-bg-surface-1: #FFFFFF;      /* Crisp cards elevated over canvas */
+  --nk-bg-surface-2: #F2E9E7;      /* Icon wrappers / subtle chips */
+  --nk-bg-surface-3: #E9DDDB;      /* Pressed / hover container */
+  --nk-bg-drawer: #FAF6F4;
+  --nk-bg-header-glass: rgba(250, 246, 244, 0.88);
+
+  --nk-text-primary: #211518;      /* Deep espresso-burgundy, sharp readability */
+  --nk-text-secondary: #5B494E;    /* Clear readable body/subtitle */
+  --nk-text-muted: #755E65;        /* Section titles — WCAG AA+ readable */
+  --nk-text-on-brand: #FFFFFF;
+
+  --nk-brand: #6E0F22;
+  --nk-brand-strong: #8E1D34;
+  --nk-brand-deep: #3A0712;
+  --nk-brand-soft-bg: #F9DCE2;     /* Soft tonal rose container */
+  --nk-brand-soft-fg: #6E0F22;     /* Deep burgundy text on rose */
+
+  /* Guaranteed visible icon wrappers inside WHITE or CREAM cards */
+  --nk-icon-wrap-bg: #F2E5E8;      /* Distinct blush-taupe tint vs #FFFFFF */
+  --nk-icon-wrap-fg: #4D222D;      /* High-contrast burgundy-charcoal stroke */
+  --nk-icon-wrap-brand-bg: #6E0F22;
+  --nk-icon-wrap-brand-fg: #FFFFFF;
+
+  --nk-danger-bg: #FDECEF;
+  --nk-danger-icon-bg: #F9D2DA;
+  --nk-danger-fg: #8E142D;
+  --nk-danger-sub: #7E3D4B;
+
+  --nk-success-bg: #E6F4EC;
+  --nk-success-fg: #145C39;
+
+  --nk-divider: rgba(110, 15, 34, 0.06);
+  --nk-ripple: rgba(110, 15, 34, 0.10);
+
+  /* Good Shadow (Wide, diffused, low-opacity tinted ambient — ZERO muddy gray!) */
+  --nk-shadow-pill: 0 10px 30px -8px rgba(110, 15, 34, 0.10), 0 3px 10px -3px rgba(110, 15, 34, 0.05);
+  --nk-shadow-card: 0 8px 26px -10px rgba(110, 15, 34, 0.07), 0 2px 8px -4px rgba(33, 21, 24, 0.04);
+  --nk-shadow-sheet: 0 -10px 36px -12px rgba(110, 15, 34, 0.10);
+}
+
+/* Global typography bindings (Plus Jakarta Sans display + DM Sans body) */
+html,
+body,
+#root,
+button,
+input,
+select,
+textarea,
+[role="dialog"],
+.nk-modal,
+.nk-profile-page,
+.nk-manage-profile-page {
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+.nk-display,
+.nk-title,
+.nk-header-pill,
+.nk-profile-name,
+.nk-card-title,
+.nk-btn-primary {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+/* Global borderless surface system */
+.nk-card,
+.nk-pill,
+.nk-list-group,
+.nk-list-item,
+.nk-activity-card,
+.nk-quick-action,
+.nk-profile-hero,
+.nk-profile-section-card,
+.nk-logout-card,
+.nk-icon-btn,
+.nk-header-pill {
+  border: 0 !important;
+  outline: none;
+  box-shadow: var(--nk-shadow-card);
+  contain: layout style paint;
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    background-color 200ms ease,
+    box-shadow 220ms ease;
+}
+
+.nk-pill,
+.nk-icon-btn,
+.nk-header-pill {
+  box-shadow: var(--nk-shadow-pill);
+}
+
+.nk-drawer-divider {
+  height: 1px;
+  background: var(--nk-divider);
+  border: 0 !important;
+  margin: 12px 16px;
+}
+
+.nk-list-item + .nk-list-item {
+  border-top: 1px solid var(--nk-divider);
+}
+
+.nk-card:focus-visible,
+.nk-pill:focus-visible,
+.nk-list-item:focus-visible {
+  box-shadow: 0 0 0 3px var(--nk-brand-soft-bg), var(--nk-shadow-pill);
+}
+
+/* Global Material 3 Expressive spring touch feedback */
+.nk-touchable {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  cursor: pointer;
+  transition:
+    transform 190ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    background-color 180ms ease,
+    box-shadow 190ms ease;
+}
+
+.nk-touchable:active {
+  transform: scale(0.972);
+}
+
+.nk-pill.nk-touchable:active,
+.nk-icon-btn.nk-touchable:active {
+  transform: scale(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nk-touchable,
+  .nk-card,
+  .nk-pill,
+  .nk-icon-btn,
+  .nk-header-pill {
+    transition: opacity 160ms ease, background-color 160ms ease !important;
+  }
+  .nk-touchable:active,
+  .nk-pill.nk-touchable:active,
+  .nk-icon-btn.nk-touchable:active {
+    transform: none !important;
+  }
+}
+
+:root[data-reduced-motion="true"] .nk-touchable,
+:root[data-reduced-motion="true"] .nk-card,
+:root[data-reduced-motion="true"] .nk-pill,
+:root[data-reduced-motion="true"] .nk-icon-btn,
+:root[data-reduced-motion="true"] .nk-header-pill {
+  transition: opacity 160ms ease, background-color 160ms ease !important;
+}
+
+:root[data-reduced-motion="true"] .nk-touchable:active,
+:root[data-reduced-motion="true"] .nk-pill.nk-touchable:active,
+:root[data-reduced-motion="true"] .nk-icon-btn.nk-touchable:active {
+  transform: none !important;
+}

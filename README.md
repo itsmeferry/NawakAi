@@ -28,6 +28,8 @@
 
 <p align="center"><img src="docs/branding/readme/overview.svg" alt="Tentang NawakAi" width="100%" /></p>
 
+> **Pembaruan UI Global terbaru:** Token semantik Dark OLED & Light Mode (`theme-tokens.css`), sistem **borderless + Good Shadow** pada Beranda/Profil/Drawer, perbaikan penuh Light Mode **Profil & Kelola Profil** (pill `Terverifikasi` tanpa centang), kunci tipografi `Plus Jakarta Sans` + `DM Sans`, dan feel sentuh M3 Expressive.
+
 ## Tentang NawakAi
 
 Dalam budaya Malang, *nawak* berarti kawan — teman yang akrab, bisa diandalkan, dan selalu ada saat dibutuhkan. Filosofi inilah yang menjadi jiwa **NawakAi**: menghadirkan kecerdasan buatan yang bukan terasa kaku atau jauh seperti mesin, melainkan hadir layaknya kawan seperjuangan yang paham tujuanmu.

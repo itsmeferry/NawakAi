@@ -1098,7 +1098,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         {/* Disematkan (Pinned Conversations & Studio Projects — Collapsible Max 3) */}
         {pinnedItems.length > 0 && (
           <div
-            style={{ borderColor: 'var(--md-divider)' }}
+            style={{ borderColor: 'var(--nk-divider)' }}
             className="pt-4 border-t space-y-1"
           >
             <div
@@ -1263,7 +1263,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
         {/* Obrolan (Unpinned Recent Conversations) */}
         <div
-          style={{ borderColor: 'var(--md-divider)' }}
+          style={{ borderColor: 'var(--nk-divider)' }}
           className="pt-4 border-t space-y-1"
         >
           <div
@@ -1351,7 +1351,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         {/* Studio (Recent Active NawakStudio Projects) */}
         {recentStudioProjects.length > 0 && (
           <div
-            style={{ borderColor: 'var(--md-divider)' }}
+            style={{ borderColor: 'var(--nk-divider)' }}
             className="pt-4 border-t space-y-1"
           >
             <div

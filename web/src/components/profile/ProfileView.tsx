@@ -19,7 +19,7 @@ import { Eye, EyeOff, Search } from 'lucide-react';
 import { PasswordStrengthCard } from '../PasswordStrengthCard';
 import { broadcastAvatarPreset, useIsLightAvatarBg } from '../UserAvatar';
 import { accountsCountLabel, connectedAccountRows, thisDeviceLabel } from '../../services/profileSettingsHonesty';
-import { isNativeApp } from '../../utils/nativeBridge';
+import { isNativeApp, triggerHapticLight } from '../../utils/nativeBridge';
 
 export interface ProfileViewProps {
   initialName?: string;
@@ -139,7 +139,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onPhoneChange,
   onChangePassword,
 }) => {
-  const { registerBackInterceptor, settings, updateSettings, savedAccounts, entryUserId, openAddAccountFlow } = useApp();
+  const { registerBackInterceptor, settings, updateSettings, savedAccounts, entryUserId, openAddAccountFlow, reducedMotion } = useApp();
   const [screen, setScreen] = useState<ProfileScreen>('menu');
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -327,7 +327,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <span className="pf-row-end"><ChevronRight /></span>
           </button>
 
-          <div className="pf-row" onClick={() => updateSettings({ notificationsEnabled: !notifOn })} role="button" tabIndex={0}>
+          <div className="pf-row" onClick={() => { void triggerHapticLight(reducedMotion); updateSettings({ notificationsEnabled: !notifOn }); }} role="button" tabIndex={0}>
             <span className="pf-row-ic">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -346,7 +346,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
 
         <div className="pf-sec-label">Sesi</div>
-        <button type="button" className="pf-signout-card" onClick={() => setSheet('signout')}>
+        <button type="button" className="pf-signout-card" onClick={() => { void triggerHapticLight(reducedMotion); setSheet('signout'); }}>
           <span className="pf-signout-ic">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -414,7 +414,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <span className="pf-row-sub">{email}</span>
             </span>
             {emailVerified && (
-              <span className="pf-row-end"><span className="pf-ok-pill"><CheckSvg sm /> Terverifikasi</span></span>
+              <span className="pf-row-end"><span className="pf-ok-pill">Terverifikasi</span></span>
             )}
           </div>
 

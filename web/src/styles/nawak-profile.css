@@ -1481,3 +1481,349 @@
 .nawak-profile-root .pf-sheet .pf-age-card:not(.active):active {
   background-color: rgba(var(--md-primary-rgb, 155, 29, 58), 0.14);
 }
+
+
+/* === Global Borderless, Good Shadow & Full Light/Dark Token Parity === */
+.nawak-profile-root {
+  --pf-bg: var(--nk-bg-canvas, #000000);
+  --pf-s1: var(--nk-bg-surface-1, #110E10);
+  --pf-s2: var(--nk-bg-surface-2, #1A1417);
+  --pf-s3: var(--nk-bg-surface-3, #241B1F);
+  --pf-s4: var(--nk-bg-surface-3, #241B1F);
+  --pf-t1: var(--nk-text-primary, #F7F1F3);
+  --pf-t2: var(--nk-text-secondary, #C6B6BC);
+  --pf-t3: var(--nk-text-muted, #9E8D93);
+  --pf-accent: var(--nk-brand-soft-fg, #FFB2BE);
+  --pf-accent-soft: var(--nk-brand-soft-bg, #2E0C15);
+  --pf-accent-border: transparent;
+  --pf-danger: var(--nk-danger-fg, #FF8DA1);
+  --pf-danger-bg: var(--nk-danger-bg, #2A0E14);
+  --pf-danger-border: transparent;
+  --pf-ok: var(--nk-success-fg, #8CE2B7);
+  --pf-ok-bg: var(--nk-success-bg, #102B20);
+  --pf-ok-border: transparent;
+  --pf-outline: transparent;
+  background: var(--nk-bg-canvas, #000000);
+  color: var(--nk-text-primary, #F7F1F3);
+  font-family: var(--font-body, "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif);
+}
+
+.nawak-profile-root .pf-hero-name,
+.nawak-profile-root .pf-detail-name,
+.nawak-profile-root .pf-title-pill,
+.nawak-profile-root .pf-sheet h3,
+.nawak-profile-root .pf-btn.primary {
+  font-family: var(--font-display, "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif);
+  letter-spacing: -0.015em;
+}
+
+.nawak-profile-root .pf-topbar {
+  background: linear-gradient(
+    to bottom,
+    var(--nk-bg-canvas, #000000) 0%,
+    var(--nk-bg-header-glass, rgba(11, 8, 10, 0.82)) 54%,
+    transparent 100%
+  );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.nawak-profile-root .pf-icon-pill,
+.nawak-profile-root .pf-title-pill {
+  background: var(--nk-bg-surface-1, #110E10);
+  color: var(--nk-text-primary, #F7F1F3);
+  border: 0 !important;
+  box-shadow: var(--nk-shadow-pill);
+}
+
+.nawak-profile-root .pf-hero-card,
+.nawak-profile-root .pf-group {
+  background: var(--nk-bg-surface-1, #110E10);
+  border: 0 !important;
+  box-shadow: var(--nk-shadow-card);
+  contain: layout style paint;
+}
+
+.nawak-profile-root .pf-edit-btn {
+  background: var(--nk-icon-wrap-bg, #261B20);
+  color: var(--nk-icon-wrap-fg, #F7E8EC);
+  border: 0 !important;
+  box-shadow: none;
+}
+
+.nawak-profile-root .pf-avatar-edit-dot {
+  background: var(--nk-bg-surface-1, #110E10);
+  color: var(--nk-brand-soft-fg, #FFB2BE);
+  border: 0 !important;
+  box-shadow: var(--nk-shadow-pill);
+}
+
+.nawak-profile-root .pf-sec-label {
+  color: var(--nk-text-muted, #9E8D93);
+  font-family: var(--font-body, "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif);
+}
+
+.nawak-profile-root .pf-row {
+  border: 0 !important;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 190ms cubic-bezier(0.2, 0.9, 0.25, 1), background-color 180ms ease;
+}
+
+.nawak-profile-root .pf-row:not(.static):active {
+  transform: scale(0.972);
+  background: var(--nk-bg-surface-2, #1A1417);
+}
+
+.nawak-profile-root .pf-row-ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--nk-icon-wrap-bg, #261B20);
+  color: var(--nk-icon-wrap-fg, #F7E8EC);
+  border: 0 !important;
+}
+
+.nawak-profile-root .pf-row-ic.accent {
+  background: var(--nk-brand-soft-bg, #2E0C15);
+  color: var(--nk-brand-soft-fg, #FFB2BE);
+}
+
+.nawak-profile-root .pf-row-title {
+  color: var(--nk-text-primary, #F7F1F3);
+  font-family: var(--font-body, "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif);
+}
+
+.nawak-profile-root .pf-row-sub,
+.nawak-profile-root .pf-hero-meta,
+.nawak-profile-root .pf-detail-meta {
+  color: var(--nk-text-secondary, #C6B6BC);
+}
+
+.nawak-profile-root .pf-row-end svg {
+  color: var(--nk-text-muted, #9E8D93);
+}
+
+.nawak-profile-root .pf-hero-badge,
+.nawak-profile-root .pf-val-pill.accent,
+.nawak-profile-root .pf-soon-pill {
+  background: var(--nk-brand-soft-bg, #2E0C15);
+  color: var(--nk-brand-soft-fg, #FFB2BE);
+  border: 0 !important;
+}
+
+.nawak-profile-root .pf-val-pill {
+  background: var(--nk-bg-surface-2, #1A1417);
+  color: var(--nk-text-primary, #F7F1F3);
+  border: 0 !important;
+}
+
+.nawak-profile-root .pf-ok-pill {
+  background: var(--nk-success-bg, #102B20);
+  color: var(--nk-success-fg, #8CE2B7);
+  border: 0 !important;
+  font-weight: 600;
+}
+
+.nawak-profile-root .pf-signout-card {
+  background: var(--nk-danger-bg, #2A0E14);
+  border: 0 !important;
+  box-shadow: var(--nk-shadow-card);
+  contain: layout style paint;
+}
+
+.nawak-profile-root .pf-signout-ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--nk-danger-icon-bg, #4A1420);
+  color: var(--nk-danger-fg, #FF8DA1);
+}
+
+.nawak-profile-root .pf-signout-title {
+  color: var(--nk-danger-fg, #FF8DA1);
+}
+
+.nawak-profile-root .pf-signout-sub {
+  color: var(--nk-danger-sub, #E09BA8);
+}
+
+.nawak-profile-root .pf-avatar.is-mascot {
+  background: var(--nk-brand-soft-bg, #2E0C15);
+  border: 0 !important;
+}
+
+/* === Explicit Light Mode Overrides (ZERO black leak on Profil, Kelola Profil & Sheets) === */
+[data-theme="light"] .nawak-profile-root,
+.light .nawak-profile-root {
+  background: var(--nk-bg-canvas, #FAF6F4);
+  color: var(--nk-text-primary, #211518);
+}
+
+[data-theme="light"] .nawak-profile-root.pf-portal-root,
+.light .nawak-profile-root.pf-portal-root {
+  background: transparent;
+}
+
+[data-theme="light"] .nawak-profile-root .pf-avatar-edit-dot,
+.light .nawak-profile-root .pf-avatar-edit-dot {
+  background: var(--nk-bg-surface-1, #FFFFFF);
+  color: var(--nk-brand, #6E0F22);
+  box-shadow: var(--nk-shadow-pill);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-row-ic.accent,
+.light .nawak-profile-root .pf-row-ic.accent {
+  background: var(--nk-brand-soft-bg, #F9DCE2);
+  color: var(--nk-brand, #6E0F22);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-switch,
+.light .nawak-profile-root .pf-switch {
+  background: var(--nk-bg-surface-3, #E9DDDB);
+  border-color: var(--nk-text-muted, #755E65);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-switch::after,
+.light .nawak-profile-root .pf-switch::after {
+  background: var(--nk-text-secondary, #5B494E);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-switch.on,
+.light .nawak-profile-root .pf-switch.on {
+  background: var(--nk-brand-soft-bg, #F9DCE2);
+  border-color: var(--nk-brand, #6E0F22);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-switch.on::after,
+.light .nawak-profile-root .pf-switch.on::after {
+  background: var(--nk-brand, #6E0F22);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-sheet,
+.light .nawak-profile-root .pf-sheet {
+  background: var(--nk-bg-surface-1, #FFFFFF) !important;
+  color: var(--nk-text-primary, #211518);
+  box-shadow: var(--nk-shadow-sheet) !important;
+}
+
+[data-theme="light"] .nawak-profile-root .pf-sheet h3,
+.light .nawak-profile-root .pf-sheet h3,
+[data-theme="light"] .nawak-profile-root .pf-c-name,
+.light .nawak-profile-root .pf-c-name,
+[data-theme="light"] .nawak-profile-root .pf-c-row.active .pf-c-name,
+.light .nawak-profile-root .pf-c-row.active .pf-c-name {
+  color: var(--nk-text-primary, #211518);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-sheet p,
+.light .nawak-profile-root .pf-sheet p,
+[data-theme="light"] .nawak-profile-root .pf-sheet-desc,
+.light .nawak-profile-root .pf-sheet-desc {
+  color: var(--nk-text-secondary, #5B494E);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-handle,
+.light .nawak-profile-root .pf-handle {
+  background: var(--nk-bg-surface-3, #E9DDDB);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-input,
+.light .nawak-profile-root .pf-input,
+[data-theme="light"] .nawak-profile-root .pf-locked,
+.light .nawak-profile-root .pf-locked,
+[data-theme="light"] .nawak-profile-root .pf-cc-btn,
+.light .nawak-profile-root .pf-cc-btn,
+[data-theme="light"] .nawak-profile-root .pf-c-search,
+.light .nawak-profile-root .pf-c-search {
+  background: var(--nk-bg-surface-2, #F2E9E7);
+  color: var(--nk-text-primary, #211518);
+  border-color: rgba(110, 15, 34, 0.08);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-c-search-input,
+.light .nawak-profile-root .pf-c-search-input {
+  color: var(--nk-text-primary, #211518);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-c-search-input::placeholder,
+.light .nawak-profile-root .pf-c-search-input::placeholder,
+[data-theme="light"] .nawak-profile-root .pf-c-search-ic,
+.light .nawak-profile-root .pf-c-search-ic {
+  color: var(--nk-text-muted, #755E65);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-country-list,
+.light .nawak-profile-root .pf-country-list {
+  background: var(--nk-bg-canvas, #FAF6F4);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-c-row,
+.light .nawak-profile-root .pf-c-row {
+  color: var(--nk-text-primary, #211518);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-c-row.active,
+.light .nawak-profile-root .pf-c-row.active {
+  background: var(--nk-brand-soft-bg, #F9DCE2) !important;
+  color: var(--nk-brand, #6E0F22);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-c-flag,
+.light .nawak-profile-root .pf-c-flag,
+[data-theme="light"] .nawak-profile-root .pf-c-code,
+.light .nawak-profile-root .pf-c-code {
+  background: rgba(110, 15, 34, 0.06);
+  color: var(--nk-text-secondary, #5B494E);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-c-row.active .pf-c-code,
+.light .nawak-profile-root .pf-c-row.active .pf-c-code {
+  background: rgba(110, 15, 34, 0.12);
+  color: var(--nk-brand, #6E0F22);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-c-back-btn,
+.light .nawak-profile-root .pf-c-back-btn,
+[data-theme="light"] .nawak-profile-root .pf-btn.tonal,
+.light .nawak-profile-root .pf-btn.tonal {
+  background: var(--nk-bg-surface-2, #F2E9E7);
+  color: var(--nk-text-primary, #211518);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-btn.primary,
+.light .nawak-profile-root .pf-btn.primary {
+  background: var(--nk-brand, #6E0F22);
+  color: var(--nk-text-on-brand, #FFFFFF);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-btn.danger,
+.light .nawak-profile-root .pf-btn.danger {
+  background: var(--nk-danger-fg, #8E142D);
+  color: #FFFFFF;
+}
+
+[data-theme="light"] .nawak-profile-root .pf-seg,
+.light .nawak-profile-root .pf-seg,
+[data-theme="light"] .nawak-profile-root .pf-av-tile,
+.light .nawak-profile-root .pf-av-tile,
+[data-theme="light"] .nawak-profile-root .pf-age-card,
+.light .nawak-profile-root .pf-age-card {
+  background: var(--nk-bg-surface-2, #F2E9E7);
+  color: var(--nk-text-primary, #211518);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-av-tile.active,
+.light .nawak-profile-root .pf-av-tile.active,
+[data-theme="light"] .nawak-profile-root .pf-age-card.active,
+.light .nawak-profile-root .pf-age-card.active {
+  background: var(--nk-brand-soft-bg, #F9DCE2);
+  color: var(--nk-brand, #6E0F22);
+}
+
+[data-theme="light"] .nawak-profile-root .pf-toast,
+.light .nawak-profile-root .pf-toast {
+  background: var(--nk-text-primary, #211518) !important;
+  color: var(--nk-bg-canvas, #FAF6F4) !important;
+  box-shadow: var(--nk-shadow-pill) !important;
+}
