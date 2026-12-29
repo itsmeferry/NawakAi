@@ -78,7 +78,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nawakai-backtest-report
-          path: docs/reports/backtest-latest.md
+          path: |
+            docs/reports/backtest-latest.md
+            docs/reports/backtest-candidates.json
           if-no-files-found: warn
           retention-days: 30
 
@@ -97,9 +99,13 @@ jobs:
           SCORE_LINE=$(grep -E "Skor Live Backtest:" docs/reports/backtest-latest.md 2>/dev/null | head -n 1 | sed 's/\*//g' || true)
           GOLDEN_LINE=$(grep -E "Skor Golden Dataset:" docs/reports/backtest-latest.md 2>/dev/null | head -n 1 | sed 's/\*//g' || true)
           LATENCY_LINE=$(grep -E "Rata-rata Latensi Live:" docs/reports/backtest-latest.md 2>/dev/null | head -n 1 | sed 's/\*//g' || true)
+          CANDIDATE_LINE=$(grep -E "Kandidat Pending:" docs/reports/backtest-latest.md 2>/dev/null | head -n 1 | sed 's/\*//g' || true)
+          FAILURE_LINE=$(grep -E "Kegagalan Live:" docs/reports/backtest-latest.md 2>/dev/null | head -n 1 | sed 's/\*//g' || true)
           [ -z "$SCORE_LINE" ] && SCORE_LINE="Skor: cek detail di link run"
           [ -z "$LATENCY_LINE" ] && LATENCY_LINE="Latensi: -"
           [ -z "$GOLDEN_LINE" ] && GOLDEN_LINE="Golden: -"
+          [ -z "$CANDIDATE_LINE" ] && CANDIDATE_LINE="Kandidat Pending: -"
+          [ -z "$FAILURE_LINE" ] && FAILURE_LINE="Kegagalan Live: -"
 
           STATUS_ICON="✅"
           STATUS_TEXT="Lulus"
@@ -108,12 +114,14 @@ jobs:
             STATUS_TEXT="Ada Gagal"
           fi
 
-          MESSAGE=$(printf "%s NawakAi Backtest Bot: %s\n%s\n%s\n%s\nRun: https://github.com/%s/actions/runs/%s" \
+          MESSAGE=$(printf "%s NawakAi Backtest Bot: %s\n%s\n%s\n%s\n%s\n%s\nRun: https://github.com/%s/actions/runs/%s" \
             "$STATUS_ICON" \
             "$STATUS_TEXT" \
             "$SCORE_LINE" \
             "$GOLDEN_LINE" \
             "$LATENCY_LINE" \
+            "$CANDIDATE_LINE" \
+            "$FAILURE_LINE" \
             "$GITHUB_REPOSITORY" \
             "$GITHUB_RUN_ID")
 

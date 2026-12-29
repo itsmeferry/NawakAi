@@ -10,6 +10,7 @@ on:
       - "web/package.json"
       - "web/package-lock.json"
       - ".github/workflows/server-ci.yml"
+      - ".github/workflows/backtest-bot.yml"
   pull_request:
     branches:
       - main
@@ -19,6 +20,7 @@ on:
       - "web/package.json"
       - "web/package-lock.json"
       - ".github/workflows/server-ci.yml"
+      - ".github/workflows/backtest-bot.yml"
   workflow_dispatch:
 
 permissions:
