@@ -148,7 +148,11 @@ function snapshot(
   };
 }
 
-export function createMemoryHubStore(): HubStore {
+// Jam bisa diinjeksi agar expiry nonce/idempotency konsisten dengan
+// jam pemanggil (router menerima `now` sendiri). Tanpa ini, expiry
+// yang dihitung dari jam injeksi dibandingkan ke jam dinding dan
+// replay bisa dianggap kedaluwarsa lalu dieksekusi ulang.
+export function createMemoryHubStore(now: () => number = Date.now): HubStore {
   const nonces = new Map<string, number>();
   const usage = new Map<string, number>();
   const idem = new Map<string, HubIdempotencyRecord & { expiresAtMs: number }>();
@@ -164,7 +168,7 @@ export function createMemoryHubStore(): HubStore {
     async claimNonce(keyId, nonce, expiresAtMs) {
       const key = `${keyId}|${nonce}`;
       const existing = nonces.get(key);
-      if (existing && existing > Date.now()) return false;
+      if (existing && existing > now()) return false;
       nonces.set(key, expiresAtMs);
       return true;
     },
@@ -190,13 +194,13 @@ export function createMemoryHubStore(): HubStore {
     },
     async getIdempotency(keyId, idempotencyKey) {
       const rec = idem.get(`${keyId}|${idempotencyKey}`);
-      if (!rec || rec.expiresAtMs <= Date.now()) return null;
+      if (!rec || rec.expiresAtMs <= now()) return null;
       return { bodyHash: rec.bodyHash, status: rec.status, response: rec.response };
     },
     async claimIdempotency(keyId, idempotencyKey, bodyHash, expiresAtMs) {
       const key = `${keyId}|${idempotencyKey}`;
       const existing = idem.get(key);
-      if (existing && existing.expiresAtMs > Date.now()) return 'exists';
+      if (existing && existing.expiresAtMs > now()) return 'exists';
       idem.set(key, { bodyHash, status: 'pending', response: null, expiresAtMs });
       return 'claimed';
     },
