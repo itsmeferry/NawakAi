@@ -74,6 +74,7 @@ import {
   triggerHapticLight,
 } from '../utils/nativeBridge';
 import { CameraCaptureModal } from './CameraCaptureModal';
+import { MediaLightboxViewer, type LightboxMediaPayload } from './MediaLightboxViewer';
 import { VoiceCalibrationDrawer } from './VoiceCalibrationDrawer';
 import { VoiceOrb } from './VoiceOrb';
 import { chunkSubtitle, deriveVoiceThemeVars, detectVoiceIntent, resolveVoicePalette, stageWordDelayMs, subtitleChunkIndexForWord, subtitleHeadlineSizeClass, thinkingChain, voiceGreeting, type ThinkingStep } from '../services/voiceExpression';
@@ -136,6 +137,7 @@ export const VoiceView: React.FC = () => {
   const [assistantSpeech, setAssistantSpeech] = useState<string>(t.voiceGreeting);
   const [transcriptTurns, setTranscriptTurns] = useState<VoiceTranscriptTurn[]>([]);
   const [actionCard, setActionCard] = useState<VoiceActionCardData | null>(null);
+  const [lightboxMedia, setLightboxMedia] = useState<LightboxMediaPayload | null>(null);
   // Mode interview NawakVoice: aktif sesudah perintah latihan wawancara,
   // satu pertanyaan suara sekali jalan + umpan balik/skor tiap jawaban.
   const [interviewActive, setInterviewActive] = useState(false);
@@ -215,6 +217,8 @@ export const VoiceView: React.FC = () => {
   const speechQueueRef = useRef<VoiceSpeechQueue>(new VoiceSpeechQueue());
   const bargeInMonitorRef = useRef<VoiceBargeInMonitor>(new VoiceBargeInMonitor());
   const transcriptBoxRef = useRef<HTMLDivElement | null>(null);
+  const actionCardRef = useRef<HTMLDivElement | null>(null);
+  const entryGreetingStartedRef = useRef(false);
   const cameraFallbackInputRef = useRef<HTMLInputElement | null>(null);
   const playingTurnIdRef = useRef<string | null>(null);
   playingTurnIdRef.current = playingTurnId;
@@ -1245,6 +1249,14 @@ export const VoiceView: React.FC = () => {
     void warmUpServer(true);
   }, []);
 
+  useEffect(() => {
+    if (!actionCard?.imageUrl && !actionCard?.videoUrl) return;
+    const tid = window.setTimeout(() => {
+      actionCardRef.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+    }, 80);
+    return () => window.clearTimeout(tid);
+  }, [actionCard?.id, actionCard?.imageUrl, actionCard?.videoUrl, reducedMotion]);
+
   // Accept handoff draft text from other views
   useEffect(() => {
     if (draftComposerText.trim()) {
@@ -1353,6 +1365,70 @@ export const VoiceView: React.FC = () => {
     handleStartLiveCall();
   };
 
+  const speakVoiceGreeting = useCallback(
+    (thenListen: boolean) => {
+      if (!speakerOnRef.current) {
+        if (thenListen) void startListeningSession();
+        return;
+      }
+      const { effectiveRate, effectivePitch, locale, combo } = computeEffectiveSpeechParams();
+      setAssistantSpeech(combo.greeting);
+      setVoiceState('SPEAKING');
+      speechQueueRef.current.reset();
+      speechQueueRef.current.configure({
+        lang: locale,
+        rate: effectiveRate,
+        pitch: effectivePitch,
+        volume: combo.volume,
+        voiceUri: settings.voiceTtsVoiceUri,
+        characterVoice: settings.voicePreset ?? 'nadia',
+        characterStyle: settings.voicePersona,
+        playbackRate: settings.speechRate || 1,
+        onProviderSwitch: notifyVoiceFallback,
+        onChunkStart: (chunk) => { if (mountedRef.current) setAssistantSpeech(chunk); },
+        onDrain: () => {
+          if (!mountedRef.current || voiceStateRef.current !== 'SPEAKING') return;
+          if (thenListen) {
+            void startListeningSessionRef.current();
+          } else {
+            setVoiceState('IDLE');
+            setLivePhase('idle');
+          }
+        },
+      });
+      speechQueueRef.current.enqueue(combo.greeting);
+      speechQueueRef.current.markStreamComplete();
+    },
+    [
+      computeEffectiveSpeechParams,
+      notifyVoiceFallback,
+      settings.speechRate,
+      settings.voicePersona,
+      settings.voicePreset,
+      settings.voiceTtsVoiceUri,
+      startListeningSession,
+    ]
+  );
+
+  // Sapaan masuk NawakVoice: sekali per kunjungan, langsung bersuara
+  // (cache/ElevenLabs, fallback perangkat diumumkan), tanpa membuka mic
+  // otomatis. Ketuk mic saat sapaan = menyela lalu mendengarkan.
+  useEffect(() => {
+    if (entryGreetingStartedRef.current) return;
+    if (draftComposerText.trim()) {
+      entryGreetingStartedRef.current = true;
+      return;
+    }
+    const tid = window.setTimeout(() => {
+      if (entryGreetingStartedRef.current || !mountedRef.current) return;
+      entryGreetingStartedRef.current = true;
+      if (speakerOnRef.current && voiceStateRef.current === 'IDLE') {
+        speakVoiceGreeting(false);
+      }
+    }, 320);
+    return () => window.clearTimeout(tid);
+  }, [draftComposerText, speakVoiceGreeting]);
+
   const handleStartLiveCall = () => {
     void triggerHapticLight(reducedMotion);
     composerTextareaRef.current?.blur();
@@ -1360,36 +1436,8 @@ export const VoiceView: React.FC = () => {
     setSessionSeconds(0);
     setLivePhase('connecting');
     setHandsFreeMode(true);
-    // Sapaan idle harus bersuara, bukan cuma teks hero: ucapkan greeting
-    // combo terpilih (cache/ElevenLabs/suara perangkat) lalu mulai dengar.
-    // Speaker mati = langsung dengar seperti sebelumnya.
-    if (!speakerOnRef.current) {
-      void startListeningSession();
-      return;
-    }
-    const { effectiveRate, effectivePitch, locale, combo } = computeEffectiveSpeechParams();
-    setAssistantSpeech(combo.greeting);
-    setVoiceState('SPEAKING');
-    speechQueueRef.current.reset();
-    speechQueueRef.current.configure({
-      lang: locale,
-      rate: effectiveRate,
-      pitch: effectivePitch,
-      volume: combo.volume,
-      voiceUri: settings.voiceTtsVoiceUri,
-      characterVoice: settings.voicePreset ?? 'nadia',
-      characterStyle: settings.voicePersona,
-      playbackRate: settings.speechRate || 1,
-      onProviderSwitch: notifyVoiceFallback,
-      onChunkStart: (chunk) => { if (mountedRef.current) setAssistantSpeech(chunk); },
-      onDrain: () => {
-        if (mountedRef.current && voiceStateRef.current === 'SPEAKING') {
-          void startListeningSessionRef.current();
-        }
-      },
-    });
-    speechQueueRef.current.enqueue(combo.greeting);
-    speechQueueRef.current.markStreamComplete();
+    // Speaker mati = langsung dengar; speaker hidup = sapaan lalu dengar.
+    speakVoiceGreeting(true);
   };
 
   const handleEndSession = () => {
@@ -1882,7 +1930,7 @@ export const VoiceView: React.FC = () => {
       {/* Center Scrollable Stage: Idle Hero OR Live Orb + Real-Time Transcript */}
       <main
         ref={transcriptBoxRef}
-        className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 py-3 nawak-scroll-160hz"
+        className="nv14-stage-scroll relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-clip px-4 sm:px-6 py-3 nawak-scroll-160hz"
       >
         <div className="max-w-2xl mx-auto min-h-full flex flex-col justify-start items-center pt-1 sm:pt-3 pb-2 space-y-2" onPointerDown={() => sessionActive && setControlsVisible(true)}>
           <div className="w-full flex flex-col items-center gap-3 sm:gap-5 pt-1">
@@ -1936,7 +1984,7 @@ export const VoiceView: React.FC = () => {
                 state={playingTurnId ? 'SPEAKING' : voiceState}
                 personaId={settings.voicePersona}
                 nightMode={isDarkSurface}
-                size={Math.max(240, orbSize + 60)}
+                size={actionCard?.imageUrl || actionCard?.videoUrl ? 168 : Math.max(240, orbSize + 60)}
                 audioLevel={orbAudioLevel}
                 bands={orbBands}
                 onPressOrb={handleOrbTap}
@@ -1951,6 +1999,7 @@ export const VoiceView: React.FC = () => {
               <AnimatePresence>
                 {actionCard && (
                   <motion.div
+                    ref={actionCardRef}
                     key={actionCard.id}
                     initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -1961,9 +2010,9 @@ export const VoiceView: React.FC = () => {
                       borderColor: surfacePalette.cardBorder,
                       color: surfacePalette.fg,
                     }}
-                    className="w-full max-w-lg rounded-2xl border p-3 text-left flex items-center justify-between gap-3 shadow-xs"
+                    className="nv14-action-card w-full max-w-lg shrink-0 rounded-2xl border p-3 text-left flex items-start justify-between gap-3 shadow-xs"
                   >
-                    <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="flex flex-1 items-start gap-2.5 min-w-0">
                       <span
                         style={{
                           backgroundColor: surfacePalette.pillActiveBg,
@@ -1979,21 +2028,47 @@ export const VoiceView: React.FC = () => {
                           <CheckCircle2 className="w-4 h-4" />
                         )}
                       </span>
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-medium opacity-75 truncate">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-medium opacity-75">
                           Audio Live · Aksi Cepat
                         </div>
-                        <div className="text-xs font-semibold truncate">{actionCard.title}</div>
-                        <div style={{ color: surfacePalette.muted }} className="text-[11px] line-clamp-1 mt-0.5">
+                        <div className="text-xs font-semibold">{actionCard.title}</div>
+                        <div style={{ color: surfacePalette.muted }} className="text-[11px] line-clamp-2 mt-0.5">
                           {actionCard.summary}
                         </div>
                         {actionCard.imageUrl && (
-                          <button type="button" onClick={() => setTranscriptExpanded(true)} className="block mt-2 touch-manipulation" aria-label="Lihat hasil gambar di transkrip">
-                            <img src={actionCard.imageUrl} alt={actionCard.title} className="w-full max-w-[260px] rounded-xl object-cover" />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLightboxMedia({
+                                name: actionCard.title,
+                                url: actionCard.imageUrl!,
+                                downloadUrl: actionCard.downloadUrl,
+                                type: 'image',
+                              })
+                            }
+                            className="nv14-action-media-btn block w-full mt-2 touch-manipulation"
+                            aria-label={isEn ? 'Open image and zoom' : 'Buka gambar dan perbesar'}
+                          >
+                            <img src={actionCard.imageUrl} alt={actionCard.title} className="nv14-action-image w-full rounded-xl" />
                           </button>
                         )}
                         {actionCard.videoUrl && (
-                          <video src={actionCard.videoUrl} controls playsInline className="w-full max-w-[260px] rounded-xl mt-2" />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLightboxMedia({
+                                name: actionCard.title,
+                                url: actionCard.videoUrl!,
+                                downloadUrl: actionCard.downloadUrl,
+                                type: 'video',
+                              })
+                            }
+                            className="nv14-action-media-btn block w-full mt-2 touch-manipulation"
+                            aria-label={isEn ? 'Open video' : 'Buka video'}
+                          >
+                            <video src={actionCard.videoUrl} muted playsInline preload="metadata" className="nv14-action-image w-full rounded-xl" />
+                          </button>
                         )}
                         {(actionCard.downloadUrl || actionCard.detailText) && actionCard.status === 'completed' && (
                           <div className="flex gap-2 mt-2">
@@ -2260,7 +2335,7 @@ export const VoiceView: React.FC = () => {
           paddingBottom:
             'calc(max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px), var(--kb-inset, 0px)) + 1rem)',
         }}
-        className="relative z-20 w-full px-6 sm:px-8 shrink-0"
+        className="nv14-footer z-20 w-full px-6 sm:px-8"
       >
         <div className="max-w-2xl mx-auto space-y-3">
           {cameraAttachment && (
@@ -2411,6 +2486,8 @@ export const VoiceView: React.FC = () => {
           </div>
         </div>
       </footer>
+
+      <MediaLightboxViewer media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
 
       <CameraCaptureModal
         open={cameraModalOpen}

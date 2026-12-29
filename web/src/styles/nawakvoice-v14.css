@@ -1100,3 +1100,45 @@
   }
 }
 
+
+/* ---------- Kartu hasil + dock transparan ---------- */
+/* Dock mic/menu sejajar melayang di atas panggung tanpa sekat latar:
+   konten (termasuk kartu gambar) terlihat menembus area footer, dan
+   padding bawah scroll memastikan akhir kartu bisa digeser utuh ke
+   atas dock. Hanya kontrolnya sendiri yang menerima sentuhan. */
+.nv14-stage-scroll {
+  padding-bottom: calc(9.75rem + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)));
+  scroll-padding-bottom: calc(9.75rem + max(env(safe-area-inset-bottom, 0px), var(--native-nav-bottom, 0px)));
+}
+.nv14-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  pointer-events: none;
+}
+.nv14-footer .nv14-voice-wrap,
+.nv14-footer .nv14-text-row:not(.is-hidden),
+.nv14-footer > div > div:first-child {
+  pointer-events: auto;
+}
+.nv14-action-card {
+  overflow: visible;
+}
+.nv14-action-media-btn {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.nv14-action-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(36dvh, 340px);
+  object-fit: contain;
+  background: rgba(0, 0, 0, 0.72);
+}
