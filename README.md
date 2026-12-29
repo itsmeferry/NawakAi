@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-v0.13.2--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.2-rc" />
+  <img src="https://img.shields.io/badge/VERSION-v0.13.3--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.3-rc" />
   <img src="https://img.shields.io/badge/ANDROID-17%20%7C%20API%2037-6E0F22?style=for-the-badge&labelColor=231B1F" alt="Android 17 API 37" />
   <img src="https://img.shields.io/badge/DESIGN-MATERIAL%203%20EXPRESSIVE-8E1D34?style=for-the-badge&labelColor=231B1F" alt="Material 3 Expressive" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-5A1222?style=for-the-badge&labelColor=231B1F" alt="Android and Web PWA" />

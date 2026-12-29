@@ -1015,6 +1015,7 @@ export const SettingsView: React.FC = () => {
           reducedMotion={settings.reducedMotionOverride}
           splitCompanion={settings.companionSplitEnabled}
           sendOnEnter={settings.enterToSend}
+          appFontFamily={settings.appFontFamily ?? 'brand'}
           onThemeChange={(id, seedHex) => {
             setAppColorTheme(id as typeof activeColorTheme.id);
             updateSettings({
@@ -1028,6 +1029,7 @@ export const SettingsView: React.FC = () => {
           onReducedMotionChange={(next) => updateSettings({ reducedMotionOverride: next })}
           onSplitCompanionChange={(next) => updateSettings({ companionSplitEnabled: next })}
           onSendOnEnterChange={(next) => updateSettings({ enterToSend: next })}
+          onAppFontFamilyChange={(next) => updateSettings({ appFontFamily: next })}
         />
       );
     }

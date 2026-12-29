@@ -656,6 +656,8 @@ export type VoiceModelEngineId =
 export type VoiceThinkingLevel = 'minimal' | 'low' | 'medium' | 'high';
 export type VoicePaletteId = 'ungu' | 'samudra' | 'hijau' | 'terracotta' | 'burgundy';
 
+export type AppFontFamily = 'brand' | 'google_sans_flex' | 'roboto_flex';
+
 export interface SettingsState {
   preferredVoice: 'Nawak Warm' | 'Nawak Clear' | 'Nawak Calm';
   voicePersona: VoicePersonaId;
@@ -684,6 +686,7 @@ export interface SettingsState {
   autoCheckUpdates: boolean;
   micPermissionSimulated: boolean;
   filesPermissionSimulated: boolean;
+  appFontFamily?: AppFontFamily;
   reducedMotionOverride: boolean;
   hapticFeedbackEnabled: boolean;
   bluetoothAutoRoute: boolean;

@@ -117,6 +117,7 @@
           var themeMeta = document.querySelector('meta[name="theme-color"]');
           if (themeMeta) themeMeta.setAttribute('content', splashBg);
           root.dataset.surface = ob.surfaceStyle || 'glass';
+          root.dataset.font = st.appFontFamily || 'brand';
           root.dataset.reducedMotion = String(Boolean(st.reducedMotionOverride));
         } catch (e) {}
       })();
@@ -125,6 +126,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..700&family=Roboto+Flex:opsz,wght@8..144,400..700&display=swap"
       rel="stylesheet"
     />
   </head>

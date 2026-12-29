@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import '../../styles/nawak-personalization.css';
+import type { AppFontFamily } from '../../types/nawakai';
 import {
   ALL_THEMES,
   MATERIAL_YOU_SEEDS,
@@ -31,12 +32,20 @@ export interface PersonalizationViewProps {
   reducedMotion?: boolean;
   splitCompanion?: boolean;
   sendOnEnter?: boolean;
+  appFontFamily?: AppFontFamily;
+  onAppFontFamilyChange?: (next: AppFontFamily) => void;
   onHapticsChange?: (next: boolean) => void;
   onReducedMotionChange?: (next: boolean) => void;
   onSplitCompanionChange?: (next: boolean) => void;
   onSendOnEnterChange?: (next: boolean) => void;
 }
 
+
+const FONT_OPTIONS: { key: AppFontFamily; label: string; sub: string; previewFont: string }[] = [
+  { key: 'brand', label: 'NawakAi', sub: 'Plus Jakarta Sans · DM Sans', previewFont: '"Plus Jakarta Sans", sans-serif' },
+  { key: 'google_sans_flex', label: 'Google Sans Flex', sub: 'Gaya Pixel & M3 Expressive', previewFont: '"Google Sans Flex", "Plus Jakarta Sans", sans-serif' },
+  { key: 'roboto_flex', label: 'Roboto Flex', sub: 'Gaya sistem Android 17', previewFont: '"Roboto Flex", "DM Sans", sans-serif' },
+];
 
 const FILTER_ITEMS: { key: PaletteCategory; label: string }[] = [
   { key: 'all', label: `Semua (${ALL_THEMES.length})` },
@@ -65,6 +74,8 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
   onReducedMotionChange,
   onSplitCompanionChange,
   onSendOnEnterChange,
+  appFontFamily: appFontFamilyProp,
+  onAppFontFamilyChange,
 }) => {
   const [themeId, setThemeId] = useState(initialThemeId);
   const [mode, setMode] = useState<ThemeMode>(initialMode);
@@ -77,11 +88,13 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
   const [localReducedMotion, setLocalReducedMotion] = useState(false);
   const [localSplitCompanion, setLocalSplitCompanion] = useState(false);
   const [localSendOnEnter, setLocalSendOnEnter] = useState(true);
+  const [localFontFamily, setLocalFontFamily] = useState<AppFontFamily>('brand');
 
   const haptics = hapticsProp ?? localHaptics;
   const reducedMotion = reducedMotionProp ?? localReducedMotion;
   const splitCompanion = splitCompanionProp ?? localSplitCompanion;
   const sendOnEnter = sendOnEnterProp ?? localSendOnEnter;
+  const activeFontFamily = appFontFamilyProp ?? localFontFamily;
 
   const setHaptics = useCallback((next: boolean) => {
     setLocalHaptics(next);
@@ -487,6 +500,33 @@ export const PersonalizationView: React.FC<PersonalizationViewProps> = ({
         </section>
 
         {!hideInteraction && (<>
+        <div className="pers-sec-head"><span className="pers-sec-label">Tipografi Aplikasi</span></div>
+        <div className="pers-font-grid" role="radiogroup" aria-label="Pilih font aplikasi">
+          {FONT_OPTIONS.map((opt) => {
+            const active = activeFontFamily === opt.key;
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={`pers-font-tile nk-touchable ${active ? 'active' : ''}`}
+                onClick={() => {
+                  setLocalFontFamily(opt.key);
+                  onAppFontFamilyChange?.(opt.key);
+                  if (typeof document !== 'undefined') {
+                    document.documentElement.dataset.font = opt.key;
+                  }
+                }}
+              >
+                <span className="pers-font-sample" style={{ fontFamily: opt.previewFont }}>Aa</span>
+                <span className="pers-font-name">{opt.label}</span>
+                <span className="pers-font-sub">{opt.sub}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="pers-sec-head"><span className="pers-sec-label">Interaksi &amp; Tata Letak</span></div>
         <div className="pers-group">
           <div className={`pers-row ${haptics ? 'is-on' : ''}`} role="button" tabIndex={0} onClick={() => setHaptics(!haptics)}>

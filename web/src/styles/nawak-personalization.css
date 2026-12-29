@@ -857,3 +857,60 @@
 .nawak-pers-root .pers-pal-card.active .pers-pal-sub {
   color: rgba(var(--md-on-primary-container-rgb), 0.82);
 }
+
+/* === Global Font Selector (Brand, Google Sans Flex, Roboto Flex) === */
+.nawak-pers-root .pers-font-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.nawak-pers-root .pers-font-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 11px;
+  border-radius: 18px;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: var(--nk-shadow-card, none);
+  background: var(--pers-s1, #121216);
+  color: var(--pers-t1, #F5F5F7);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, color 160ms ease;
+}
+.nawak-pers-root .pers-font-tile:active {
+  transform: scale(0.968);
+}
+.nawak-pers-root .pers-font-tile.active {
+  background: var(--nk-brand-soft-bg, #2E0C15);
+  color: var(--nk-brand-soft-fg, #FFB2BE);
+}
+.nawak-pers-root .pers-font-sample {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.nawak-pers-root .pers-font-name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.nawak-pers-root .pers-font-sub {
+  font-size: 10px;
+  line-height: 1.25;
+  color: var(--pers-t2, #A6A6B4);
+}
+.nawak-pers-root .pers-font-tile.active .pers-font-sub {
+  color: var(--nk-brand-soft-fg, #FFB2BE);
+  opacity: 0.85;
+}
+@media (max-width: 360px) {
+  .nawak-pers-root .pers-font-grid {
+    grid-template-columns: 1fr;
+  }
+}

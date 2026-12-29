@@ -221,3 +221,22 @@ h4,
 :root[data-reduced-motion="true"] .nk-icon-btn.nk-touchable:active {
   transform: none !important;
 }
+
+/* Global selectable font engine (default Brand, Google Sans Flex, Roboto Flex) */
+:root[data-font="brand"] {
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: var(--font-body);
+}
+
+:root[data-font="google_sans_flex"] {
+  --font-display: "Google Sans Flex", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: "Google Sans Flex", "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: var(--font-body);
+}
+
+:root[data-font="roboto_flex"] {
+  --font-display: "Roboto Flex", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: "Roboto Flex", "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: var(--font-body);
+}

@@ -321,6 +321,7 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
     autoCheckUpdates: true,
     micPermissionSimulated: false,
     filesPermissionSimulated: true,
+    appFontFamily: 'brand',
     reducedMotionOverride: false,
     hapticFeedbackEnabled: false,
     bluetoothAutoRoute: true,
@@ -1768,6 +1769,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       resolveLauncherIconGradient(activeColorTheme.id, activeTokens)
     );
     root.dataset.surface = persisted.onboarding.surfaceStyle;
+    root.dataset.font = persisted.settings.appFontFamily || 'brand';
     root.dataset.reducedMotion = String(reducedMotion);
     // Override Palet Maskot dihapus; bersihkan dataset lama bila ada.
     delete root.dataset.nawakPalette;
@@ -1787,6 +1789,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     activeThemeResolved,
     activeTokens,
     persisted.onboarding.surfaceStyle,
+    persisted.settings.appFontFamily,
     reducedMotion,
   ]);
 

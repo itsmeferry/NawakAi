@@ -7,18 +7,25 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-v0.13.2--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.2-rc" />
+  <img src="https://img.shields.io/badge/VERSION-v0.13.3--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.3-rc" />
   <img src="https://img.shields.io/badge/FORMAT-RIWAYAT%20RILIS-6E0F22?style=for-the-badge&labelColor=231B1F" alt="Riwayat Rilis" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-5A1222?style=for-the-badge&labelColor=231B1F" alt="Android and Web PWA" />
 </p>
 
 <p align="center">
   <a href="README.md"><img src="docs/branding/readme/nav-cl-readme.svg" alt="README.md" height="30" /></a>
-  <a href="#0132-rc--2026-12-29-build-143"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.13.2-rc)" height="30" /></a>
+  <a href="#0133-rc--2026-12-29-build-144"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.13.3-rc)" height="30" /></a>
   <a href="#versi-lawas"><img src="docs/branding/readme/nav-cl-legacy.svg" alt="Versi Lawas" height="30" /></a>
 </p>
 
 ---
+
+## [0.13.3-rc] · 2026-12-29 (Build 144)
+
+### Fitur Baru (Tipografi Global Android 17 / Material 3 Expressive)
+- **Pengaturan Font Aplikasi global (`Pengaturan → Personalisasi & Tema → Tipografi Aplikasi`):** pilih antara **NawakAi** (`Plus Jakarta Sans` + `DM Sans`, default), **Google Sans Flex** (gaya Pixel & M3 Expressive), atau **Roboto Flex** (gaya sistem Android 17).
+- **Sinkronisasi instan & zero-flash:** pilihan font disimpan persisten di perangkat (`settings.appFontFamily`), diterapkan ke `document.documentElement.dataset.font` sejak pre-paint di `index.html`, dan langsung memperbarui `--font-display` serta `--font-body` di seluruh layar dengan kartu tonal flat solid tanpa border/centang.
+- **Pembaruan tergabung:** mencakup perbaikan **global borderless**, **Light Mode** penuh pada Profil/Kelola Profil/Personalisasi, **Good Shadow**, dan perbaikan **NawakVoice** terbaru dari `main`.
 
 ## [0.13.2-rc] · 2026-12-29 (Build 143)
 
