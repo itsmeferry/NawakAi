@@ -42,3 +42,22 @@ M1 hanya audit dan skema. Belum ada ekstraksi otomatis (M2), belum
 ada pengambilan pelajaran saat menjawab (M3), dan belum ada kaitan
 ke lingkaran belajar harian/golden (M4). Pelajaran berstatus pending
 tidak mengubah jawaban apa pun.
+
+## M2 — Ekstraksi otomatis dan koreksi menang
+
+- Ekstraksi otomatis dari pesan pengguna (tetap hanya saat consent
+  opt-in aktif): nama, panggilan, pekerjaan, domisili, proyek, gaya
+  bahasa, kesukaan/ketidaksukaan, kebiasaan, dan perintah ingat.
+  Pesan asisten tidak diekstrak; data sensitif (password, PIN, OTP,
+  NIK, rekening, token, dan sejenisnya) tidak pernah masuk memori.
+- Slot fakta tunggal (nama, panggilan, pekerjaan, domisili, gaya
+  bahasa): nilai terbaru menggantikan yang lama, tidak menumpuk.
+  Koreksi pengguna ("koreksi:", "sebenarnya", "bukan X tapi Y")
+  berconfidence tertinggi dan menggantikan ingatan lama yang
+  bertentangan; jumlah yang tergantikan dilaporkan sebagai
+  `superseded` pada hasil konsolidasi.
+- Hasil ekstraksi tampil di daftar memori pengguna dan bisa dihapus
+  seperti biasa. Tamu tidak disimpan; hub tidak menerima memori
+  pribadi. Tanpa migrasi baru: memakai tabel memori yang sudah ada.
+- Batas: belum pengambilan pelajaran kesalahan saat menjawab (M3)
+  dan belum kaitan lingkaran belajar harian (M4).
