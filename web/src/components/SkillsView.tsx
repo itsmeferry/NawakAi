@@ -672,7 +672,7 @@ export const SkillsView: React.FC = () => {
                       backgroundColor: 'var(--md-primary)',
                       color: 'var(--md-on-primary)',
                     }}
-                    className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase"
+                    className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase"
                   >
                     NAWAK CLONE · {featuredSkill.badge || '11 Aspek Panduan'}
                   </span>

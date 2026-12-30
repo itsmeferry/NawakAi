@@ -1757,7 +1757,7 @@ export const NgobrolView: React.FC = () => {
                                         </div>
                                         <div
                                           style={{ color: 'var(--md-on-surface-variant)' }}
-                                          className="text-[10.5px] uppercase tracking-wide truncate leading-tight mt-0.5"
+                                          className="text-[11px] uppercase tracking-wide truncate leading-tight mt-0.5"
                                         >
                                           {att.type} · {att.sizeLabel}
                                         </div>

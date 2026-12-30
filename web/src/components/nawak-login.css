@@ -3,7 +3,7 @@
    kiri+bawah, mata geometri resmi pack morph smooth, tombol pill,
    hero 8 sapaan acak dinamis. Warna: Burgundy Official default,
    mengikuti palet aktif bila pengguna sudah memilih. */
-.nawak-login{position:relative;min-height:100lvh;overflow:hidden;display:flex;flex-direction:column;color:#fff;font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:linear-gradient(165deg,var(--nawak-login-deep,#2B060E),var(--nawak-login-bg,#6E0F22) 55%,var(--nawak-login-bright,#9E1B32));transition:background .7s}
+.nawak-login{position:relative;min-height:100lvh;overflow:hidden;display:flex;flex-direction:column;color:#fff;font-family:var(--font-display,"Plus Jakarta Sans",system-ui,sans-serif);background:linear-gradient(165deg,var(--nawak-login-deep,#2B060E),var(--nawak-login-bg,#6E0F22) 55%,var(--nawak-login-bright,#9E1B32));transition:background .7s}
 .nawak-login *{box-sizing:border-box}
 
 .nawak-login__hero{position:relative;flex:1;min-height:34lvh;display:flex;align-items:flex-start;justify-content:center;padding:calc(15lvh + env(safe-area-inset-top, 0px)) 24px 0;transition:min-height .45s cubic-bezier(.2,.9,.25,1),padding .45s cubic-bezier(.2,.9,.25,1)}

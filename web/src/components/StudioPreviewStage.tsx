@@ -560,7 +560,7 @@ export const StudioPreviewStage: React.FC<StudioPreviewStageProps> = ({
                 className={`w-11 h-11 rounded-[20px] flex flex-col items-center justify-center gap-0.5 active:scale-90 touch-manipulation hover:bg-black/5 dark:hover:bg-white/10 ${motionClass}`}
               >
                 {item.icon}
-                <span className="text-[9px] font-semibold leading-none tracking-tight">
+                <span className="text-[11px] font-semibold leading-none tracking-tight">
                   {item.label}
                 </span>
               </button>
@@ -582,7 +582,7 @@ export const StudioPreviewStage: React.FC<StudioPreviewStageProps> = ({
             className={`w-11 h-11 rounded-[20px] flex flex-col items-center justify-center gap-0.5 active:scale-90 touch-manipulation hover:bg-black/5 dark:hover:bg-white/10 ${motionClass}`}
           >
             <Code2 className="w-[18px] h-[18px]" />
-            <span className="text-[9px] font-semibold leading-none tracking-tight">Kode</span>
+            <span className="text-[11px] font-semibold leading-none tracking-tight">Kode</span>
           </button>
 
           <button

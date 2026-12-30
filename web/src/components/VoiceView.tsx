@@ -2165,7 +2165,7 @@ export const VoiceView: React.FC = () => {
                             </span>
                             <span
                               style={{ color: surfacePalette.muted }}
-                              className="text-[10.5px]"
+                              className="text-[11px]"
                             >
                               {turn.createdAt}
                             </span>

@@ -138,7 +138,7 @@ export const AttachmentPill: React.FC<AttachmentPillProps> = ({
                   ? '#DC2626'
                   : 'var(--md-on-surface-variant)',
             }}
-            className="text-[9.5px] leading-tight truncate max-w-[140px]"
+            className="text-[11px] leading-tight truncate max-w-[140px]"
           >
             {attachmentStatusLabel(attachment)}
           </span>
@@ -151,7 +151,7 @@ export const AttachmentPill: React.FC<AttachmentPillProps> = ({
               backgroundColor: 'var(--md-surface-container-high)',
               color: 'var(--md-on-surface-variant)',
             }}
-            className="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-tight shrink-0"
+            className="px-1.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-tight shrink-0"
           >
             {meta.badge}
           </span>

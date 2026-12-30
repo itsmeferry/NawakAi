@@ -780,7 +780,7 @@ export const ImagesHubView: React.FC = () => {
                         {item.id === 'img-starter-idea' ? 'Bebas' : item.category}
                       </span>
                       {item.recommendedFormat === 'webp_anim' && (
-                        <span className="px-2 py-0.5 rounded-full bg-teal-400/25 border border-teal-200/30 text-[10px] font-semibold">
+                        <span className="px-2 py-0.5 rounded-full bg-teal-400/25 border border-teal-200/30 text-[11px] font-semibold">
                           Efek Gerak
                         </span>
                       )}
