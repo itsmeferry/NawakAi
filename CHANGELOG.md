@@ -7,18 +7,26 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-v0.13.3--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.3-rc" />
+  <img src="https://img.shields.io/badge/VERSION-v0.13.4--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.4-rc" />
   <img src="https://img.shields.io/badge/FORMAT-RIWAYAT%20RILIS-6E0F22?style=for-the-badge&labelColor=231B1F" alt="Riwayat Rilis" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-5A1222?style=for-the-badge&labelColor=231B1F" alt="Android and Web PWA" />
 </p>
 
 <p align="center">
   <a href="README.md"><img src="docs/branding/readme/nav-cl-readme.svg" alt="README.md" height="30" /></a>
-  <a href="#0133-rc--2026-12-29-build-144"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.13.3-rc)" height="30" /></a>
+  <a href="#0134-rc--2026-12-30-build-145"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.13.4-rc)" height="30" /></a>
   <a href="#versi-lawas"><img src="docs/branding/readme/nav-cl-legacy.svg" alt="Versi Lawas" height="30" /></a>
 </p>
 
 ---
+
+## [0.13.4-rc] · 2026-12-30 (Build 145)
+
+### Perbaikan Tipografi Global & Kartu Palet
+- **Skala ukuran font baku:** token ukuran caption sampai title-lg diterapkan konsisten; ukuran pecahan lama dipetakan ke skala terdekat dan teks di bawah 11px yang bukan label pratinjau dinaikkan agar terbaca.
+- **Font global berlaku semua layar:** Login, Onboarding, dan NawakVoice kini ikut pilihan font aplikasi (NawakAi, Google Sans Flex, Roboto Flex), tidak lagi terkunci satu font.
+- **Settings, Ngobrol, AppShell, dan Voice rapi:** 139 ukuran teks acak dipetakan ke skala baku dan label pill aman saat font yang lebih lebar dipakai.
+- **Kartu pilihan warna lebih halus:** kesan border pada swatch dihapus, kartu palet tonal flat dengan Good Shadow lembut dan radius lebih besar, keadaan aktif tetap tanpa centang dan tanpa border tipis.
 
 ## [0.13.3-rc] · 2026-12-29 (Build 144)
 
