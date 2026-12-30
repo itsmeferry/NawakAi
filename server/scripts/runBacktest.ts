@@ -15,6 +15,7 @@ import {
   type DatasetCandidate,
 } from '../backtestCandidates.ts';
 import { buildCandidateSummaryLine, buildLiveFailureSummaryLine } from '../backtestSummary.ts';
+import { lessonDraftFromCandidate, summarizeDailyLearning } from '../memoryLessonReview.ts';
 
 /** Jeda antar skenario dan sebelum retry cold-start, agar backtest tidak membebani server. */
 export const BACKTEST_SCENARIO_DELAY_MS = 4500;
@@ -174,6 +175,35 @@ function sanitizePreview(text: string, maxLen = 140): string {
 /** Teks aman untuk laporan: rahasia/PII diredaksi, markdown tidak rusak. */
 export function safeReportText(text: string, maxLen = 500): string {
   return redactCandidateText(text, maxLen).replace(/\|/g, '\\|').replace(/`/g, "'");
+}
+
+/**
+ * M4: bagian laporan draf pelajaran kesalahan dari kandidat pending.
+ * Draf berstatus pending dan tidak mengubah jawaban apa pun;
+ * pengaktifan hanya tinjauan manusia/ACC Ferry, dan kasus golden
+ * hanya masuk dataset lewat PR yang di-ACC Ferry. Usulan perbaikan
+ * hanya untuk pola berulang; hari bersih berarti tidak ada usulan.
+ */
+export function buildLessonDraftSection(candidates: DatasetCandidate[]): string {
+  const pending = candidates.filter((c) => c.status === 'pending');
+  const summary = summarizeDailyLearning([], candidates);
+  const lines = [
+    `- **Draf Pelajaran Pending:** **${pending.length}** dari ${candidates.length} kandidat total`,
+    `- **Usulan Lingkaran Belajar:** ${summary.proposals.length > 0 ? summary.proposals.map((p) => safeReportText(p, 300)).join(' ') : 'tidak ada usulan hari ini (tidak ada pola berulang yang jelas)'}`,
+    '- Draf pending tidak mengubah jawaban, prompt, atau routing. Pengaktifan hanya tinjauan manusia/ACC Ferry; golden hanya lewat PR yang di-ACC Ferry.',
+  ];
+  if (pending.length === 0) {
+    lines.push('', '_Belum ada draf pelajaran._');
+    return lines.join('\n');
+  }
+  lines.push(
+    '',
+    ...pending.map((c) => {
+      const draft = lessonDraftFromCandidate(c);
+      return `- \`${c.id}\` [pending] ${draft.source}/${safeReportText(draft.category, 60)} x${c.occurrences} — konteks: ${safeReportText(draft.context, 160)}; seharusnya: ${safeReportText(draft.shouldBe, 160)}`;
+    })
+  );
+  return lines.join('\n');
 }
 
 /**
@@ -611,6 +641,10 @@ ${suggestions}
 - **Kandidat Dataset Baru:** **${candidates.filter((c) => c.status === 'pending').length} pending** dari ${candidates.length} total (\`docs/reports/backtest-candidates.json\`)
 
 ${candidates.length === 0 ? '_Belum ada kandidat._' : candidates.map((c) => `- \`${c.id}\` [${c.status}] ${c.source}/${c.category} x${c.occurrences}`).join('\n')}
+
+## Draf Pelajaran Kesalahan (M4)
+
+${buildLessonDraftSection(candidates)}
 `;
 }
 
