@@ -740,6 +740,7 @@ export function createBffRouter(): express.Router {
       userId: req.auth?.sub,
       query: prompt,
       enabled: req.body?.options?.useMemory === true && req.body?.options?.smartAgent !== false,
+      surface: req.body?.surface === 'STUDIO' ? 'studio' : 'ngobrol',
     });
     const vision = visionFromBody(req.body);
     const effectivePrompt = isReformatTask
@@ -836,6 +837,12 @@ export function createBffRouter(): express.Router {
         userId: req.auth?.sub,
         query: prompt,
         enabled: req.body?.options?.useMemory === true && req.body?.options?.smartAgent !== false,
+        surface:
+          req.body?.surface === 'STUDIO'
+            ? 'studio'
+            : req.body?.route?.surface === 'Voice'
+              ? 'voice'
+              : 'ngobrol',
       });
       const vision = visionFromBody(req.body);
       const effectivePrompt = isReformatTask

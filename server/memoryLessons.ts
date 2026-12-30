@@ -17,12 +17,15 @@
 // - Pelajaran terlihat dan bisa dihapus pemiliknya; hapus tetap bisa
 //   saat consent mati, sama seperti memori.
 // - Status awal selalu 'pending': pelajaran tidak mengubah prompt,
-//   routing, atau jawaban otomatis. Pengaktifan adalah tahap M3/M4
-//   dengan tinjauan manusia.
+//   routing, atau jawaban otomatis. M3 hanya mengambil pelajaran
+//   berstatus 'active' (terverifikasi tinjauan manusia, M4) yang
+//   relevan dengan pertanyaan; pending/rejected tidak pernah masuk
+//   konteks jawaban.
 import crypto from 'node:crypto';
 import { serverConfig } from './config.ts';
 import { isMemoryEnabled } from './memoryStore.ts';
 import { redactCandidateText } from './backtestCandidates.ts';
+import { memoryTokens } from './memoryRanking.ts';
 
 export type LessonSource = 'thumbs_down' | 'user_correction' | 'backtest_failure';
 export type LessonStatus = 'pending' | 'active' | 'rejected';
@@ -182,4 +185,91 @@ export async function deleteLesson(userId: string, id: string): Promise<{ delete
   const next = list.filter((l) => l.id !== id);
   inProcess.set(userId, next);
   return { deleted: next.length !== list.length, storage: 'memory' };
+}
+
+export interface RankedLesson { lesson: MemoryLesson; score: number }
+
+/**
+ * M3: peringkat relevansi pelajaran murni (tanpa I/O). Hanya pelajaran
+ * 'active' dan belum kedaluwarsa yang lolos; relevansi dari tumpang
+ * tindih token pertanyaan dengan konteks/kategori/letak salah, ambang
+ * minimal agar pelajaran tak relevan tidak ikut konteks. Permukaan
+ * yang sama dan kejadian berulang menaikkan skor sedikit, bukan
+ * menjadi syarat.
+ */
+export function rankRelevantLessons(
+  lessons: MemoryLesson[],
+  query: string,
+  topK = 2,
+  surface?: LessonSurface,
+  now = new Date()
+): RankedLesson[] {
+  const queryTokens = new Set(memoryTokens(query));
+  if (queryTokens.size === 0 || topK <= 0) return [];
+  const scored: RankedLesson[] = [];
+  for (const lesson of lessons) {
+    if (lesson.status !== 'active') continue;
+    if (Date.parse(lesson.expiresAt) <= now.getTime()) continue;
+    const lessonTokens = new Set(
+      memoryTokens(`${lesson.category} ${lesson.context} ${lesson.mistake}`)
+    );
+    let hits = 0;
+    for (const token of queryTokens) if (lessonTokens.has(token)) hits += 1;
+    const coverage = hits / queryTokens.size;
+    if (hits < 2 && coverage < 0.5) continue;
+    const score =
+      coverage +
+      (surface && lesson.surface === surface ? 0.08 : 0) +
+      Math.min(0.06, Math.log1p(Math.max(0, lesson.occurrences - 1)) * 0.02);
+    scored.push({ lesson, score: Number(score.toFixed(4)) });
+  }
+  return scored.sort((a, b) => b.score - a.score).slice(0, topK);
+}
+
+/**
+ * Ambil pelajaran terverifikasi yang relevan untuk satu pertanyaan.
+ * Consent diperiksa di listLessons; tamu/hub tidak pernah sampai sini
+ * karena pemanggil satu pintu BFF hanya meneruskan pengguna
+ * terautentikasi. Kegagalan degradasi ke daftar kosong.
+ */
+export async function retrieveRelevantLessons(
+  userId: string,
+  query: string,
+  options: { topK?: number; surface?: LessonSurface } = {}
+): Promise<MemoryLesson[]> {
+  try {
+    const { items } = await listLessons(userId);
+    return rankRelevantLessons(items, query, options.topK ?? 2, options.surface)
+      .map((row) => row.lesson);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Ubah status pelajaran milik pengguna (pending -> active/rejected).
+ * Sengaja belum ada endpoint publiknya: pengaktifan adalah tinjauan
+ * manusia tahap M4. Fungsi ini fondasinya dan dipakai tes M3 untuk
+ * membuktikan hanya pelajaran 'active' yang masuk konteks jawaban.
+ * Seperti hapus, ini pengelolaan data milik sendiri sehingga tidak
+ * digerbang consent; pengambilan tetap digerbang consent.
+ */
+export async function setLessonStatus(
+  userId: string,
+  id: string,
+  status: LessonStatus
+): Promise<{ updated: boolean; storage: 'supabase' | 'memory' }> {
+  const rows = await supabaseRest<Row[]>(
+    `memory_lessons?id=eq.${encodeURIComponent(`${userId}:${id}`)}&user_id=eq.${encodeURIComponent(userId)}`,
+    {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ status }),
+    }
+  );
+  if (rows) return { updated: rows.length > 0, storage: 'supabase' };
+  const lesson = (inProcess.get(userId) ?? []).find((l) => l.id === id);
+  if (!lesson) return { updated: false, storage: 'memory' };
+  lesson.status = status;
+  return { updated: true, storage: 'memory' };
 }

@@ -543,6 +543,7 @@ export async function runMultiAgentOrchestrator(params: {
     userId: params.userId,
     query: params.prompt,
     enabled: params.options?.useMemory === true && params.options?.smartAgent !== false,
+    surface: intent === 'studio' ? 'studio' : 'ngobrol',
   });
   const autoTemplate =
     editIntent === 'MODIFY_EXISTING' || isReformatTask
@@ -575,7 +576,7 @@ export async function runMultiAgentOrchestrator(params: {
   if (memory.count > 0) {
     trace.push({
       agent: 'Memory & Context Agent',
-      action: `Menyertakan ${memory.count} konteks memory opt-in.`,
+      action: `Menyertakan ${memory.count} konteks memory opt-in${memory.lessonCount ? ` (termasuk ${memory.lessonCount} pelajaran kesalahan terverifikasi)` : ''}.`,
       status: 'done',
       durationMs: Math.max(1, Date.now() - tMem),
     });
