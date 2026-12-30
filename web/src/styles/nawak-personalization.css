@@ -354,30 +354,36 @@
 .nawak-pers-root .pers-pal-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 
 .nawak-pers-root .pers-pal-card {
   text-align: left;
-  border-radius: 22px;
-  padding: 12px;
+  border-radius: 26px;
+  padding: 14px;
   background: var(--pers-s2);
   border: 0 !important;
   outline: none !important;
-  box-shadow: none !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16), 0 6px 18px rgba(0, 0, 0, 0.14) !important;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 10px;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: transform 0.16s var(--pers-spring), background-color 0.18s var(--pers-emph);
+  transition: transform 0.2s var(--pers-spring), background-color 0.22s var(--pers-emph), box-shadow 0.22s var(--pers-emph);
 }
-.nawak-pers-root .pers-pal-card:active { transform: scale(0.97); }
+.nawak-pers-root[data-mode="light"] .pers-pal-card {
+  box-shadow: 0 1px 2px rgba(58, 7, 18, 0.05), 0 8px 22px rgba(58, 7, 18, 0.07) !important;
+}
+.nawak-pers-root .pers-pal-card:active { transform: scale(0.975); }
 .nawak-pers-root .pers-pal-card.active {
   border: 0 !important;
   outline: none !important;
-  box-shadow: none !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18), 0 10px 26px rgba(0, 0, 0, 0.2) !important;
   background: var(--md-primary-container, var(--pers-s3));
+}
+.nawak-pers-root[data-mode="light"] .pers-pal-card.active {
+  box-shadow: 0 2px 4px rgba(58, 7, 18, 0.07), 0 12px 28px rgba(58, 7, 18, 0.1) !important;
 }
 .nawak-pers-root .pers-pal-top {
   display: flex;
@@ -427,14 +433,16 @@
   align-items: center;
   gap: 7px;
   width: 100%;
-  padding: 6px 8px;
-  border-radius: 13px;
-  background: #0D0F14;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 7px 9px;
+  border-radius: 16px;
+  background: #101218;
+  border: 0;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.28);
 }
 .nawak-pers-root[data-mode="light"] .pers-swatch {
-  background: #E8E6EC;
-  border-color: rgba(0, 0, 0, 0.06);
+  background: #ECE9F0;
+  border: 0;
+  box-shadow: inset 0 1px 3px rgba(58, 7, 18, 0.08);
 }
 .nawak-pers-root .pers-track {
   flex: 1 1 auto;
