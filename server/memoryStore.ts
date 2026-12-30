@@ -287,6 +287,7 @@ export interface ConsolidationOutcome {
   merged: number;
   expired: number;
   conflictsResolved: number;
+  superseded: number;
   kept: number;
   skipped?: 'consent_off' | 'not_due' | 'in_progress';
   lastConsolidatedAt?: string | null;
@@ -312,7 +313,7 @@ export async function consolidateUserMemories(params: {
       ok: false,
       enabled: consent.value?.enabled === true,
       storage: consent.storage,
-      extracted: 0, merged: 0, expired: 0, conflictsResolved: 0, kept: 0,
+      extracted: 0, merged: 0, expired: 0, conflictsResolved: 0, superseded: 0, kept: 0,
       skipped: 'in_progress',
       lastConsolidatedAt: consent.value?.last_consolidated_at ?? null,
     };
@@ -334,7 +335,7 @@ async function consolidateUserMemoriesLocked(
   if (!enabled) {
     return {
       ok: false, enabled, storage: consent.storage,
-      extracted: 0, merged: 0, expired: 0, conflictsResolved: 0, kept: 0,
+      extracted: 0, merged: 0, expired: 0, conflictsResolved: 0, superseded: 0, kept: 0,
       skipped: 'consent_off', lastConsolidatedAt: consent.value?.last_consolidated_at ?? null,
     };
   }
@@ -343,7 +344,7 @@ async function consolidateUserMemoriesLocked(
   if (params.dueOnly && Number.isFinite(lastMs) && now.getTime() - lastMs < MEMORY_CONSOLIDATION_INTERVAL_MS) {
     return {
       ok: true, enabled, storage: consent.storage,
-      extracted: 0, merged: 0, expired: 0, conflictsResolved: 0, kept: 0,
+      extracted: 0, merged: 0, expired: 0, conflictsResolved: 0, superseded: 0, kept: 0,
       skipped: 'not_due',
       lastConsolidatedAt,
       nextDueAt: new Date(lastMs + MEMORY_CONSOLIDATION_INTERVAL_MS).toISOString(),
@@ -351,12 +352,32 @@ async function consolidateUserMemoriesLocked(
   }
   let storage: MemoryStorageMode = consent.storage;
   let extracted = 0;
+  let superseded = 0;
   const before = await dataStore.listMemoryItems(params.userId, MAX_LISTED_ITEMS);
   if (before.storage === 'memory') storage = 'memory';
+  // M2: slot fakta tunggal dan koreksi pengguna menggantikan ingatan lama
+  // yang bertentangan, bukan menumpuk di sampingnya.
+  const SLOT_PREFIX: Record<string, string> = {
+    nama: 'Nama pengguna:',
+    panggilan: 'Panggilan pengguna:',
+    pekerjaan: 'Pekerjaan pengguna:',
+    domisili: 'Domisili pengguna:',
+    'gaya-bahasa': 'Gaya bahasa pengguna:',
+  };
   for (const cand of extractMemoryCandidates(params.episodes ?? [])) {
     // Trigger app mengirim episode yang sama berulang kali; kandidat yang
     // sudah ada tidak diinsert lagi agar sourceCount tidak menggelembung.
     if (before.value.some((item) => similarity(item.content, cand.content) >= 0.85)) continue;
+    const prefix = cand.slot ? SLOT_PREFIX[cand.slot] : undefined;
+    for (const item of before.value) {
+      const sameSlot = prefix !== undefined && item.content.startsWith(prefix);
+      const correctedTwin =
+        cand.correction === true && !prefix && similarity(item.content, cand.content) >= 0.6;
+      if (sameSlot || correctedTwin) {
+        await dataStore.deleteMemoryItem(params.userId, item.id);
+        superseded += 1;
+      }
+    }
     const nowIso = now.toISOString();
     const res = await dataStore.upsertMemoryItem({
       id: `mem_${crypto.randomUUID()}`,
@@ -422,6 +443,7 @@ async function consolidateUserMemoriesLocked(
     merged: report.merged,
     expired: report.expired,
     conflictsResolved: report.conflictsResolved,
+    superseded,
     kept: report.kept.length,
     lastConsolidatedAt: now.toISOString(),
     nextDueAt: new Date(now.getTime() + MEMORY_CONSOLIDATION_INTERVAL_MS).toISOString(),

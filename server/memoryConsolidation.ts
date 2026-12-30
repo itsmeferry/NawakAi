@@ -151,50 +151,96 @@ export interface ExtractedCandidate {
   category: ConsolidatableMemory['category'];
   kind: MemoryKind;
   confidence: number;
+  // M2: slot fakta tunggal (nama/panggilan/pekerjaan/domisili/gaya-bahasa).
+  // Kandidat slot yang sama menggantikan ingatan lama slot itu: yang
+  // terbaru, apalagi koreksi pengguna, selalu menang.
+  slot?: string;
+  correction?: boolean;
 }
 
-// Ekstraksi konservatif dari percakapan: hanya pola eksplisit user,
-// bukan tebakan. Confidence tinggi hanya untuk "ingat bahwa…".
+// Data sensitif tidak pernah masuk memori, termasuk lewat "ingat bahwa".
+const SENSITIVE = /\b(password|kata sandi|pin|otp|nik|ktp|rekening|kartu kredit|token|api[- ]?key|private key)\b/i;
+
+function cleanValue(raw: string, max = 80): string {
+  return raw.replace(/[.!?]+$/, '').trim().slice(0, max).trim();
+}
+
+// Ekstraksi otomatis M2 dari percakapan: pola pernyataan diri pengguna
+// yang jelas (nama panggilan, pekerjaan, domisili, proyek, gaya bahasa,
+// kesukaan, kebiasaan), bukan tebakan dari kalimat umum. Hanya pesan
+// pengguna, hanya saat consent opt-in aktif (dicek pemanggil), hasil
+// tetap terlihat dan bisa dihapus pengguna. Koreksi pengguna
+// ("koreksi:", "sebenarnya", "bukan X tapi Y") berconfidence tertinggi
+// dan menggantikan ingatan lama yang bertentangan.
 export function extractMemoryCandidates(episodes: EpisodeInput[]): ExtractedCandidate[] {
   const out: ExtractedCandidate[] = [];
   for (const ep of episodes.slice(-50)) {
     if (ep.role !== 'user') continue;
     const text = ep.content.trim().slice(0, 600);
-    if (!text) continue;
+    if (!text || SENSITIVE.test(text)) continue;
+    const correction =
+      /^(koreksi|ralat|sebenarnya|yang benar)\b/i.test(text) ||
+      /\bbukan\b.+\btapi\b/i.test(text);
+    const conf = correction ? 0.97 : undefined;
     const remember = text.match(/(?:ingat(?:kan)?(?:\s+bahwa)?|catat(?:\s+bahwa)?)\s*[:,-]?\s*(.+)/i);
     if (remember?.[1]) {
-      out.push({ content: remember[1].trim(), category: 'fact', kind: 'semantic', confidence: 0.95 });
+      out.push({ content: cleanValue(remember[1], 300), category: 'fact', kind: 'semantic', confidence: conf ?? 0.95, correction });
       continue;
     }
-    const name = text.match(/nama(?:ku| saya)?\s+(?:adalah\s+)?([A-Za-z][\w ]{1,30})/i);
-    if (name?.[1]) {
-      out.push({ content: `Nama pengguna: ${name[1].trim()}`, category: 'fact', kind: 'semantic', confidence: 0.9 });
+    const nickname = text.match(/(?:panggil\s+(?:aku|saya)|panggilan(?:ku|\s+saya)?(?:\s+adalah)?)\s+([A-Za-z][\w ]{0,30})/i);
+    if (nickname?.[1]) {
+      out.push({ content: `Panggilan pengguna: ${cleanValue(nickname[1], 40)}`, category: 'fact', kind: 'semantic', confidence: conf ?? 0.9, slot: 'panggilan', correction });
     }
-    const like = text.match(/saya\s+(tidak\s+|nggak\s+)?(suka|senang|gemar)\s+(.+)/i);
+    const name = text.match(/nama(?:ku| saya)?\s+(?:adalah\s+)?([A-Za-z][\w ]{1,30})/i);
+    if (name?.[1] && !/panggilan/i.test(text)) {
+      out.push({ content: `Nama pengguna: ${cleanValue(name[1], 40)}`, category: 'fact', kind: 'semantic', confidence: conf ?? 0.9, slot: 'nama', correction });
+    }
+    const job = text.match(/(?:saya\s+bekerja\s+sebagai|pekerjaan\s+saya(?:\s+adalah)?|profesi\s+saya(?:\s+adalah)?)\s+(.+)/i);
+    if (job?.[1]) {
+      out.push({ content: `Pekerjaan pengguna: ${cleanValue(job[1])}`, category: 'fact', kind: 'semantic', confidence: conf ?? 0.85, slot: 'pekerjaan', correction });
+    }
+    const home = text.match(/(?:saya\s+tinggal\s+di|domisili\s+saya(?:\s+di)?)\s+([A-Za-z][\w ]{1,40})/i);
+    if (home?.[1]) {
+      out.push({ content: `Domisili pengguna: ${cleanValue(home[1], 50)}`, category: 'fact', kind: 'semantic', confidence: conf ?? 0.85, slot: 'domisili', correction });
+    }
+    const project = text.match(/(?:proyek\s+saya(?:\s+adalah)?|saya\s+sedang\s+(?:membangun|mengerjakan|membuat))\s+(.+)/i);
+    if (project?.[1]) {
+      out.push({ content: `Proyek pengguna: ${cleanValue(project[1], 120)}`, category: 'project', kind: 'semantic', confidence: conf ?? 0.8, correction });
+    }
+    const style = text.match(/(?:jawab|balas|menjawab)\s+(?:dengan\s+)?(singkat|ringkas|detail|panjang|seperlunya)/i)
+      ?? text.match(/(?:pakai|gunakan)\s+bahasa\s+([A-Za-z]+)/i);
+    if (style?.[1]) {
+      const value = /^(singkat|ringkas|detail|panjang|seperlunya)$/i.test(style[1])
+        ? `jawab ${style[1].toLowerCase()}`
+        : `bahasa ${style[1].toLowerCase()}`;
+      out.push({ content: `Gaya bahasa pengguna: ${value}`, category: 'workflow', kind: 'procedural', confidence: conf ?? 0.85, slot: 'gaya-bahasa', correction });
+    }
+    const like = text.match(/(?:saya|aku)\s+(tidak\s+|nggak\s+|gak\s+)?(suka|senang|gemar|benci)\s+(.+)/i);
     if (like?.[3]) {
+      const negative = Boolean(like[1]) || like[2].toLowerCase() === 'benci';
       out.push({
-        content: `Pengguna ${like[1] ? 'tidak ' : ''}suka ${like[3].replace(/[.!?]+$/, '').trim()}`,
+        content: `Pengguna ${negative ? 'tidak ' : ''}suka ${cleanValue(like[3], 120)}`,
         category: 'preference',
         kind: 'semantic',
-        confidence: 0.8,
+        confidence: conf ?? 0.8,
+        correction,
       });
     }
     const always = text.match(/(?:selalu|biasanya)\s+(.+)/i);
     if (always?.[1] && /\b(jawab|gunakan|pakai|buat|tulis|format)\b/i.test(always[1])) {
       out.push({
-        content: `Kebiasaan: selalu ${always[1].replace(/[.!?]+$/, '').trim()}`,
+        content: `Kebiasaan: selalu ${cleanValue(always[1], 120)}`,
         category: 'workflow',
         kind: 'procedural',
-        confidence: 0.75,
+        confidence: conf ?? 0.75,
+        correction,
       });
     }
   }
-  // Dedupe kandidat identik dalam satu batch.
-  const seen = new Set<string>();
-  return out.filter((c) => {
-    const key = c.content.toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  // Dedupe kandidat identik dalam satu batch; slot sama: yang terakhir menang.
+  const byKey = new Map<string, ExtractedCandidate>();
+  for (const c of out) {
+    byKey.set(c.slot ? `slot:${c.slot}` : c.content.toLowerCase(), c);
+  }
+  return [...byKey.values()];
 }
