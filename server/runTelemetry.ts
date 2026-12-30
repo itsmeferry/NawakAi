@@ -13,6 +13,7 @@
 // berjalan agar tidak menambah query per request.
 
 import { serverConfig } from './config.ts';
+import { recordQuotaTokens } from './quotaLedger.ts';
 
 export interface RunSummaryInput {
   surface: string;
@@ -218,6 +219,8 @@ export function recordRunSummary(
   persist: PersistFn = persistToSupabase
 ): RunSummary {
   const summary = buildRunSummary(input);
+  // F1: token run masuk buku kuota provider+model (bukan request baru).
+  recordQuotaTokens(summary.provider, summary.model, summary.input_tokens, summary.output_tokens);
   buffer.push(summary);
   if (buffer.length > MAX_BUFFER) buffer.splice(0, buffer.length - MAX_BUFFER);
   void Promise.resolve()
