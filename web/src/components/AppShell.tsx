@@ -1040,7 +1040,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   <span className="text-[12.5px] leading-tight truncate max-w-full">{item.label}</span>
                   <span
                     style={{ color: active ? item.onContainer : 'var(--md-on-surface-variant)', opacity: active ? 0.75 : 1 }}
-                    className="text-[10.5px] leading-none truncate max-w-full"
+                    className="text-[11px] leading-none truncate max-w-full"
                   >
                     {item.sublabel}
                   </span>

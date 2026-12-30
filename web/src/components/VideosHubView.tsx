@@ -626,10 +626,10 @@ export const VideosHubView: React.FC = () => {
                   </div>
 
                   <div className="relative z-10 flex items-center justify-between gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-black/45 border border-white/15 text-[10.5px] font-semibold">
+                    <span className="px-2.5 py-0.5 rounded-full bg-black/45 border border-white/15 text-[11px] font-semibold">
                       {item.category}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-black/45 text-[10.5px] font-mono tabular-nums inline-flex items-center gap-1">
+                    <span className="px-2 py-0.5 rounded-full bg-black/45 text-[11px] font-mono tabular-nums inline-flex items-center gap-1">
                       <Play className="w-2.5 h-2.5 fill-current" />
                       {item.durationLabel}
                     </span>

@@ -164,7 +164,7 @@ const CircularWaveDownloadBadge: React.FC<CircularWaveDownloadBadgeProps> = ({
           style={{
             color: clamped >= 58 ? 'var(--md-on-primary)' : 'var(--md-on-surface)',
           }}
-          className="absolute inset-0 inline-flex items-center justify-center text-[10px] font-mono font-semibold tabular-nums leading-none pointer-events-none"
+          className="absolute inset-0 inline-flex items-center justify-center text-[11px] font-mono font-semibold tabular-nums leading-none pointer-events-none"
         >
           {clamped}
         </span>
@@ -917,7 +917,7 @@ export const SettingsView: React.FC = () => {
                   backgroundColor: 'var(--md-primary)',
                   color: 'var(--md-on-primary)',
                 }}
-                className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide"
+                className="px-2 py-0.5 rounded-full text-[11px] font-bold tracking-wide"
               >
                 {isEn ? 'NEW' : 'BARU'}
               </span>
@@ -938,7 +938,7 @@ export const SettingsView: React.FC = () => {
                       color: 'var(--md-primary)',
                       boxShadow: 'inset 0 0 0 1.5px var(--md-primary)',
                     }}
-                    className="w-[18px] h-[18px] rounded-full shrink-0 mt-[1px] inline-flex items-center justify-center text-[10px] font-bold tabular-nums"
+                    className="w-[18px] h-[18px] rounded-full shrink-0 mt-[1px] inline-flex items-center justify-center text-[11px] font-bold tabular-nums"
                   >
                     {itemIndex + 1}
                   </span>
@@ -1258,7 +1258,7 @@ export const SettingsView: React.FC = () => {
                         : 'var(--md-surface-container-high)',
                       color: 'var(--md-primary)',
                     }}
-                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0"
                   >
                     {smartOption.nativeName}
                   </span>
@@ -2218,7 +2218,7 @@ export const SettingsView: React.FC = () => {
                           backgroundColor: 'var(--md-primary-container)',
                           color: 'var(--md-on-primary-container)',
                         }}
-                        className="px-2 py-0.5 rounded-full text-[10px] font-medium uppercase shrink-0"
+                        className="px-2 py-0.5 rounded-full text-[11px] font-medium uppercase shrink-0"
                       >
                         {categoryLabel(tool.category)}
                       </span>

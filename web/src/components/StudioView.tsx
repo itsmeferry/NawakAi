@@ -1093,7 +1093,7 @@ export const StudioView: React.FC = () => {
                             backgroundColor: 'rgba(12, 16, 24, 0.12)',
                             color: tone.fg,
                           }}
-                          className="px-2 py-0.5 rounded-full text-[10px] font-semibold truncate max-w-[92px]"
+                          className="px-2 py-0.5 rounded-full text-[11px] font-semibold truncate max-w-[92px]"
                         >
                           {localizeStatusLabel(proj.status)}
                         </span>

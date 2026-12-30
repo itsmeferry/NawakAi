@@ -387,7 +387,7 @@
   min-height: 24px;
 }
 .nawak-pers-root .pers-official-pill {
-  font-size: 0.61rem;
+  font-size: var(--font-size-caption);
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -588,7 +588,7 @@
   border-radius: 99px;
   margin-bottom: 4px;
 }
-.nawak-pers-root .pers-role-lbl { font-size: 0.62rem; font-weight: 600; color: var(--pers-t3); }
+.nawak-pers-root .pers-role-lbl { font-size: var(--font-size-caption); font-weight: 600; color: var(--pers-t3); }
 .nawak-pers-root .pers-surf-row {
   display: flex;
   align-items: center;
@@ -901,7 +901,7 @@
   line-height: 1.2;
 }
 .nawak-pers-root .pers-font-sub {
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   line-height: 1.25;
   color: var(--pers-t2, #A6A6B4);
 }

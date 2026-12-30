@@ -7,7 +7,27 @@
   --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-body: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: var(--font-body);
+  /* Skala ukuran baku (tahap 1): caption 11 / label 12 / body-sm 13 /
+     body-md 14 / body 15 / title-sm 17 / title 20 / title-lg 24 */
+  --font-size-caption: 11px;
+  --font-size-label: 12px;
+  --font-size-body-sm: 13px;
+  --font-size-body-md: 14px;
+  --font-size-body: 15px;
+  --font-size-title-sm: 17px;
+  --font-size-title: 20px;
+  --font-size-title-lg: 24px;
+  --line-height-caption: 1.35;
+  --line-height-body: 1.5;
+  --line-height-title: 1.25;
 }
+.nk-text-caption { font-size: var(--font-size-caption); line-height: var(--line-height-caption); }
+.nk-text-label { font-size: var(--font-size-label); line-height: var(--line-height-caption); }
+.nk-text-body-sm { font-size: var(--font-size-body-sm); line-height: var(--line-height-body); }
+.nk-text-body { font-size: var(--font-size-body); line-height: var(--line-height-body); }
+.nk-text-title-sm { font-size: var(--font-size-title-sm); line-height: var(--line-height-title); font-family: var(--font-display); }
+.nk-text-title { font-size: var(--font-size-title); line-height: var(--line-height-title); font-family: var(--font-display); }
+.nk-text-title-lg { font-size: var(--font-size-title-lg); line-height: var(--line-height-title); font-family: var(--font-display); }
 
 /* === DARK OLED (DEFAULT / [data-theme="dark"] / .dark) === */
 :root,

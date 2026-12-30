@@ -609,7 +609,7 @@ button:active, [role="button"]:active, .nav-item:active {
 .nawak-tl-node{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .55s cubic-bezier(.22,1,.36,1),opacity .45s ease}
 .nawak-tl-node-in{grid-template-rows:1fr;opacity:1}
 .nawak-tl-inner{overflow:hidden;min-height:0}
-.nawak-tl-row{position:relative;padding:5.5px 0;font-size:13.5px;line-height:1.45;transform:translateY(7px);transition:transform .55s cubic-bezier(.22,1,.36,1),color .4s ease}
+.nawak-tl-row{position:relative;padding:5.5px 0;font-size:var(--font-size-body-md);line-height:1.45;transform:translateY(7px);transition:transform .55s cubic-bezier(.22,1,.36,1),color .4s ease}
 .nawak-tl-node-in .nawak-tl-row{transform:none}
 .nawak-tl-dot{position:absolute;left:-18.25px;top:11px;width:6px;height:6px;border-radius:50%;transition:all .4s ease}
 .nawak-tl-dot-active{left:-19.25px;top:10px;width:8px;height:8px}
