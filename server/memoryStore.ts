@@ -232,44 +232,87 @@ export async function retrieveOptInMemories(
 export interface OptInMemoryBlock {
   block: string;
   count: number;
+  lessonCount?: number;
 }
 
 // Shared prompt-context builder for every chat surface (light fast_agent
-// /chat/completions, /chat/stream, and the orchestrator). Rules:
+// /chat/completions, /chat/stream for NawakVoice, and the orchestrator
+// for Ngobrol/Studio): one BFF door, same rules everywhere.
 // - `enabled` is the caller's per-request gate (client opt-in toggle);
-//   consent is still re-checked inside retrieveOptInMemories, so a revoked
-//   user never contributes context even if a client sends useMemory: true.
-// - No authenticated user (guest/anon) -> no memory, ever.
+//   consent is still re-checked inside retrieval, so a revoked user
+//   never contributes context even if a client sends useMemory: true.
+// - No authenticated user (guest/anon) -> no memory, ever. Hub traffic
+//   never calls this builder, so personal memory stays out of the hub.
+// - M3: relevant verified ('active') mistake lessons join the block so
+//   the same mistake is not repeated; 'pending'/'rejected' lessons and
+//   irrelevant ones never enter the answer context.
 // - Retrieval failure degrades to an empty block; it must never fail chat.
-// - At most topK items and maxChars of item text are injected.
+// - At most topK memories + lessonTopK lessons and maxChars of item
+//   text are injected; lessons get a reserved share of the budget so a
+//   full memory list cannot crowd them out.
 export async function buildOptInMemoryBlock(params: {
   userId?: string | null;
   query: string;
   enabled: boolean;
   topK?: number;
   maxChars?: number;
+  surface?: 'ngobrol' | 'studio' | 'voice';
+  lessonTopK?: number;
 }): Promise<OptInMemoryBlock> {
   if (!params.enabled || !params.userId) return { block: '', count: 0 };
   try {
-    const memories = await retrieveOptInMemories(
-      params.userId,
-      params.query,
-      params.topK ?? 3
-    );
+    const userId = params.userId;
+    const [memories, lessons] = await Promise.all([
+      retrieveOptInMemories(userId, params.query, params.topK ?? 3),
+      // Dynamic import: memoryLessons already imports isMemoryEnabled
+      // from here, a static import back would be a cycle.
+      import('./memoryLessons.ts')
+        .then((mod) =>
+          mod.retrieveRelevantLessons(userId, params.query, {
+            topK: params.lessonTopK ?? 2,
+            surface: params.surface,
+          })
+        )
+        .catch(() => []),
+    ]);
     const maxChars = params.maxChars ?? 1200;
-    const lines: string[] = [];
-    let used = 0;
+    const lessonBudget = Math.min(600, Math.floor(maxChars / 2));
+    const lessonLines: string[] = [];
+    let lessonUsed = 0;
+    for (const lesson of lessons) {
+      const text = `Konteks: ${lesson.context} Kesalahan sebelumnya: ${lesson.mistake} Seharusnya: ${lesson.shouldBe}`;
+      const remaining = lessonBudget - lessonUsed;
+      if (remaining <= 0) break;
+      const clipped = text.slice(0, remaining);
+      lessonLines.push(`- ${clipped}`);
+      lessonUsed += clipped.length;
+    }
+    const memoryLines: string[] = [];
+    let memoryUsed = 0;
+    const memoryBudget = maxChars - lessonUsed;
     for (const memory of memories) {
-      const remaining = maxChars - used;
+      const remaining = memoryBudget - memoryUsed;
       if (remaining <= 0) break;
       const text = memory.content.slice(0, remaining);
-      lines.push(`- ${text}`);
-      used += text.length;
+      memoryLines.push(`- ${text}`);
+      memoryUsed += text.length;
     }
-    if (lines.length === 0) return { block: '', count: 0 };
+    if (memoryLines.length === 0 && lessonLines.length === 0) {
+      return { block: '', count: 0 };
+    }
+    const sections: string[] = [];
+    if (memoryLines.length > 0) {
+      sections.push(`Konteks preferensi pengguna opt-in:\n${memoryLines.join('\n')}`);
+    }
+    if (lessonLines.length > 0) {
+      sections.push(
+        `Pelajaran kesalahan terverifikasi (jangan ulangi kesalahan yang sama):\n${lessonLines.join('\n')}`
+      );
+    }
     return {
-      block: `\n\n[Konteks preferensi pengguna opt-in:\n${lines.join('\n')}]`,
-      count: lines.length,
+      block: `\n\n[${sections.join('\n')}]`,
+      count: memoryLines.length + lessonLines.length,
+      ...(lessonLines.length > 0 ? { lessonCount: lessonLines.length } : {}),
     };
   } catch {
     return { block: '', count: 0 };

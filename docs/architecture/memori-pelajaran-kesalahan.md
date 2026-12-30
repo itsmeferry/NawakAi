@@ -61,3 +61,28 @@ tidak mengubah jawaban apa pun.
   pribadi. Tanpa migrasi baru: memakai tabel memori yang sudah ada.
 - Batas: belum pengambilan pelajaran kesalahan saat menjawab (M3)
   dan belum kaitan lingkaran belajar harian (M4).
+
+## M3 — Pengambilan ingatan relevan saat menjawab
+
+- Satu pintu BFF untuk Ngobrol, Studio, dan Voice: blok konteks
+  opt-in yang sama (`buildOptInMemoryBlock`) dipakai
+  `/chat/completions`, `/chat/stream` (NawakVoice), dan orchestrator.
+  Permukaan diteruskan pemanggil agar pelajaran permukaan yang sama
+  berperingkat lebih tinggi.
+- Ingatan pengguna yang relevan diambil seperti sebelumnya
+  (peringkat leksikal + embedding opsional, maks 3, anggaran karakter
+  bersama). Pelajaran kesalahan hanya ikut bila berstatus `active`
+  (terverifikasi), belum kedaluwarsa, dan relevan dengan pertanyaan
+  (tumpang tindih token konteks/kategori/letak salah melewati ambang);
+  maks 2 pelajaran dengan jatah anggaran terpisah agar tidak terdesak
+  daftar memori. Isi yang masuk konteks: konteks, kesalahan
+  sebelumnya, dan seharusnya bagaimana, dengan perintah jangan
+  mengulangi kesalahan yang sama.
+- Pelajaran `pending`/`rejected` dan yang tak relevan tidak pernah
+  masuk konteks jawaban. Consent mati, tamu, dan hub tidak mendapat
+  apa pun; kegagalan pengambilan degradasi ke blok kosong, tidak
+  pernah menggagalkan jawaban.
+- Batas: belum ada endpoint pengaktifan pelajaran; status `active`
+  diisi tinjauan manusia pada M4 (lingkaran belajar harian), jadi
+  sampai M4 pelajaran hasil M1/M2 tetap pending dan belum mengubah
+  jawaban. Fondasi ubah status ada di server tanpa rute publik.
