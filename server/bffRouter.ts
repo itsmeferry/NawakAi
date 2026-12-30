@@ -49,6 +49,7 @@ import { cleanMediaPrompt, generateOrEditImage, ImageGenerationError } from './i
 import { listToolsWithPermission } from './toolRegistry.ts';
 import { listSkillsWithPermission } from './skillRegistry.ts';
 import { buildReadiness, detectColdStart, getRunTelemetryAggregate, recordRunSummary } from './runTelemetry.ts';
+import { getQuotaLedgerDiagnostics } from './quotaLedger.ts';
 import { getColdStartState, warmupBff, withGatewayRetry } from './coldStart.ts';
 import { generateVideoArtifact, type VideoAspectRatio } from './videoPipeline.ts';
 import {
@@ -392,6 +393,7 @@ export function createBffRouter(): express.Router {
         })),
       }),
       providerCooldowns: getProviderCooldowns(),
+      quotaLedger: getQuotaLedgerDiagnostics(),
       modelHealth: getModelHealthStatuses(),
       omniRouteTimeoutMs: serverConfig.omniRouteTimeoutMs,
       omniRouteFallbackModels: serverConfig.omniRouteFallbackModels,

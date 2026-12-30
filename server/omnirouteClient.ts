@@ -3,6 +3,12 @@ import { OMNIROUTE_MAX_TIMEOUT_MS, serverConfig } from './config.ts';
 import { dataStore } from './store.ts';
 import { sanitizeComboTier } from './agentRoute.ts';
 import { capClientText, sanitizeHistory } from './inputSanitize.ts';
+import {
+  clearQuotaCooldowns,
+  getQuotaCooldownRemainingMs,
+  parseRetryAfterMs,
+  recordQuotaEvent,
+} from './quotaLedger.ts';
 
 /**
  * Pertahanan lapis kedua di pintu LLM: history apa pun yang sampai ke
@@ -296,7 +302,8 @@ export function resetLlmDiagnostics(): void {
 //   >= 2, atau latensi EWMA-nya >= 2x model pembanding yang juga punya
 //   >= 3 sampel dengan tingkat kegagalan lebih rendah). Urutan relatif
 //   di dalam kelompok yang sama tetap urutan konfigurasi.
-// Skor hilang saat proses restart (mis. deploy/cold start Render).
+// Skor kesehatan hilang saat proses restart, tetapi buku kuota F1
+// (quotaLedger.ts) memulihkan pemakaian + cooldown dari Supabase.
 // ---------------------------------------------------------------------------
 
 export const PROVIDER_COOLDOWN_MS = 60_000;
@@ -354,6 +361,8 @@ export function recordProviderFailure(
     errorCode,
     lastFailureAt: new Date(now).toISOString(),
   });
+  // F1: cooldown tingkat provider masuk buku kuota persisten.
+  recordQuotaEvent({ provider, ok: false, status, errorCode, cooldownMs, now });
 }
 
 export function clearProviderCooldown(provider: LlmProvider): void {
@@ -365,13 +374,10 @@ export function getProviderCooldownRemainingMs(
   now: number = Date.now()
 ): number {
   const entry = providerCooldowns.get(provider);
-  if (!entry) return 0;
-  const remaining = entry.until - now;
-  if (remaining <= 0) {
-    providerCooldowns.delete(provider);
-    return 0;
-  }
-  return remaining;
+  const memoryRemaining = entry ? entry.until - now : 0;
+  if (entry && memoryRemaining <= 0) providerCooldowns.delete(provider);
+  // F1: cooldown persisten buku kuota bertahan setelah restart.
+  return Math.max(memoryRemaining, getQuotaCooldownRemainingMs(provider, null, now));
 }
 
 export interface ProviderCooldownStatus {
@@ -466,6 +472,7 @@ export function recordModelSuccess(
   entry.cooldownUntil = 0;
   entry.lastSuccessAt = new Date(now).toISOString();
   updateEwma(entry, latencyMs);
+  recordQuotaEvent({ provider, model, ok: true, now });
 }
 
 export function recordModelFailure(
@@ -474,7 +481,8 @@ export function recordModelFailure(
   status: number | null,
   errorCode: string,
   latencyMs?: number,
-  now: number = Date.now()
+  now: number = Date.now(),
+  retryAfterMs?: number | null
 ): void {
   const entry = ensureModelHealth(provider, model);
   entry.failures += 1;
@@ -482,10 +490,14 @@ export function recordModelFailure(
   entry.lastErrorCode = errorCode;
   entry.lastFailureAt = new Date(now).toISOString();
   updateEwma(entry, latencyMs);
-  const cooldownMs = modelCooldownMsForFailure(status, errorCode);
+  const cooldownMs = Math.max(
+    modelCooldownMsForFailure(status, errorCode),
+    retryAfterMs != null && retryAfterMs > 0 ? retryAfterMs : 0
+  );
   if (cooldownMs > 0) {
     entry.cooldownUntil = now + cooldownMs;
   }
+  recordQuotaEvent({ provider, model, ok: false, status, errorCode, retryAfterMs, cooldownMs, now });
   // Kredensial bermasalah mengenai seluruh provider, bukan satu model.
   if (status === 401 || status === 403 || errorCode === 'HTTP_401' || errorCode === 'HTTP_403') {
     recordProviderFailure(provider, status, errorCode, now);
@@ -498,8 +510,8 @@ export function getModelCooldownRemainingMs(
   now: number = Date.now()
 ): number {
   const entry = modelHealth.get(modelHealthKey(provider, model));
-  if (!entry) return 0;
-  return Math.max(0, entry.cooldownUntil - now);
+  const memoryRemaining = entry ? entry.cooldownUntil - now : 0;
+  return Math.max(memoryRemaining, getQuotaCooldownRemainingMs(provider, model, now));
 }
 
 /**
@@ -615,6 +627,7 @@ export function getModelHealthStatuses(now: number = Date.now()): ModelHealthSta
 export function resetProviderCircuitBreakers(): void {
   providerCooldowns.clear();
   modelHealth.clear();
+  clearQuotaCooldowns();
 }
 
 export function sanitizeLogError(err: unknown): string {
@@ -1141,7 +1154,10 @@ export async function callOpenAiCompatibleChatCompletion(
         const reason = sanitizeLogError(errSnippet || res.statusText || `HTTP_${res.status}`);
         const code = classifyLlmErrorCode(res.status, reason);
         recordPrimaryError(model, res.status, reason, code);
-        recordModelFailure(provider, model, res.status, code, Date.now() - attemptStartedAt);
+        recordModelFailure(
+          provider, model, res.status, code, Date.now() - attemptStartedAt, Date.now(),
+          parseRetryAfterMs(res.headers.get('retry-after'))
+        );
         console.warn(
           '[%s] http failure model=%s status=%d code=%s reason=%s',
           label,
@@ -1825,7 +1841,10 @@ export async function generateChatCompletionStream(
         if (!res.ok || !res.body) {
           const code = classifyLlmErrorCode(res.status, `HTTP_${res.status}`);
           recordLlmDiagnosticError(cfg.provider, model, res.status, new Error(code));
-          recordModelFailure(cfg.provider, model, res.status, code, Date.now() - attemptStartedAt);
+          recordModelFailure(
+            cfg.provider, model, res.status, code, Date.now() - attemptStartedAt, Date.now(),
+            parseRetryAfterMs(res.headers.get('retry-after'))
+          );
           if (res.status === 401 || res.status === 403) return null;
           continue;
         }
