@@ -119,6 +119,7 @@ import {
   updateMemory,
 } from './memoryStore.ts';
 import { deleteCorrection, listCorrections, submitCorrection } from './correctionStore.ts';
+import { deleteLesson, listLessons, submitLesson } from './memoryLessons.ts';
 import { buildContextualStudioSteps, runMultiAgentOrchestrator, sanitizeActiveAgents, sanitizeActiveProjectContext, sanitizeConversationHistory, type ExecutionMode } from './orchestrator.ts';
 import {
   listNotificationHistory,
@@ -2093,6 +2094,46 @@ export function createBffRouter(): express.Router {
       res.json({ ok: true, ...(await deleteCorrection(req.auth!.sub, req.params.id)) });
     } catch {
       res.status(500).json({ error: 'CORRECTION_ERROR', message: 'Gagal menghapus koreksi.' });
+    }
+  });
+
+  // M1: pelajaran kesalahan per pengguna. Auth wajib + consent memori
+  // opt-in aktif untuk simpan/daftar (dicek di store); hapus tetap bisa
+  // saat consent mati. Permukaan hub ditolak store.
+  router.post('/memory/lessons', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const out = await submitLesson({
+        userId: req.auth!.sub,
+        source: typeof req.body?.source === 'string' ? req.body.source : '',
+        surface: typeof req.body?.surface === 'string' ? req.body.surface : '',
+        category: typeof req.body?.category === 'string' ? req.body.category.slice(0, 60) : undefined,
+        context: typeof req.body?.context === 'string' ? req.body.context.slice(0, 2000) : '',
+        mistake: typeof req.body?.mistake === 'string' ? req.body.mistake.slice(0, 2000) : '',
+        shouldBe: typeof req.body?.shouldBe === 'string' ? req.body.shouldBe.slice(0, 2000) : '',
+      });
+      if (!out.ok) {
+        res.status(400).json({ error: 'LESSON_REJECTED', reason: out.error, storage: out.storage });
+        return;
+      }
+      res.status(201).json({ lesson: out.lesson, storage: out.storage });
+    } catch {
+      res.status(500).json({ error: 'LESSON_ERROR', message: 'Gagal menyimpan pelajaran.' });
+    }
+  });
+
+  router.get('/memory/lessons', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      res.json(await listLessons(req.auth!.sub));
+    } catch {
+      res.status(500).json({ error: 'LESSON_ERROR', message: 'Gagal membaca pelajaran.' });
+    }
+  });
+
+  router.delete('/memory/lessons/:id', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      res.json({ ok: true, ...(await deleteLesson(req.auth!.sub, req.params.id)) });
+    } catch {
+      res.status(500).json({ error: 'LESSON_ERROR', message: 'Gagal menghapus pelajaran.' });
     }
   });
 
