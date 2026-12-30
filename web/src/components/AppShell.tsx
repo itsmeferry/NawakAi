@@ -999,7 +999,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         <section aria-label={t.drawerCreateSection} className="space-y-1.5">
           <div
             style={{ color: 'var(--md-on-surface-variant)' }}
-            className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.06em]"
+            className="px-2.5 nk-text-caption font-semibold uppercase tracking-[0.06em]"
           >
             {t.drawerCreateSection}
           </div>
@@ -1037,10 +1037,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   >
                     {item.icon}
                   </span>
-                  <span className="text-[12.5px] leading-tight truncate max-w-full">{item.label}</span>
+                  <span className="nk-text-body-sm leading-tight truncate max-w-full">{item.label}</span>
                   <span
                     style={{ color: active ? item.onContainer : 'var(--md-on-surface-variant)', opacity: active ? 0.75 : 1 }}
-                    className="text-[11px] leading-none truncate max-w-full"
+                    className="nk-text-caption leading-none truncate max-w-full"
                   >
                     {item.sublabel}
                   </span>
@@ -1066,7 +1066,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   backgroundColor: active ? 'var(--md-navigation-selected)' : 'transparent',
                   color: active ? 'var(--md-on-primary-container)' : 'var(--md-on-surface-variant)',
                 }}
-                className={`nawak-nav-pill w-full min-h-[46px] px-3.5 rounded-full text-[15px] flex items-center justify-between gap-2 ${
+                className={`nawak-nav-pill w-full min-h-[46px] px-3.5 rounded-full nk-text-body flex items-center justify-between gap-2 ${
                   active ? 'font-semibold' : 'font-medium nawak-row-interactive'
                 }`}
               >
@@ -1085,7 +1085,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       backgroundColor: 'var(--md-warning-container)',
                       color: 'var(--md-on-warning-container)',
                     }}
-                    className="px-1.5 py-0.5 rounded-full text-[11px] font-mono tabular-nums"
+                    className="px-1.5 py-0.5 rounded-full nk-text-caption font-mono tabular-nums"
                   >
                     {item.badge}
                   </span>
@@ -1161,7 +1161,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                             }
                           : { color: 'var(--md-on-surface)' }
                       }
-                      className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 text-[14px] transition-colors duration-150 select-none ${
+                      className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 nk-text-body-md transition-colors duration-150 select-none ${
                         isSelected ? '' : 'nawak-row-interactive'
                       } ${longPressConvId === `studio:${proj.id}` ? 'nawak-longpress-active' : ''}`}
                     >
@@ -1217,7 +1217,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                           }
                         : { color: 'var(--md-on-surface)' }
                     }
-                    className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 text-[14px] transition-colors duration-150 select-none ${
+                    className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 nk-text-body-md transition-colors duration-150 select-none ${
                       isSelected ? '' : 'nawak-row-interactive'
                     } ${longPressConvId === `conv:${conv.id}` ? 'nawak-longpress-active' : ''}`}
                   >
@@ -1324,7 +1324,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                           }
                         : { color: 'var(--md-on-surface)' }
                     }
-                    className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 text-[14px] transition-colors duration-150 select-none ${
+                    className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 nk-text-body-md transition-colors duration-150 select-none ${
                       isSelected ? '' : 'nawak-row-interactive'
                     } ${longPressConvId === `conv:${conv.id}` ? 'nawak-longpress-active' : ''}`}
                   >
@@ -1412,7 +1412,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                           }
                         : { color: 'var(--md-on-surface)' }
                     }
-                    className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 text-[14px] transition-colors duration-150 select-none ${
+                    className={`w-full min-h-[40px] px-3 rounded-full text-left flex items-center gap-2.5 nk-text-body-md transition-colors duration-150 select-none ${
                       isSelected ? '' : 'nawak-row-interactive'
                     } ${longPressConvId === `studio:${proj.id}` ? 'nawak-longpress-active' : ''}`}
                   >
@@ -1445,7 +1445,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               backgroundColor: 'var(--md-primary)',
               color: 'var(--md-on-primary)',
             }}
-            className="h-[46px] px-[18px] rounded-full text-[13.5px] font-semibold inline-flex items-center gap-2 m3-transition m3-pressable hover:opacity-95"
+            className="h-[46px] px-[18px] rounded-full nk-text-body-md font-semibold inline-flex items-center gap-2 m3-transition m3-pressable hover:opacity-95"
           >
             <SquarePen className="w-[17px] h-[17px]" />
             <span className="whitespace-nowrap">{t.chatsSection}</span>
@@ -1628,7 +1628,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               </div>
 
               <div className="nawak-subpage-header-pill pointer-events-auto justify-self-center h-11 px-5 rounded-full inline-flex items-center justify-center min-w-0 max-w-full">
-                <span className="font-display font-semibold text-[15px] whitespace-nowrap truncate">
+                <span className="font-display font-semibold nk-text-body whitespace-nowrap truncate">
                   {subHeader ? subHeader.title : routeTitles[route]}
                 </span>
               </div>
@@ -1676,7 +1676,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 }}
                 className="pointer-events-auto h-9 px-3.5 rounded-full inline-flex items-center justify-center min-w-0 max-w-full"
               >
-                <span className="font-display font-semibold text-[15px] truncate">
+                <span className="font-display font-semibold nk-text-body truncate">
                   {subHeader ? subHeader.title : routeTitles[route]}
                 </span>
               </div>
@@ -1809,7 +1809,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   <span
                     role="status"
                     style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="mr-auto text-[12px] font-medium"
+                    className="mr-auto nk-text-label font-medium"
                   >
                     {artifactDownloadMsg}
                   </span>
@@ -1912,7 +1912,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   }
                   setConvMenu(null);
                 }}
-                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
+                className="w-full min-h-[42px] px-3 rounded-xl nk-text-body-md font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
               >
                 {convMenu.pinned ? <PinOff className="w-4 h-4 shrink-0" /> : <Pin className="w-4 h-4 shrink-0" />}
                 <span>{convMenu.pinned ? t.unpinLabel : t.pinLabel}</span>
@@ -1923,7 +1923,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   setRenameModal({ kind: convMenu.kind, id: convMenu.id, title: convMenu.title });
                   setConvMenu(null);
                 }}
-                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
+                className="w-full min-h-[42px] px-3 rounded-xl nk-text-body-md font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
               >
                 <Pencil className="w-4 h-4 shrink-0" />
                 <span>{t.renameLabel}</span>
@@ -1935,7 +1935,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   setConvMenu(null);
                   navigate('studio');
                 }}
-                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
+                className="w-full min-h-[42px] px-3 rounded-xl nk-text-body-md font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
               >
                 <FolderPlus className="w-4 h-4 shrink-0" />
                 <span>{t.addToProject}</span>
@@ -1950,7 +1950,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   }
                   setConvMenu(null);
                 }}
-                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
+                className="w-full min-h-[42px] px-3 rounded-xl nk-text-body-md font-medium flex items-center gap-3 nawak-row-interactive m3-transition text-left"
               >
                 <Archive className="w-4 h-4 shrink-0" />
                 <span>{t.archiveLabel}</span>
@@ -1967,7 +1967,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   setConvMenu(null);
                 }}
                 style={{ color: 'var(--md-error)' }}
-                className="w-full min-h-[42px] px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-3 hover:bg-[var(--md-error-container)] m3-transition text-left"
+                className="w-full min-h-[42px] px-3 rounded-xl nk-text-body-md font-medium flex items-center gap-3 hover:bg-[var(--md-error-container)] m3-transition text-left"
               >
                 <Trash2 className="w-4 h-4 shrink-0" />
                 <span>{t.deleteAction}</span>
@@ -2101,7 +2101,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                               color: 'var(--md-on-surface-variant)',
                             }
                       }
-                      className={`min-h-[36px] px-4 rounded-full text-[13.5px] whitespace-nowrap shrink-0 transition-colors duration-150 ${
+                      className={`min-h-[36px] px-4 rounded-full nk-text-body-md whitespace-nowrap shrink-0 transition-colors duration-150 ${
                         active ? 'font-semibold' : 'font-medium nawak-row-interactive'
                       }`}
                     >
@@ -2152,7 +2152,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                               className="w-full px-2 py-2.5 rounded-2xl text-left flex items-center justify-between gap-3 nawak-row-interactive transition-colors duration-150"
                             >
                               <div className="min-w-0 flex-1">
-                                <div className="text-[14.5px] font-medium truncate">
+                                <div className="nk-text-body font-medium truncate">
                                   {file.title}
                                 </div>
                                 <div
@@ -2229,7 +2229,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                                 )}
                               </span>
                               <div className="min-w-0 flex-1">
-                                <div className="text-[14.5px] font-medium truncate flex items-center gap-1.5">
+                                <div className="nk-text-body font-medium truncate flex items-center gap-1.5">
                                   {conv.pinned && <PinnedMark label={t.pinLabel} />}
                                   <span className="truncate">{conv.title}</span>
                                 </div>
@@ -2303,7 +2303,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                               )}
                             </span>
                             <div className="min-w-0 flex-1">
-                              <div className="text-[14.5px] font-medium truncate flex items-center gap-1.5">
+                              <div className="nk-text-body font-medium truncate flex items-center gap-1.5">
                                 {conv.pinned && <PinnedMark label={t.pinLabel} />}
                                 <span className="truncate">{conv.title}</span>
                               </div>
@@ -2348,7 +2348,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                             className="w-full px-2 py-2.5 rounded-2xl text-left flex items-center justify-between gap-3 nawak-row-interactive transition-colors duration-150"
                           >
                             <div className="min-w-0 flex-1">
-                              <div className="text-[14.5px] font-medium truncate">
+                              <div className="nk-text-body font-medium truncate">
                                 {file.title}
                               </div>
                               <div
@@ -2431,7 +2431,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   placeholder={isEnUi ? 'Search' : 'Cari'}
                   aria-label={isEnUi ? 'Search chats and files' : 'Cari obrolan dan file'}
                   style={{ color: 'var(--md-on-surface)' }}
-                  className="flex-1 min-w-0 bg-transparent text-[15px] focus:outline-none placeholder:opacity-60"
+                  className="flex-1 min-w-0 bg-transparent nk-text-body focus:outline-none placeholder:opacity-60"
                 />
 
                 {globalSearchQuery ? (
@@ -2471,7 +2471,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     borderColor: 'var(--md-outline-variant)',
                     color: 'var(--md-on-surface-variant)',
                   }}
-                  className="mt-2 px-3 py-1.5 rounded-full border text-[11.5px] font-medium text-center"
+                  className="mt-2 px-3 py-1.5 rounded-full border nk-text-label font-medium text-center"
                 >
                   {voiceSearchHint}
                 </div>

@@ -238,8 +238,8 @@ export const ShareLinkSheet: React.FC<ShareLinkSheetProps> = ({
                   <Link2 className="w-4 h-4 text-[#8ab4f8]" />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="text-[16px] font-semibold leading-tight truncate">{heading}</h2>
-                  <p className="text-[12px] text-[#9aa0a6] truncate">{title || 'NawakAi'}</p>
+                  <h2 className="nk-text-title-sm font-semibold leading-tight truncate">{heading}</h2>
+                  <p className="nk-text-label text-[#9aa0a6] truncate">{title || 'NawakAi'}</p>
                 </div>
               </div>
               <button
@@ -254,7 +254,7 @@ export const ShareLinkSheet: React.FC<ShareLinkSheetProps> = ({
 
             {/* Body States */}
             {status === 'creating' && (
-              <div className="rounded-2xl bg-black px-4 py-6 flex items-center justify-center gap-3 text-[13.5px] text-[#bdc1c6]">
+              <div className="rounded-2xl bg-black px-4 py-6 flex items-center justify-center gap-3 nk-text-body-md text-[#bdc1c6]">
                 <Loader2 className="w-4 h-4 animate-spin text-[#8ab4f8]" />
                 <span>Membuat tautan read-only...</span>
               </div>
@@ -262,7 +262,7 @@ export const ShareLinkSheet: React.FC<ShareLinkSheetProps> = ({
 
             {(status === 'ready' || status === 'revoking') && shareData && (
               <div className="space-y-3.5">
-                <p className="text-[13px] leading-relaxed text-[#bdc1c6]">
+                <p className="nk-text-body-sm leading-relaxed text-[#bdc1c6]">
                   {publicHint}
                 </p>
 
@@ -273,7 +273,7 @@ export const ShareLinkSheet: React.FC<ShareLinkSheetProps> = ({
                     value={shareData.shareUrl}
                     aria-label="Tautan publik"
                     onFocus={(e) => e.currentTarget.select()}
-                    className="flex-1 min-w-0 bg-transparent text-[13px] font-mono text-[#f1f3f4] focus:outline-none truncate"
+                    className="flex-1 min-w-0 bg-transparent nk-text-body-sm font-mono text-[#f1f3f4] focus:outline-none truncate"
                   />
                   <button
                     type="button"
@@ -290,7 +290,7 @@ export const ShareLinkSheet: React.FC<ShareLinkSheetProps> = ({
                 </div>
 
                 {surface === 'studio' && (
-                  <p className="text-[12px] text-[#9aa0a6]">
+                  <p className="nk-text-label text-[#9aa0a6]">
                     {shareData.fileCount} berkas proyek publik disertakan. Berkas sensitif (seperti .env atau kunci privat) disaring otomatis.
                   </p>
                 )}
@@ -299,7 +299,7 @@ export const ShareLinkSheet: React.FC<ShareLinkSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleCopyUrl()}
-                    className="h-11 rounded-full bg-[#f1f3f4] text-black text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 active:opacity-85 transition-opacity"
+                    className="h-11 rounded-full bg-[#f1f3f4] text-black nk-text-body-md font-semibold inline-flex items-center justify-center gap-2 active:opacity-85 transition-opacity"
                   >
                     {copiedMode === 'url' ? (
                       <Check className="w-4 h-4" />
@@ -311,7 +311,7 @@ export const ShareLinkSheet: React.FC<ShareLinkSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleSystemShare()}
-                    className="h-11 rounded-full bg-black border border-white/12 text-[#f1f3f4] text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 hover:bg-white/5 active:opacity-85 transition-all"
+                    className="h-11 rounded-full bg-black border border-white/12 text-[#f1f3f4] nk-text-body-md font-semibold inline-flex items-center justify-center gap-2 hover:bg-white/5 active:opacity-85 transition-all"
                   >
                     <Share2 className="w-4 h-4" />
                     <span>Bagikan ke...</span>
@@ -322,7 +322,7 @@ export const ShareLinkSheet: React.FC<ShareLinkSheetProps> = ({
                   type="button"
                   disabled={status === 'revoking'}
                   onClick={() => void handleRevoke()}
-                  className="w-full h-10 rounded-full text-[13px] font-medium text-[#f28b82] hover:bg-[#f28b82]/10 inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+                  className="w-full h-10 rounded-full nk-text-body-sm font-medium text-[#f28b82] hover:bg-[#f28b82]/10 inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
                 >
                   {status === 'revoking' ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -336,21 +336,21 @@ export const ShareLinkSheet: React.FC<ShareLinkSheetProps> = ({
 
             {status === 'revoked' && (
               <div className="space-y-3">
-                <div className="rounded-2xl bg-black border border-white/10 p-4 text-[13px] text-[#bdc1c6] leading-relaxed">
+                <div className="rounded-2xl bg-black border border-white/10 p-4 nk-text-body-sm text-[#bdc1c6] leading-relaxed">
                   Tautan publik ini sudah dinonaktifkan. Pengunjung yang membuka tautan tersebut tidak akan dapat melihat isinya.
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => void createLink()}
-                    className="h-10 rounded-full bg-[#f1f3f4] text-black text-[13px] font-semibold"
+                    className="h-10 rounded-full bg-[#f1f3f4] text-black nk-text-body-sm font-semibold"
                   >
                     Buat Tautan Baru
                   </button>
                   <button
                     type="button"
                     onClick={onClose}
-                    className="h-10 rounded-full bg-black border border-white/12 text-[#f1f3f4] text-[13px] font-semibold"
+                    className="h-10 rounded-full bg-black border border-white/12 text-[#f1f3f4] nk-text-body-sm font-semibold"
                   >
                     Tutup
                   </button>
@@ -362,21 +362,21 @@ export const ShareLinkSheet: React.FC<ShareLinkSheetProps> = ({
               <div className="space-y-3">
                 <div className="rounded-2xl bg-black border border-[#f28b82]/30 p-3.5 flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 text-[#f28b82] shrink-0 mt-0.5" />
-                  <div className="space-y-1 text-[12.5px] leading-relaxed text-[#e8eaed]">
+                  <div className="space-y-1 nk-text-body-sm leading-relaxed text-[#e8eaed]">
                     <div className="font-medium">Gagal membuat tautan publik</div>
                     <div className="text-[#9aa0a6]">
                       {errorMessage || 'Periksa koneksi internet Anda, lalu coba lagi.'}
                     </div>
                   </div>
                 </div>
-                <p className="text-[12.5px] text-[#9aa0a6] leading-relaxed">
+                <p className="nk-text-body-sm text-[#9aa0a6] leading-relaxed">
                   Sebagai alternatif offline, Anda dapat menyalin transkrip rapi (tanpa kode mentah/JSON).
                 </p>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => void handleCopyTranscript()}
-                    className="h-11 rounded-full bg-[#f1f3f4] text-black text-[13px] font-semibold inline-flex items-center justify-center gap-2"
+                    className="h-11 rounded-full bg-[#f1f3f4] text-black nk-text-body-sm font-semibold inline-flex items-center justify-center gap-2"
                   >
                     {copiedMode === 'transcript' ? (
                       <Check className="w-4 h-4" />
@@ -388,7 +388,7 @@ export const ShareLinkSheet: React.FC<ShareLinkSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => void createLink()}
-                    className="h-11 rounded-full bg-black border border-white/12 text-[#f1f3f4] text-[13px] font-semibold"
+                    className="h-11 rounded-full bg-black border border-white/12 text-[#f1f3f4] nk-text-body-sm font-semibold"
                   >
                     Coba Lagi
                   </button>
@@ -397,7 +397,7 @@ export const ShareLinkSheet: React.FC<ShareLinkSheetProps> = ({
             )}
 
             {feedback && (
-              <div className="text-center text-[12px] text-[#8ab4f8] pt-0.5">
+              <div className="text-center nk-text-label text-[#8ab4f8] pt-0.5">
                 {feedback}
               </div>
             )}

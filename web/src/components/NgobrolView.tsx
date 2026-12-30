@@ -253,7 +253,7 @@ const UserMessageBubble: React.FC<UserMessageBubbleProps> = ({
               }
             : undefined
         }
-        className={`text-sm sm:text-[15px] leading-[1.55] whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 ${
+        className={`text-sm sm:nk-text-body leading-[1.55] whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 ${
           isCollapsible && !expanded ? 'overflow-hidden' : ''
         }`}
       >
@@ -1262,7 +1262,7 @@ export const NgobrolView: React.FC = () => {
                     createNewChat();
                     setOpenHeaderMenu(false);
                   }}
-                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                  className="w-full text-left px-3 py-2.5 rounded-xl nk-text-body-sm font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                 >
                   <SquarePen style={{ color: 'var(--md-primary)' }} className="w-4 h-4 shrink-0" />
                   <span className="truncate">
@@ -1285,7 +1285,7 @@ export const NgobrolView: React.FC = () => {
                     setOpenHeaderMenu(false);
                     openShareConversationSheet();
                   }}
-                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                  className="w-full text-left px-3 py-2.5 rounded-xl nk-text-body-sm font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                 >
                   <Share2 className="w-4 h-4 shrink-0 opacity-80" />
                   <span className="truncate">
@@ -1301,7 +1301,7 @@ export const NgobrolView: React.FC = () => {
                       togglePinConversation(activeConv.id);
                       setOpenHeaderMenu(false);
                     }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                    className="w-full text-left px-3 py-2.5 rounded-xl nk-text-body-sm font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                   >
                     {activeConv.pinned ? (
                       <PinOff className="w-4 h-4 shrink-0 opacity-80" />
@@ -1329,7 +1329,7 @@ export const NgobrolView: React.FC = () => {
                       setRenameModalOpen(true);
                       setOpenHeaderMenu(false);
                     }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                    className="w-full text-left px-3 py-2.5 rounded-xl nk-text-body-sm font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                   >
                     <Pencil className="w-4 h-4 shrink-0 opacity-80" />
                     <span className="truncate">
@@ -1352,7 +1352,7 @@ export const NgobrolView: React.FC = () => {
                         : 'Mode App Bubble tersedia saat aplikasi dipasang di Android 17.'
                     );
                   }}
-                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                  className="w-full text-left px-3 py-2.5 rounded-xl nk-text-body-sm font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                 >
                   <MessageCircle className="w-4 h-4 shrink-0 opacity-80" />
                   <span className="truncate">{t.openBubble}</span>
@@ -1368,7 +1368,7 @@ export const NgobrolView: React.FC = () => {
                         t.navNgobrol
                     );
                   }}
-                  className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                  className="w-full text-left px-3 py-2.5 rounded-xl nk-text-body-sm font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                 >
                   <Layers className="w-4 h-4 shrink-0 opacity-80" />
                   <span className="truncate">
@@ -1384,7 +1384,7 @@ export const NgobrolView: React.FC = () => {
                       setChatSearchOpen(true);
                       setOpenHeaderMenu(false);
                     }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                    className="w-full text-left px-3 py-2.5 rounded-xl nk-text-body-sm font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                   >
                     <Search className="w-4 h-4 shrink-0 opacity-80" />
                     <span className="truncate">
@@ -1401,7 +1401,7 @@ export const NgobrolView: React.FC = () => {
                       archiveConversation(activeConv.id);
                       setOpenHeaderMenu(false);
                     }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                    className="w-full text-left px-3 py-2.5 rounded-xl nk-text-body-sm font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                   >
                     <Archive className="w-4 h-4 shrink-0 opacity-80" />
                     <span className="truncate">
@@ -1419,7 +1419,7 @@ export const NgobrolView: React.FC = () => {
                       setOpenHeaderMenu(false);
                     }}
                     style={{ color: 'var(--md-error)' }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl text-[13px] font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
+                    className="w-full text-left px-3 py-2.5 rounded-xl nk-text-body-sm font-medium nawak-row-interactive flex items-center gap-2.5 m3-transition"
                   >
                     <Trash2 className="w-4 h-4 shrink-0" />
                     <span className="truncate">
@@ -1474,7 +1474,7 @@ export const NgobrolView: React.FC = () => {
                 <div className="flex items-center gap-1 shrink-0">
                   <span
                     style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="text-[11px] font-mono tabular-nums px-1"
+                    className="nk-text-caption font-mono tabular-nums px-1"
                   >
                     {chatSearchMatchIndices.length > 0
                       ? `${chatSearchCursor + 1}/${chatSearchMatchIndices.length}`
@@ -1584,7 +1584,7 @@ export const NgobrolView: React.FC = () => {
                         <div className="font-display font-bold text-[clamp(0.95rem,3.6vw,1.0625rem)] leading-tight truncate">
                           {conv.title}
                         </div>
-                        <div className="text-[11.5px] opacity-80 mt-0.5 truncate">
+                        <div className="nk-text-label opacity-80 mt-0.5 truncate">
                           {conv.messages.length} {t.messageCountUnit} · {conv.updatedAt}
                         </div>
                       </div>
@@ -1757,7 +1757,7 @@ export const NgobrolView: React.FC = () => {
                                         </div>
                                         <div
                                           style={{ color: 'var(--md-on-surface-variant)' }}
-                                          className="text-[11px] uppercase tracking-wide truncate leading-tight mt-0.5"
+                                          className="nk-text-caption uppercase tracking-wide truncate leading-tight mt-0.5"
                                         >
                                           {att.type} · {att.sizeLabel}
                                         </div>
@@ -1806,7 +1806,7 @@ export const NgobrolView: React.FC = () => {
                                   backgroundColor: 'var(--md-primary-container)',
                                   color: 'var(--md-on-primary-container)',
                                 }}
-                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full nk-text-caption font-semibold"
                               >
                                 <LayoutTemplate className="w-3 h-3" />
                                 <span>{msg.templateBadge}</span>
@@ -1818,7 +1818,7 @@ export const NgobrolView: React.FC = () => {
                                   backgroundColor: 'var(--md-secondary-container)',
                                   color: 'var(--md-on-secondary-container)',
                                 }}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full nk-text-caption font-medium"
                               >
                                 {toolModeMeta[msg.toolMode].label}
                               </span>
@@ -1862,7 +1862,7 @@ export const NgobrolView: React.FC = () => {
                             </div>
                             <p
                               style={{ color: 'var(--md-on-surface)' }}
-                              className="text-sm sm:text-[15px] leading-relaxed break-words [overflow-wrap:anywhere]"
+                              className="text-sm sm:nk-text-body leading-relaxed break-words [overflow-wrap:anywhere]"
                             >
                               {msg.content}
                             </p>
@@ -2142,7 +2142,7 @@ export const NgobrolView: React.FC = () => {
                                   {msg.mediaAspectRatio && (
                                     <span
                                       style={{ color: 'var(--md-on-surface-variant)' }}
-                                      className="text-[11px] font-mono"
+                                      className="nk-text-caption font-mono"
                                     >
                                       {msg.mediaAspectRatio}
                                     </span>
@@ -2327,7 +2327,7 @@ export const NgobrolView: React.FC = () => {
                                       backgroundColor: 'var(--md-surface-container-high)',
                                       color: 'var(--md-on-surface)',
                                     }}
-                                    className="min-h-[30px] px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 m3-pressable touch-manipulation disabled:opacity-40"
+                                    className="min-h-[30px] px-2.5 rounded-full nk-text-caption font-medium inline-flex items-center gap-1 m3-pressable touch-manipulation disabled:opacity-40"
                                   >
                                     <RefreshCw className="w-3 h-3" />
                                     <span>Buat ulang</span>
@@ -2363,7 +2363,7 @@ export const NgobrolView: React.FC = () => {
                                       </div>
                                       <div
                                         style={{ color: 'var(--md-on-surface-variant)' }}
-                                        className="text-[11px] font-mono"
+                                        className="nk-text-caption font-mono"
                                       >
                                         {msg.cinematicPromptCard.aspectRatio} · {msg.cinematicPromptCard.fpsSpec}
                                       </div>
@@ -2524,7 +2524,7 @@ export const NgobrolView: React.FC = () => {
                               >
                                 <div
                                   style={{ color: 'var(--md-on-surface-variant)' }}
-                                  className="text-[11px] font-semibold uppercase tracking-wide"
+                                  className="nk-text-caption font-semibold uppercase tracking-wide"
                                 >
                                   Sumber Web Terverifikasi ({msg.citations.length})
                                 </div>
@@ -2544,7 +2544,7 @@ export const NgobrolView: React.FC = () => {
                                       <div className="font-semibold truncate">{cit.title}</div>
                                       <div
                                         style={{ color: 'var(--md-primary)' }}
-                                        className="text-[11px] truncate"
+                                        className="nk-text-caption truncate"
                                       >
                                         {cit.domain}
                                       </div>
@@ -2770,7 +2770,7 @@ export const NgobrolView: React.FC = () => {
                             {msgIdx === activeConv!.messages.length - 1 && !isActiveConvGenerating && (
                               <p
                                 style={{ color: 'var(--md-on-surface-variant)' }}
-                                className="text-[12px] opacity-80 pt-0.5 pb-1"
+                                className="nk-text-label opacity-80 pt-0.5 pb-1"
                               >
                                 {activeLanguage === 'en'
                                   ? 'NawakAi can make mistakes.'
@@ -2809,7 +2809,7 @@ export const NgobrolView: React.FC = () => {
                       <div className="space-y-3">
                         {(generatingToolMode === 'image' || generatingToolMode === 'video') && (
                           <div className="space-y-2">
-                            <div className="flex items-center gap-2 text-xs sm:text-[13px] font-semibold">
+                            <div className="flex items-center gap-2 text-xs sm:nk-text-body-sm font-semibold">
                               <Brain
                                 style={{ color: 'var(--md-primary)' }}
                                 className={`w-4 h-4 shrink-0 ${reducedMotion ? '' : 'animate-pulse'}`}
@@ -3168,7 +3168,7 @@ export const NgobrolView: React.FC = () => {
                             <div className="text-xs font-semibold truncate">{lib.title}</div>
                             <div
                               style={{ color: 'var(--md-on-surface-variant)' }}
-                              className="text-[11px] truncate"
+                              className="nk-text-caption truncate"
                             >
                               {lib.kind} · {lib.sizeLabel}
                             </div>
@@ -3197,7 +3197,7 @@ export const NgobrolView: React.FC = () => {
                             <div className="text-xs font-semibold truncate">{att.name}</div>
                             <div
                               style={{ color: 'var(--md-on-surface-variant)' }}
-                              className="text-[11px] truncate"
+                              className="nk-text-caption truncate"
                             >
                               {t.sampleLabel} · {att.sizeLabel}
                             </div>
@@ -3352,12 +3352,12 @@ export const NgobrolView: React.FC = () => {
                             </span>
                             <span
                               style={{ color: 'var(--md-primary)' }}
-                              className="text-[11px] font-semibold shrink-0"
+                              className="nk-text-caption font-semibold shrink-0"
                             >
                               · Labs
                             </span>
                           </div>
-                          <p className="text-[11px] leading-snug opacity-70 mt-0.5">
+                          <p className="nk-text-caption leading-snug opacity-70 mt-0.5">
                             {SMART_AGENT_SUBTEXT}
                           </p>
                           </div>
@@ -3529,7 +3529,7 @@ export const NgobrolView: React.FC = () => {
                         tabIndex={collapseModePillForKeyboard ? -1 : 0}
                         onClick={() => handleSelectPillMode(tab.id)}
                         style={{ color: 'var(--md-on-surface)' }}
-                        className={`relative z-10 px-3.5 py-1 rounded-full text-[12.5px] font-medium tracking-[0.01em] text-center transition-opacity duration-150 touch-manipulation ${
+                        className={`relative z-10 px-3.5 py-1 rounded-full nk-text-body-sm font-medium tracking-[0.01em] text-center transition-opacity duration-150 touch-manipulation ${
                           isActive ? 'opacity-100' : 'opacity-75 hover:opacity-100'
                         }`}
                       >
@@ -3614,7 +3614,7 @@ export const NgobrolView: React.FC = () => {
                   color: coldStartMessage ? '#FCD34D' : 'var(--md-on-surface, #F5F5F7)',
                   fontFamily: 'var(--font-sans)',
                 }}
-                className="pointer-events-auto mb-2 px-4 py-2 rounded-full text-[13px] font-medium leading-[1.2] whitespace-nowrap inline-flex items-center gap-2"
+                className="pointer-events-auto mb-2 max-w-full px-4 py-2 rounded-full nk-text-body-sm font-medium leading-[1.2] whitespace-nowrap inline-flex items-center gap-2"
               >
                 {coldStartMessage && (
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />

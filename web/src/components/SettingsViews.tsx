@@ -164,14 +164,14 @@ const CircularWaveDownloadBadge: React.FC<CircularWaveDownloadBadgeProps> = ({
           style={{
             color: clamped >= 58 ? 'var(--md-on-primary)' : 'var(--md-on-surface)',
           }}
-          className="absolute inset-0 inline-flex items-center justify-center text-[11px] font-mono font-semibold tabular-nums leading-none pointer-events-none"
+          className="absolute inset-0 inline-flex items-center justify-center nk-text-caption font-mono font-semibold tabular-nums leading-none pointer-events-none"
         >
           {clamped}
         </span>
       </div>
       <span
         style={{ color: 'var(--md-primary)' }}
-        className="text-[11px] font-mono font-semibold tabular-nums whitespace-nowrap"
+        className="nk-text-caption font-mono font-semibold tabular-nums whitespace-nowrap"
       >
         {clamped}%
       </span>
@@ -546,7 +546,7 @@ export const SettingsView: React.FC = () => {
             backgroundColor: 'var(--md-primary)',
             color: 'var(--md-on-primary)',
           }}
-          className="w-6 h-6 rounded-full text-[11px] font-bold inline-flex items-center justify-center"
+          className="w-6 h-6 rounded-full nk-text-caption font-bold inline-flex items-center justify-center"
         >
           {userInitials}
         </span>
@@ -694,13 +694,13 @@ export const SettingsView: React.FC = () => {
             </h2>
             <p
               style={{ color: 'var(--md-primary)' }}
-              className="font-display text-xs sm:text-[13px] font-semibold tracking-wide"
+              className="font-display text-xs sm:nk-text-body-sm font-semibold tracking-wide"
             >
               {isEn ? 'One Nawak, Endless Solutions.' : 'Satu Nawak, Sejuta Solusi.'}
             </p>
             <p
               style={{ color: 'var(--md-on-surface-variant)' }}
-              className="text-xs sm:text-[13px] leading-relaxed max-w-sm"
+              className="text-xs sm:nk-text-body-sm leading-relaxed max-w-sm"
             >
               {isEn
                 ? 'Inspired by the Malang word Nawak (companion), NawakAi is your AI companion that understands your goal — ready to chat, think, create, and build projects to completion in one unified workspace.'
@@ -720,11 +720,11 @@ export const SettingsView: React.FC = () => {
           <div className="min-h-[52px] px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3">
             <span
               style={{ color: 'var(--md-on-surface-variant)' }}
-              className="text-[13.5px] font-medium"
+              className="nk-text-body-md font-medium"
             >
               Version
             </span>
-            <span className="text-[13.5px] font-mono font-semibold tabular-nums">
+            <span className="nk-text-body-md font-mono font-semibold tabular-nums">
               v{APP_CURRENT_VERSION}
             </span>
           </div>
@@ -732,11 +732,11 @@ export const SettingsView: React.FC = () => {
           <div className="min-h-[52px] px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3">
             <span
               style={{ color: 'var(--md-on-surface-variant)' }}
-              className="text-[13.5px] font-medium"
+              className="nk-text-body-md font-medium"
             >
               Application ID
             </span>
-            <span className="text-[13px] font-mono">com.nawakai.fsw</span>
+            <span className="nk-text-body-sm font-mono">com.nawakai.fsw</span>
           </div>
 
           <a
@@ -753,13 +753,13 @@ export const SettingsView: React.FC = () => {
           >
             <span
               style={{ color: 'var(--md-on-surface-variant)' }}
-              className="text-[13.5px] font-medium"
+              className="nk-text-body-md font-medium"
             >
               Owner
             </span>
             <span
               style={{ color: 'var(--md-primary)' }}
-              className="text-[13.5px] font-semibold inline-flex items-center gap-1.5"
+              className="nk-text-body-md font-semibold inline-flex items-center gap-1.5"
             >
               <span>itsmeferry</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -777,7 +777,7 @@ export const SettingsView: React.FC = () => {
         >
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 space-y-0.5">
-              <div className="font-display font-semibold text-[15px]">
+              <div className="font-display font-semibold nk-text-body">
                 App Updates
               </div>
               <div
@@ -794,7 +794,7 @@ export const SettingsView: React.FC = () => {
                   backgroundColor: 'var(--md-surface-container-high)',
                   color: 'var(--md-on-surface-variant)',
                 }}
-                className="px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+                className="px-2.5 py-1 rounded-full nk-text-caption font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
               >
                 <RefreshCw className="w-3 h-3 animate-spin" />
                 <span>{isEn ? 'Checking...' : 'Memeriksa...'}</span>
@@ -856,7 +856,7 @@ export const SettingsView: React.FC = () => {
                     backgroundColor: 'var(--md-primary-container)',
                     color: 'var(--md-on-primary-container)',
                   }}
-                  className="px-3 py-1.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap m3-transition m3-pressable touch-manipulation"
+                  className="px-3 py-1.5 rounded-full nk-text-caption font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap m3-transition m3-pressable touch-manipulation"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>{isEn ? 'Update' : 'Unduh'}</span>
@@ -870,7 +870,7 @@ export const SettingsView: React.FC = () => {
                     backgroundColor: 'var(--md-primary-container)',
                     color: 'var(--md-on-primary-container)',
                   }}
-                  className="px-3 py-1.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap m3-transition m3-pressable touch-manipulation"
+                  className="px-3 py-1.5 rounded-full nk-text-caption font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap m3-transition m3-pressable touch-manipulation"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>{isEn ? 'Update' : 'Unduh'}</span>
@@ -882,7 +882,7 @@ export const SettingsView: React.FC = () => {
                   backgroundColor: 'var(--md-surface-container-high)',
                   color: 'var(--md-success)',
                 }}
-                className="px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
+                className="px-2.5 py-1 rounded-full nk-text-caption font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
               >
                 <CheckCircle2 className="w-3 h-3" />
                 <span>Up to Date</span>
@@ -917,7 +917,7 @@ export const SettingsView: React.FC = () => {
                   backgroundColor: 'var(--md-primary)',
                   color: 'var(--md-on-primary)',
                 }}
-                className="px-2 py-0.5 rounded-full text-[11px] font-bold tracking-wide"
+                className="px-2 py-0.5 rounded-full nk-text-caption font-bold tracking-wide"
               >
                 {isEn ? 'NEW' : 'BARU'}
               </span>
@@ -930,7 +930,7 @@ export const SettingsView: React.FC = () => {
                 <li
                   key={segments.map((seg) => seg.text).join('')}
                   style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="text-[12px] leading-snug flex items-start gap-2.5"
+                  className="nk-text-label leading-snug flex items-start gap-2.5"
                 >
                   <span
                     aria-hidden="true"
@@ -938,7 +938,7 @@ export const SettingsView: React.FC = () => {
                       color: 'var(--md-primary)',
                       boxShadow: 'inset 0 0 0 1.5px var(--md-primary)',
                     }}
-                    className="w-[18px] h-[18px] rounded-full shrink-0 mt-[1px] inline-flex items-center justify-center text-[11px] font-bold tabular-nums"
+                    className="w-[18px] h-[18px] rounded-full shrink-0 mt-[1px] inline-flex items-center justify-center nk-text-caption font-bold tabular-nums"
                   >
                     {itemIndex + 1}
                   </span>
@@ -1131,7 +1131,7 @@ export const SettingsView: React.FC = () => {
               >
                 <div
                   style={{ color: 'var(--md-on-surface-variant)' }}
-                  className="text-[11px] sm:text-xs truncate"
+                  className="nk-text-caption sm:text-xs truncate"
                 >
                   {stat.label}
                 </div>
@@ -1180,7 +1180,7 @@ export const SettingsView: React.FC = () => {
                     : 'var(--md-surface-container-high)',
                   color: active ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)',
                 }}
-                className="w-9 h-9 rounded-full text-[11px] font-bold inline-flex items-center justify-center shrink-0"
+                className="w-9 h-9 rounded-full nk-text-caption font-bold inline-flex items-center justify-center shrink-0"
               >
                 {lang.badge}
               </span>
@@ -1212,7 +1212,7 @@ export const SettingsView: React.FC = () => {
                 backgroundColor: 'var(--md-surface-container-high)',
                 color: 'var(--md-on-surface)',
               }}
-              className="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0"
+              className="px-2.5 py-1 rounded-full nk-text-caption font-semibold shrink-0"
             >
               10 Bahasa
             </span>
@@ -1258,7 +1258,7 @@ export const SettingsView: React.FC = () => {
                         : 'var(--md-surface-container-high)',
                       color: 'var(--md-primary)',
                     }}
-                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0"
+                    className="px-2 py-0.5 rounded-full nk-text-caption font-semibold shrink-0"
                   >
                     {smartOption.nativeName}
                   </span>
@@ -1274,7 +1274,7 @@ export const SettingsView: React.FC = () => {
           <div className="space-y-2">
             <div
               style={{ color: 'var(--md-on-surface-variant)' }}
-              className="px-1 text-[11px] font-semibold uppercase tracking-wider"
+              className="px-1 nk-text-caption font-semibold uppercase tracking-wider"
             >
               Bahasa Daerah ({regionalLanguages.length})
             </div>
@@ -1290,7 +1290,7 @@ export const SettingsView: React.FC = () => {
           <div className="space-y-2">
             <div
               style={{ color: 'var(--md-on-surface-variant)' }}
-              className="px-1 text-[11px] font-semibold uppercase tracking-wider"
+              className="px-1 nk-text-caption font-semibold uppercase tracking-wider"
             >
               Bahasa Negara ({nationalLanguages.length})
             </div>
@@ -1467,7 +1467,7 @@ export const SettingsView: React.FC = () => {
                       {row.icon}
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[14.5px] font-medium truncate">{row.label}</span>
+                      <span className="block nk-text-body font-medium truncate">{row.label}</span>
                       {'sub' in row && row.sub ? (
                         <span style={{ color: 'var(--md-on-surface-variant)' }} className="block text-xs truncate">{row.sub}</span>
                       ) : null}
@@ -1518,7 +1518,7 @@ export const SettingsView: React.FC = () => {
                   >
                     <ListFilter className="w-4 h-4" />
                   </span>
-                  <span className="text-[14.5px] font-medium truncate">
+                  <span className="nk-text-body font-medium truncate">
                     {isEn ? 'Priority Categories' : 'Kategori Prioritas'}
                   </span>
                 </div>
@@ -1546,7 +1546,7 @@ export const SettingsView: React.FC = () => {
                   >
                     <History className="w-4 h-4" />
                   </span>
-                  <span className="text-[14.5px] font-medium truncate">
+                  <span className="nk-text-body font-medium truncate">
                     {isEn ? 'Local Activity History' : 'Riwayat Aktivitas Lokal'}
                   </span>
                 </div>
@@ -1575,7 +1575,7 @@ export const SettingsView: React.FC = () => {
                   >
                     <Trash2 className="w-4 h-4" />
                   </span>
-                  <span className="text-[14.5px] font-medium truncate">
+                  <span className="nk-text-body font-medium truncate">
                     {isEn ? 'Clear Local Cache' : 'Bersihkan Cache Lokal'}
                   </span>
                 </div>
@@ -1839,7 +1839,7 @@ export const SettingsView: React.FC = () => {
                             <div className="text-xs leading-relaxed break-words">{item.content}</div>
                             <div
                               style={{ color: 'var(--md-on-surface-variant)' }}
-                              className="text-[11px] mt-1"
+                              className="nk-text-caption mt-1"
                             >
                               {item.category}
                               {item.createdAt ? ` · ${item.createdAt.slice(0, 10)}` : ''}
@@ -2018,7 +2018,7 @@ export const SettingsView: React.FC = () => {
                       <div className="text-xs font-semibold flex items-center justify-between gap-1.5">
                         <span className="truncate">{opt.title}</span>
                       </div>
-                      <p className="text-[11px] opacity-80 leading-snug">{opt.desc}</p>
+                      <p className="nk-text-caption opacity-80 leading-snug">{opt.desc}</p>
                     </button>
                   );
                 })}
@@ -2062,7 +2062,7 @@ export const SettingsView: React.FC = () => {
                               color: 'var(--md-on-error-container)',
                             }
                       }
-                      className="px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1"
+                      className="px-2.5 py-1 rounded-full nk-text-caption font-semibold inline-flex items-center gap-1"
                     >
                       {omniTestResult.status === 'connected'
                         ? isEn
@@ -2167,7 +2167,7 @@ export const SettingsView: React.FC = () => {
                   }}
                   className="p-3 rounded-2xl border"
                 >
-                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-[11px]">
+                  <div style={{ color: 'var(--md-on-surface-variant)' }} className="nk-text-caption">
                     {stat.label}
                   </div>
                   <div className="font-semibold font-mono truncate mt-0.5">{stat.val}</div>
@@ -2218,14 +2218,14 @@ export const SettingsView: React.FC = () => {
                           backgroundColor: 'var(--md-primary-container)',
                           color: 'var(--md-on-primary-container)',
                         }}
-                        className="px-2 py-0.5 rounded-full text-[11px] font-medium uppercase shrink-0"
+                        className="px-2 py-0.5 rounded-full nk-text-caption font-medium uppercase shrink-0"
                       >
                         {categoryLabel(tool.category)}
                       </span>
                     </div>
                     <p
                       style={{ color: 'var(--md-on-surface-variant)' }}
-                      className="text-[11px] mt-0.5 line-clamp-2"
+                      className="nk-text-caption mt-0.5 line-clamp-2"
                     >
                       {tool.description}
                     </p>
@@ -2238,7 +2238,7 @@ export const SettingsView: React.FC = () => {
                       backgroundColor: 'var(--md-surface-container-high)',
                       color: 'var(--md-on-surface)',
                     }}
-                    className="min-h-[34px] px-3 rounded-xl text-[11px] font-medium inline-flex items-center gap-1 shrink-0 nawak-row-interactive m3-pressable"
+                    className="min-h-[34px] px-3 rounded-xl nk-text-caption font-medium inline-flex items-center gap-1 shrink-0 nawak-row-interactive m3-pressable"
                   >
                     <Play className="w-3 h-3" />
                     Uji
@@ -2296,7 +2296,7 @@ export const SettingsView: React.FC = () => {
                   <div className="text-sm font-medium truncate">{copy.reportBugTitle}</div>
                   <div
                     style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="text-[11px] truncate"
+                    className="nk-text-caption truncate"
                   >
                     {copy.reportBugSubtitle}
                   </div>
@@ -2342,7 +2342,7 @@ export const SettingsView: React.FC = () => {
                   <div className="text-sm font-medium truncate">{copy.sendFeedbackTitle}</div>
                   <div
                     style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="text-[11px] truncate"
+                    className="nk-text-caption truncate"
                   >
                     {copy.sendFeedbackSubtitle}
                   </div>
@@ -2387,7 +2387,7 @@ export const SettingsView: React.FC = () => {
                   <div className="text-sm font-medium truncate">{copy.onboardingReplayTitle}</div>
                   <div
                     style={{ color: 'var(--md-on-surface-variant)' }}
-                    className="text-[11px] truncate"
+                    className="nk-text-caption truncate"
                   >
                     {copy.onboardingReplaySubtitle}
                   </div>
@@ -2757,7 +2757,7 @@ export const SettingsView: React.FC = () => {
             }}
             className="pointer-events-auto justify-self-center h-9 px-4 rounded-full inline-flex items-center justify-center min-w-0 max-w-full"
           >
-            <h1 className="font-display font-semibold text-[15px] tracking-tight text-center truncate whitespace-nowrap">
+            <h1 className="font-display font-semibold nk-text-body tracking-tight text-center truncate whitespace-nowrap">
               <span className="md:hidden">
                 {mobileDetailOpen ? activeCategoryMeta.label : copy.settingsTitle}
               </span>
@@ -2792,7 +2792,7 @@ export const SettingsView: React.FC = () => {
                 className="w-full min-h-[48px] px-4 rounded-full flex items-center gap-3 text-left shadow-sm m3-transition m3-pressable hover:brightness-95"
               >
                 <Search className="w-[18px] h-[18px] shrink-0" />
-                <span className="text-[14.5px] font-normal">
+                <span className="nk-text-body font-normal">
                   {isEn ? 'Search settings' : 'Cari pengaturan'}
                 </span>
               </button>
@@ -2827,7 +2827,7 @@ export const SettingsView: React.FC = () => {
                   placeholder={isEn ? 'Search settings' : 'Cari pengaturan'}
                   aria-label={isEn ? 'Search settings' : 'Cari pengaturan'}
                   style={{ color: 'var(--md-on-surface)' }}
-                  className="flex-1 min-w-0 bg-transparent text-[14.5px] focus:outline-none placeholder:opacity-60"
+                  className="flex-1 min-w-0 bg-transparent nk-text-body focus:outline-none placeholder:opacity-60"
                 />
                 {settingsSearchQuery && (
                   <button
@@ -2933,12 +2933,12 @@ export const SettingsView: React.FC = () => {
                             {item.icon}
                           </span>
                           <div className="min-w-0">
-                            <div className="text-[14.5px] font-medium leading-snug truncate">
+                            <div className="nk-text-body font-medium leading-snug truncate">
                               {isEn ? item.titleEn : item.titleId}
                             </div>
                             <div
                               style={{ color: 'var(--md-on-surface-variant)' }}
-                              className="text-[11.5px] truncate mt-0.5"
+                              className="nk-text-label truncate mt-0.5"
                             >
                               {isEn ? item.subtitleEn : item.subtitleId}
                             </div>
@@ -3004,12 +3004,12 @@ export const SettingsView: React.FC = () => {
                             {cat.icon}
                           </span>
                           <div className="min-w-0">
-                            <div className="text-[14.5px] font-medium leading-snug truncate">
+                            <div className="nk-text-body font-medium leading-snug truncate">
                               {cat.label}
                             </div>
                             <div
                               style={{ color: 'var(--md-on-surface-variant)' }}
-                              className="text-[11.5px] truncate mt-0.5"
+                              className="nk-text-label truncate mt-0.5"
                             >
                               {cat.subtitle}
                             </div>
@@ -3412,7 +3412,7 @@ export const AboutHelpView: React.FC = () => {
           </h1>
           <p
             style={{ color: 'var(--md-primary)' }}
-            className="font-display text-xs sm:text-[13px] font-semibold tracking-wide"
+            className="font-display text-xs sm:nk-text-body-sm font-semibold tracking-wide"
           >
             {isEn ? 'One Nawak, Endless Solutions.' : 'Satu Nawak, Sejuta Solusi.'}
           </p>
@@ -3432,18 +3432,18 @@ export const AboutHelpView: React.FC = () => {
         className="rounded-[26px] p-1.5 space-y-0.5"
       >
         <div className="min-h-[52px] px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3">
-          <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-[13.5px] font-medium">
+          <span style={{ color: 'var(--md-on-surface-variant)' }} className="nk-text-body-md font-medium">
             Version
           </span>
-          <span className="text-[13.5px] font-mono font-semibold tabular-nums">
+          <span className="nk-text-body-md font-mono font-semibold tabular-nums">
             v{APP_CURRENT_VERSION}
           </span>
         </div>
         <div className="min-h-[52px] px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3">
-          <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-[13.5px] font-medium">
+          <span style={{ color: 'var(--md-on-surface-variant)' }} className="nk-text-body-md font-medium">
             Application ID
           </span>
-          <span className="text-[13px] font-mono">com.nawakai.fsw</span>
+          <span className="nk-text-body-sm font-mono">com.nawakai.fsw</span>
         </div>
         <a
           href="https://github.com/itsmeferry/NawakAi"
@@ -3457,12 +3457,12 @@ export const AboutHelpView: React.FC = () => {
           }}
           className="min-h-[52px] px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3 nawak-row-interactive touch-manipulation"
         >
-          <span style={{ color: 'var(--md-on-surface-variant)' }} className="text-[13.5px] font-medium">
+          <span style={{ color: 'var(--md-on-surface-variant)' }} className="nk-text-body-md font-medium">
             Owner
           </span>
           <span
             style={{ color: 'var(--md-primary)' }}
-            className="text-[13.5px] font-semibold inline-flex items-center gap-1.5"
+            className="nk-text-body-md font-semibold inline-flex items-center gap-1.5"
           >
             <span>itsmeferry</span>
             <ExternalLink className="w-3.5 h-3.5" />
