@@ -1771,12 +1771,12 @@ export const VoiceView: React.FC = () => {
           </button>
         </div>
         {interviewActive && (
-          <div role="status" className="mx-auto mt-1 w-fit rounded-full px-3 py-1 text-[11.5px] font-semibold text-white/90" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}>
+          <div role="status" className="mx-auto mt-1 w-fit rounded-full px-3 py-1 nk-text-label font-semibold text-white/90" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}>
             {isEn ? 'Interview practice · say "end interview" to finish' : 'Latihan wawancara · ucapkan "selesai wawancara" untuk mengakhiri'}
           </div>
         )}
         {inlineFeedback && (
-          <div role="status" className="mx-auto max-w-[92%] mt-0.5 text-center text-[11.5px] font-semibold text-white/85">
+          <div role="status" className="mx-auto max-w-[92%] mt-0.5 text-center nk-text-label font-semibold text-white/85">
             {inlineFeedback}
           </div>
         )}
@@ -1870,7 +1870,7 @@ export const VoiceView: React.FC = () => {
                   backgroundColor: surfacePalette.pillBg,
                   color: surfacePalette.muted,
                 }}
-                className="w-full px-3 py-2 rounded-xl text-[11px] flex items-center justify-between"
+                className="w-full px-3 py-2 rounded-xl nk-text-caption flex items-center justify-between"
               >
                 <span>Percakapan Hands-Free Berlanjut</span>
                 <strong style={{ color: 'var(--md-primary)' }}>
@@ -1897,7 +1897,7 @@ export const VoiceView: React.FC = () => {
                   backgroundColor: surfacePalette.pillBg,
                   color: surfacePalette.muted,
                 }}
-                className="w-full px-3 py-2 rounded-xl text-[11px] flex items-center justify-between"
+                className="w-full px-3 py-2 rounded-xl nk-text-caption flex items-center justify-between"
               >
                 <span>Mode Audio Asisten (SCO / BLE)</span>
                 <strong style={{ color: 'var(--md-primary)' }}>
@@ -1916,7 +1916,7 @@ export const VoiceView: React.FC = () => {
                     backgroundColor: surfacePalette.pillBg,
                     color: surfacePalette.fg,
                   }}
-                  className="w-full px-3 py-2 rounded-xl text-[11px] font-medium flex items-center justify-between"
+                  className="w-full px-3 py-2 rounded-xl nk-text-caption font-medium flex items-center justify-between"
                 >
                   <span>Buka App Bubble Android 17</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -2029,11 +2029,11 @@ export const VoiceView: React.FC = () => {
                         )}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[11px] font-medium opacity-75">
+                        <div className="nk-text-caption font-medium opacity-75">
                           Audio Live · Aksi Cepat
                         </div>
                         <div className="text-xs font-semibold">{actionCard.title}</div>
-                        <div style={{ color: surfacePalette.muted }} className="text-[11px] line-clamp-2 mt-0.5">
+                        <div style={{ color: surfacePalette.muted }} className="nk-text-caption line-clamp-2 mt-0.5">
                           {actionCard.summary}
                         </div>
                         {actionCard.imageUrl && (
@@ -2073,12 +2073,12 @@ export const VoiceView: React.FC = () => {
                         {(actionCard.downloadUrl || actionCard.detailText) && actionCard.status === 'completed' && (
                           <div className="flex gap-2 mt-2">
                             {actionCard.downloadUrl && (
-                              <a href={actionCard.downloadUrl} download target="_blank" rel="noreferrer" className="min-h-[30px] px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center" style={{ backgroundColor: surfacePalette.pillActiveBg, color: surfacePalette.pillActiveFg }}>
+                              <a href={actionCard.downloadUrl} download target="_blank" rel="noreferrer" className="min-h-[30px] px-2.5 rounded-lg nk-text-caption font-semibold inline-flex items-center" style={{ backgroundColor: surfacePalette.pillActiveBg, color: surfacePalette.pillActiveFg }}>
                                 Unduh hasil
                               </a>
                             )}
                             {actionCard.detailText && (
-                              <button type="button" onClick={() => setTranscriptExpanded(true)} className="min-h-[30px] px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center touch-manipulation" style={{ backgroundColor: surfacePalette.pillBg, color: surfacePalette.fg }}>
+                              <button type="button" onClick={() => setTranscriptExpanded(true)} className="min-h-[30px] px-2.5 rounded-lg nk-text-caption font-semibold inline-flex items-center touch-manipulation" style={{ backgroundColor: surfacePalette.pillBg, color: surfacePalette.fg }}>
                                 Lihat detail
                               </button>
                             )}
@@ -2097,7 +2097,7 @@ export const VoiceView: React.FC = () => {
                           backgroundColor: surfacePalette.pillActiveBg,
                           color: surfacePalette.pillActiveFg,
                         }}
-                        className="min-h-[34px] px-3 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 m3-pressable"
+                        className="min-h-[34px] px-3 rounded-xl nk-text-caption font-semibold inline-flex items-center gap-1 shrink-0 m3-pressable"
                       >
                         <span>{actionCard.actionLabel || t.voiceOpenResult}</span>
                         <ArrowRight className="w-3 h-3" />
@@ -2110,7 +2110,7 @@ export const VoiceView: React.FC = () => {
               {transcriptExpanded && transcriptTurns.length > 0 ? (
                 <div className="w-full max-w-lg space-y-2.5">
                   <div className="flex justify-center">
-                    <button type="button" onClick={() => setTranscriptExpanded(false)} style={{ color: surfacePalette.muted }} className="text-[11px] font-medium px-3 py-1 touch-manipulation">
+                    <button type="button" onClick={() => setTranscriptExpanded(false)} style={{ color: surfacePalette.muted }} className="nk-text-caption font-medium px-3 py-1 touch-manipulation">
                       {isEn ? 'Hide transcript' : 'Sembunyikan transkrip'}
                     </button>
                     <button type="button" aria-label={speakerOn ? 'Bisukan suara' : 'Aktifkan suara'}
@@ -2158,14 +2158,14 @@ export const VoiceView: React.FC = () => {
                           <div className="flex items-center justify-between gap-2">
                             <span
                               style={{ color: surfacePalette.muted }}
-                              className="text-[11px] font-semibold"
+                              className="nk-text-caption font-semibold"
                             >
                               {activePersona.label}
                               {turn.routeLabel ? ` · ${turn.routeLabel}` : ''}
                             </span>
                             <span
                               style={{ color: surfacePalette.muted }}
-                              className="text-[11px]"
+                              className="nk-text-caption"
                             >
                               {turn.createdAt}
                             </span>
@@ -2205,7 +2205,7 @@ export const VoiceView: React.FC = () => {
 
                               <span
                                 style={{ color: surfacePalette.muted }}
-                                className="text-[11px] font-mono tabular-nums shrink-0"
+                                className="nk-text-caption font-mono tabular-nums shrink-0"
                               >
                                 {formatTimer(elapsedSec)} / {formatTimer(totalSec)}
                               </span>
@@ -2320,7 +2320,7 @@ export const VoiceView: React.FC = () => {
                   type="button"
                   onClick={() => setTranscriptExpanded(false)}
                   style={{ color: surfacePalette.muted }}
-                  className="text-[11px] font-medium px-3 py-1.5 touch-manipulation"
+                  className="nk-text-caption font-medium px-3 py-1.5 touch-manipulation"
                 >
                   {isEn ? 'Hide transcript' : 'Sembunyikan transkrip'}
                 </button>
