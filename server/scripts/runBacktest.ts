@@ -19,6 +19,18 @@ import { buildCandidateSummaryLine, buildLiveFailureSummaryLine } from '../backt
 /** Jeda antar skenario dan sebelum retry cold-start, agar backtest tidak membebani server. */
 export const BACKTEST_SCENARIO_DELAY_MS = 4500;
 
+/**
+ * Anggaran tunggu health sebelum backtest dinyatakan gagal: cold start Render
+ * bisa 30-55 detik dan respons 502 datang cepat saat server baru bangun, jadi
+ * jendela retry harus menutupi 60-90 detik, bukan hanya beberapa percobaan
+ * berjeda pendek (run 31 Des 2026 gagal palsu dalam ±10 detik karenanya).
+ */
+export const BACKTEST_HEALTH_WARMUP_BUDGET_MS = 90_000;
+/** Jeda antar percobaan health selama menunggu server bangun. */
+export const BACKTEST_HEALTH_RETRY_DELAY_MS = 10_000;
+/** Timeout satu percobaan health; percobaan berikutnya tetap memicu bangun. */
+export const BACKTEST_HEALTH_ATTEMPT_TIMEOUT_MS = 20_000;
+
 interface CliOptions {
   baseUrl: string;
   sampleSize: number;
@@ -201,30 +213,82 @@ export function buildQaLogSection(
     .join('\n');
 }
 
+export interface HealthProbeResult {
+  status: number;
+  ok: boolean;
+  data: Record<string, unknown> | null;
+  rawText: string;
+  latencyMs: number;
+}
+
+export interface HealthWaitDeps {
+  probe?: (url: string, timeoutMs: number) => Promise<HealthProbeResult>;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+  budgetMs?: number;
+  retryDelayMs?: number;
+  attemptTimeoutMs?: number;
+}
+
+/**
+ * Tunggu health sampai sehat atau anggaran warm-up habis. Respons gagal cepat
+ * (mis. 502 saat Render baru bangun) tidak langsung menggagalkan backtest:
+ * percobaan diulang tiap retryDelayMs sampai budgetMs terlampaui.
+ */
+export async function waitForServerHealth(
+  baseUrl: string,
+  deps: HealthWaitDeps = {}
+): Promise<{
+  ok: boolean;
+  latencyMs: number;
+  detail: string;
+  flags: Record<string, unknown>;
+  attempts: number;
+  elapsedMs: number;
+}> {
+  const url = `${baseUrl}/api/bff/v1/health`;
+  const probe =
+    deps.probe ??
+    ((u: string, timeoutMs: number) =>
+      fetchJsonWithTimeout<Record<string, unknown>>(u, { method: 'GET' }, timeoutMs));
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = deps.now ?? (() => Date.now());
+  const budgetMs = deps.budgetMs ?? BACKTEST_HEALTH_WARMUP_BUDGET_MS;
+  const retryDelayMs = deps.retryDelayMs ?? BACKTEST_HEALTH_RETRY_DELAY_MS;
+  const attemptTimeoutMs = deps.attemptTimeoutMs ?? BACKTEST_HEALTH_ATTEMPT_TIMEOUT_MS;
+
+  const start = now();
+  let attempts = 0;
+  let res: HealthProbeResult;
+  for (;;) {
+    attempts += 1;
+    res = await probe(url, attemptTimeoutMs);
+    if (res.ok && res.data?.ok) break;
+    const elapsed = now() - start;
+    if (elapsed >= budgetMs) break;
+    await sleep(Math.min(retryDelayMs, budgetMs - elapsed));
+  }
+  const elapsedMs = now() - start;
+  const ok = res.ok && Boolean(res.data?.ok);
+  return {
+    ok,
+    latencyMs: res.latencyMs,
+    detail: ok
+      ? `HTTP ${res.status} (${res.latencyMs} ms, percobaan ${attempts}, tunggu warm-up ${elapsedMs} ms)`
+      : `HTTP ${res.status || 'ERR'} setelah ${attempts} percobaan / ${elapsedMs} ms: ${sanitizePreview(res.rawText, 120)}`,
+    flags: res.data ?? {},
+    attempts,
+    elapsedMs,
+  };
+}
+
 async function checkServerHealth(baseUrl: string): Promise<{
   ok: boolean;
   latencyMs: number;
   detail: string;
   flags: Record<string, unknown>;
 }> {
-  const url = `${baseUrl}/api/bff/v1/health`;
-  let res = await fetchJsonWithTimeout<Record<string, unknown>>(url, { method: 'GET' }, 45_000);
-  let attempts = 1;
-  while ((!res.ok || !res.data?.ok) && attempts < 3) {
-    // Allow cold-start retries (Render free tier spin-up can take 30-55s)
-    await new Promise((r) => setTimeout(r, 4000));
-    res = await fetchJsonWithTimeout<Record<string, unknown>>(url, { method: 'GET' }, 45_000);
-    attempts += 1;
-  }
-  const ok = res.ok && Boolean(res.data?.ok);
-  return {
-    ok,
-    latencyMs: res.latencyMs,
-    detail: ok
-      ? `HTTP ${res.status} (${res.latencyMs} ms, percobaan ${attempts})`
-      : `HTTP ${res.status || 'ERR'}: ${sanitizePreview(res.rawText, 120)}`,
-    flags: res.data ?? {},
-  };
+  return waitForServerHealth(baseUrl);
 }
 
 async function runLiveScenario(
