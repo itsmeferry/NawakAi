@@ -41,15 +41,29 @@ jobs:
         env:
           NAWAK_BACKTEST_BASE_URL: ${{ vars.NAWAK_BACKTEST_BASE_URL || 'https://nawakai.onrender.com' }}
         run: |
-          for attempt in 1 2; do
+          BUDGET_SECONDS=90
+          INTERVAL_SECONDS=10
+          DEADLINE=$(( $(date +%s) + BUDGET_SECONDS ))
+          attempt=1
+          while true; do
             echo "Warm-up attempt $attempt -> $NAWAK_BACKTEST_BASE_URL/api/bff/v1/health"
-            if curl -fsS --max-time 60 "$NAWAK_BACKTEST_BASE_URL/api/bff/v1/health" >/dev/null; then
+            if curl -fsS --max-time 20 "$NAWAK_BACKTEST_BASE_URL/api/bff/v1/health" >/dev/null; then
               echo "Server awake and healthy."
               exit 0
             fi
-            sleep 5
+            now=$(date +%s)
+            remaining=$(( DEADLINE - now ))
+            if [ "$remaining" -le 0 ]; then
+              break
+            fi
+            sleep_for=$INTERVAL_SECONDS
+            if [ "$remaining" -lt "$sleep_for" ]; then
+              sleep_for=$remaining
+            fi
+            sleep "$sleep_for"
+            attempt=$(( attempt + 1 ))
           done
-          echo "Warm-up did not finish cleanly; continuing to CLI retry logic."
+          echo "Warm-up did not finish cleanly after ${BUDGET_SECONDS}s; continuing to CLI retry logic."
 
       - name: Run NawakAi Automated Backtest Bot
         id: run_backtest
