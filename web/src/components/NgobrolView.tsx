@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SMART_AGENT_SUBTEXT } from '../services/smartAgent';
 import { UnifiedThoughtTimeline } from './UnifiedThoughtTimeline';
+import DeepResearchSheet from './DeepResearchSheet';
 import { timelineEventsFromThinkingSteps, timelineSummary } from '../services/timeline';
 import {
   AlertCircle,
@@ -365,6 +366,7 @@ export const NgobrolView: React.FC = () => {
   const [attachSheetOpen, setAttachSheetOpen] = useState(false);
   const [attachSubPanel, setAttachSubPanel] = useState<'none' | 'library'>('none');
   const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
+  const [deepResearchTopic, setDeepResearchTopic] = useState<string | null>(null);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [expandedThinkingMap, setExpandedThinkingMap] = useState<Record<string, boolean>>({});
   const [liveThinkingExpanded, setLiveThinkingExpanded] = useState(true);
@@ -820,6 +822,17 @@ export const NgobrolView: React.FC = () => {
       setActiveToolMode(null);
       setActiveSuggestionId(null);
       setAttachments([]);
+      setAttachSheetOpen(false);
+      setAttachSubPanel('none');
+      return;
+    }
+
+    // P2 Riset Mendalam: rencana editabel dulu di sheet, baru dijalankan.
+    if (effectiveToolMode === 'research' && attachments.length === 0) {
+      setDeepResearchTopic(finalPrompt);
+      setInputText('');
+      setActiveToolMode(null);
+      setActiveSuggestionId(null);
       setAttachSheetOpen(false);
       setAttachSubPanel('none');
       return;
@@ -3945,6 +3958,14 @@ export const NgobrolView: React.FC = () => {
           </>
         )}
       </AnimatePresence>
+
+      {deepResearchTopic && (
+        <DeepResearchSheet
+          topic={deepResearchTopic}
+          onClose={() => setDeepResearchTopic(null)}
+          onToast={flashInlineStatus}
+        />
+      )}
 
       <ShareLinkSheet
         open={shareSheetOpen}

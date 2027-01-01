@@ -30,6 +30,21 @@ export interface BffCitation {
   verified: boolean;
 }
 
+export interface DeepResearchStep {
+  id: string;
+  title: string;
+  query: string;
+}
+
+export interface DeepResearchReport {
+  topic: string;
+  filename: string;
+  markdown: string;
+  citations: BffCitation[];
+  stepsRun: number;
+  stepsFailed: number;
+}
+
 export interface BffDocArtifact {
   id: string;
   title: string;
@@ -1490,6 +1505,25 @@ export const bffClient = {
         }),
       },
       { timeoutMs: AI_REQUEST_TIMEOUT_MS, retries: 1 }
+    );
+  },
+
+  // P2 Riset Mendalam: rencana editabel + laporan bersitasi unduh.
+  async deepResearchPlan(topic: string): Promise<{ plan: { topic: string; steps: DeepResearchStep[] } }> {
+    return bffRequest('/research/deep/plan', {
+      method: 'POST',
+      body: JSON.stringify({ topic }),
+    });
+  },
+
+  async deepResearchRun(params: {
+    topic: string;
+    steps: DeepResearchStep[];
+  }): Promise<{ report: DeepResearchReport }> {
+    return bffRequest(
+      '/research/deep/run',
+      { method: 'POST', body: JSON.stringify(params) },
+      { timeoutMs: AI_REQUEST_TIMEOUT_MS, retries: 0 }
     );
   },
 
