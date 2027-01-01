@@ -115,10 +115,14 @@ import {
   searchWorkspaceText,
 } from './studioPatch.ts';
 import {
-  cancelStudioJob, claimStudioJob, completeStudioJob, enqueueStudioJob,
+  attachStudioJobPreview, cancelStudioJob, claimStudioJob, completeStudioJob, enqueueStudioJob,
   getStudioJob, listStudioJobs, reportStudioJobEvent, subscribeStudioJob,
   verifyWorkerToken, workerConfigured, WORKER_STEP_COMMANDS,
 } from './studioWorker.ts';
+import {
+  evaluateGoldenTask, getRepairState, GOLDEN_TASKS, MAX_REPAIR_ITERATIONS,
+  repairStudioJob, validatePreviewUrl,
+} from './studioRepair.ts';
 import { runAutomatedEvalSuite } from './evalSuite.ts';
 import { runGoldenBacktest } from './backtestGolden.ts';
 import {
@@ -1683,6 +1687,23 @@ export function createBffRouter(): express.Router {
     const off = subscribeStudioJob(job.id, (ev) => res.write(`data: ${JSON.stringify(ev)}\n\n`));
     req.on('close', off);
   });
+  // C3b: loop perbaikan maks. 3 iterasi + golden tasks 1-5,7,8.
+  router.post('/studio/jobs/:jobId/repair', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await repairStudioJob(req.auth!.sub, req.params.jobId, req.body?.patch);
+    if (!out.ok) { res.status(out.status).json({ error: out.error, issues: out.issues }); return; }
+    res.status(201).json(out.value);
+  });
+  router.get('/studio/jobs/:jobId/repair', requireNonGuestAuth, (req: AuthedRequest, res) => {
+    res.json({ repair: getRepairState(req.auth!.sub, req.params.jobId), maxIterations: MAX_REPAIR_ITERATIONS });
+  });
+  router.get('/studio/golden-tasks', requireNonGuestAuth, (_req: AuthedRequest, res) => {
+    res.json({ tasks: GOLDEN_TASKS, workerConfigured: workerConfigured() });
+  });
+  router.post('/studio/golden-tasks/:id/evaluate', requireNonGuestAuth, (req: AuthedRequest, res) => {
+    const out = evaluateGoldenTask(Number(req.params.id), req.body?.prompt);
+    if (!out) { res.status(404).json({ error: 'GOLDEN_TASK_NOT_FOUND' }); return; }
+    res.json(out);
+  });
   router.post('/studio/jobs/:jobId/cancel', requireNonGuestAuth, (req: AuthedRequest, res) => {
     const job = cancelStudioJob(req.auth!.sub, req.params.jobId);
     if (!job) { res.status(404).json({ error: 'JOB_NOT_FOUND' }); return; }
@@ -1700,6 +1721,13 @@ export function createBffRouter(): express.Router {
   });
   router.post('/studio/worker/jobs/:jobId/events', requireWorker, (req: AuthedRequest, res) => {
     const job = reportStudioJobEvent(req.params.jobId, req.body ?? {});
+    if (!job) { res.status(404).json({ error: 'JOB_NOT_FOUND' }); return; }
+    res.json({ job });
+  });
+  router.post('/studio/worker/jobs/:jobId/preview', requireWorker, (req: AuthedRequest, res) => {
+    const previewUrl = validatePreviewUrl(req.body?.previewUrl);
+    if (!previewUrl) { res.status(400).json({ error: 'INVALID_PREVIEW_URL' }); return; }
+    const job = attachStudioJobPreview(req.params.jobId, previewUrl, req.body?.screenshotRef);
     if (!job) { res.status(404).json({ error: 'JOB_NOT_FOUND' }); return; }
     res.json({ job });
   });

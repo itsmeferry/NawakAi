@@ -199,7 +199,7 @@ export async function previewWorkspacePatch(userId: string, id: string, input: u
 }
 
 /** Terapkan patch: snapshot C1 (rollback) + kuota coding harian. */
-export async function applyWorkspacePatch(userId: string, id: string, input: unknown) {
+export async function applyWorkspacePatch(userId: string, id: string, input: unknown, opts?: { charge?: boolean }) {
   const ws = await ownedWorkspace(userId, id);
   if (!ws) return fail('WORKSPACE_NOT_FOUND', 404);
   const validated = validateStructuredPatch(input);
@@ -207,7 +207,7 @@ export async function applyWorkspacePatch(userId: string, id: string, input: unk
   const applied = applyPatchToFiles(ws.files, validated.value);
   if (!applied.ok) return applied;
   const saved = await saveWorkspaceRevision({
-    userId, id, files: applied.value.files, label: `Patch: ${validated.value.summary}`,
+    userId, id, files: applied.value.files, label: `Patch: ${validated.value.summary}`, charge: opts?.charge,
   });
   if (!saved.ok) return fail(saved.error, saved.status);
   return { ok: true as const, value: {
