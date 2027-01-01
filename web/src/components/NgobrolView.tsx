@@ -70,6 +70,8 @@ import {
   buildAttachmentPromptContext,
   capExtractedText,
   extractAttachmentContent,
+  guardAttachmentBatch,
+  hasPendingExtraction,
   MAX_ATTACHMENT_BYTES,
 } from '../services/attachmentText';
 import { bffClient, resolveBffMediaUrl } from '../services/bffClient';
@@ -761,6 +763,10 @@ export const NgobrolView: React.FC = () => {
   const handleSend = (overrideText?: string) => {
     const rawText = (overrideText ?? inputText).trim();
     if ((!rawText && attachments.length === 0) || isActiveConvGenerating) return;
+    if (hasPendingExtraction(attachments)) {
+      flashInlineStatus('Isi lampiran masih dibaca, tunggu sebentar lalu kirim lagi.');
+      return;
+    }
     const { detectedMode, cleanedText } = parseSkillMention(rawText);
     const effectiveToolMode = resolveComposerToolMode({
       activeToolMode,
@@ -913,8 +919,12 @@ export const NgobrolView: React.FC = () => {
 
   const processPickedFiles = (files: File[], forcedType?: AttachmentItem['type']) => {
     if (files.length === 0) return;
-
-    files.forEach((file, idx) => {
+    const guarded = guardAttachmentBatch(
+      attachments.map((a) => ({ name: a.name, size: a.sizeBytes ?? 0 })),
+      files.map((f) => ({ name: f.name, size: f.size, file: f }))
+    );
+    guarded.rejected.forEach((r) => flashInlineStatus(`${r.name}: ${r.reason}, tidak dilampirkan.`));
+    guarded.accepted.map((a) => a.file).forEach((file, idx) => {
       if (file.size > MAX_ATTACHMENT_BYTES) {
         flashInlineStatus(
           `${file.name} melebihi batas 10 MB dan tidak dilampirkan.`
@@ -942,6 +952,7 @@ export const NgobrolView: React.FC = () => {
         type,
         mimeType: file.type || undefined,
         sizeLabel: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+        sizeBytes: file.size,
         previewSummary: `${file.type || ext || 'dokumen'}`,
       };
 

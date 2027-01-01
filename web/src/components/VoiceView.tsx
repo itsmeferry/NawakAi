@@ -155,6 +155,7 @@ export const VoiceView: React.FC = () => {
     summary: string;
   } | null>(null);
   const [inlineFeedback, setInlineFeedback] = useState<string | null>(null);
+  const [voiceFallbackNotice, setVoiceFallbackNotice] = useState<string | null>(null);
   const inlineFeedbackTimerRef = useRef<number | null>(null);
   const flashInlineFeedback = useCallback((msg: string) => {
     setInlineFeedback(msg);
@@ -170,6 +171,11 @@ export const VoiceView: React.FC = () => {
   // kuota habis disebut apa adanya, giliran berikut dicoba lagi.
   const notifyVoiceFallback = useCallback(
     (_mode: string, reason?: 'quota' | 'unavailable') => {
+      setVoiceFallbackNotice(
+        reason === 'quota'
+          ? isEn ? 'Official voice quota exhausted — device voice in use, retrying each turn.' : 'Kuota suara resmi habis — memakai suara perangkat, dicoba lagi tiap giliran.'
+          : isEn ? 'Generated voice unavailable — device voice in use, retrying each turn.' : 'Suara generated tidak tersedia — memakai suara perangkat, dicoba lagi tiap giliran.'
+      );
       flashInlineFeedback(
         reason === 'quota'
           ? isEn
@@ -1778,6 +1784,11 @@ export const VoiceView: React.FC = () => {
         {inlineFeedback && (
           <div role="status" className="mx-auto max-w-[92%] mt-0.5 text-center nk-text-label font-semibold text-white/85">
             {inlineFeedback}
+          </div>
+        )}
+        {voiceFallbackNotice && (
+          <div role="status" className="mx-auto max-w-[92%] mt-1 text-center nk-text-caption font-semibold text-white/70">
+            {voiceFallbackNotice}
           </div>
         )}
       </header>

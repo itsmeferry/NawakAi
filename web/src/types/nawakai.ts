@@ -235,6 +235,7 @@ export interface AttachmentItem {
   name: string;
   type: 'pdf' | 'image' | 'code' | 'doc';
   sizeLabel: string;
+  sizeBytes?: number;
   previewSummary: string;
   previewDataUrl?: string;
   mimeType?: string;
