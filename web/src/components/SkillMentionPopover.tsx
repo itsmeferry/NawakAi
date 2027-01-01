@@ -121,7 +121,7 @@ export const SkillMentionPopover: React.FC<SkillMentionPopoverProps> = ({
 }) => {
   const { skills } = useApp();
   const customMentions: MentionSkillItem[] = skills
-    .filter((s) => Boolean(s.handle) || s.id.startsWith('custom-skill-'))
+    .filter((s) => s.enabled !== false && (Boolean(s.handle) || s.id.startsWith('custom-skill-')))
     .map((s) => ({
       id: s.id,
       tag: s.handle || s.name.toLowerCase().replace(/[^a-z0-9-_]+/g, '-'),

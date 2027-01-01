@@ -14,7 +14,7 @@ import {
 } from '../services/intentRouter';
 import { classifyNgobrolTimelineTier } from '../services/timeline';
 import { runStudioBuildCheck } from '../services/studioBuildCheck';
-import { resolveCustomSkill } from '../services/customSkill';
+import { personalSkillToSkillItem, resolveCustomSkill, validatePersonalSkillInput } from '../services/customSkill';
 import { shouldPublishTaskAlert } from '../services/profileSettingsHonesty';
 import {
   applyAgentTaskEvent,
@@ -672,13 +672,22 @@ interface AppContextValue {
   deleteLibraryItem: (id: string) => void;
 
   skills: SkillItem[];
+  personalSkillsEnabled: boolean | null;
+  personalSkillsEligible: boolean;
+  refreshPersonalSkills: () => Promise<void>;
+  setPersonalSkillsEnabled: (enabled: boolean) => Promise<boolean>;
   addCustomSkill: (payload: {
     name: string;
     handle: string;
     category: SkillItem['category'];
     shortDescription: string;
     promptInstruction: string;
-  }) => SkillItem;
+  }) => Promise<SkillItem | null>;
+  updateCustomSkill: (id: string, payload: {
+    name: string; handle: string; category: SkillItem['category'];
+    shortDescription: string; promptInstruction: string; enabled?: boolean;
+  }) => Promise<boolean>;
+  deleteCustomSkill: (id: string) => Promise<boolean>;
   useSkill: (skill: SkillItem) => void;
   toggleNawakClone: (enabled?: boolean) => void;
   triggerNawakClonePipeline: (
@@ -1008,6 +1017,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
   }, [entryUserId, firebaseConfig]);
+
+  const [personalSkillsEnabled, setPersonalSkillsEnabledState] = useState<boolean | null>(null);
+  const personalSkillsEligible = hasBffAuthSession();
+  const refreshPersonalSkills = useCallback(async () => {
+    if (!hasBffAuthSession()) { setPersonalSkillsEnabledState(false); return; }
+    try {
+      const out = await bffClient.listPersonalSkills();
+      setPersonalSkillsEnabledState(out.enabled);
+      if (out.enabled) {
+        const serverSkills = out.skills.map(personalSkillToSkillItem);
+        setPersisted((prev) => ({ ...prev, customSkills: serverSkills }));
+      }
+    } catch { /* offline/server tidur: status lama dipertahankan */ }
+  }, []);
+  useEffect(() => { if (splashDone) void refreshPersonalSkills(); }, [splashDone, refreshPersonalSkills]);
 
   // Fase 2: trigger konsolidasi memory terjadwal dari app. Hanya bila
   // opt-in menyala + sesi akun BFF terdaftar; yang dikirim hanya pesan user
@@ -2590,10 +2614,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }) => {
     const convId = params.conversationId;
     const effectiveSkillId = params.activeSkillId !== undefined ? params.activeSkillId : activeSkillId;
-    const customSkill = resolveCustomSkill(persisted.customSkills, {
-      activeSkillId: effectiveSkillId,
-      prompt: params.prompt,
-    });
+    const customSkill = personalSkillsEnabled
+      ? resolveCustomSkill(persisted.customSkills, {
+          activeSkillId: effectiveSkillId,
+          prompt: params.prompt,
+        })
+      : null;
     clearConvReplyTimers(convId);
     replyAbortByConvRef.current[convId]?.abort();
     const abortController = new AbortController();
@@ -3018,10 +3044,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       options?.referenceThumbnailUrl ||
       attachments.find((a) => a.type === 'image' && Boolean(a.previewDataUrl))?.previewDataUrl;
 
-    const mentionedCustomSkill = resolveCustomSkill(persisted.customSkills, {
-      activeSkillId,
-      prompt: clean,
-    });
+    const mentionedCustomSkill = personalSkillsEnabled
+      ? resolveCustomSkill(persisted.customSkills, { activeSkillId, prompt: clean })
+      : null;
     const userMsg: ChatMessage = {
       id: `msg-${Date.now()}-u`,
       role: 'user',
@@ -4086,66 +4111,95 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return '';
   };
 
-  const addCustomSkill = (payload: {
-    name: string;
-    handle: string;
-    category: SkillItem['category'];
-    shortDescription: string;
-    promptInstruction: string;
-  }): SkillItem => {
-    const cleanName = payload.name.trim() || 'Skill Kustom';
-    const slugHandle =
-      payload.handle
-        .trim()
-        .toLowerCase()
-        .replace(/^@+/, '')
-        .replace(/[^a-z0-9-_]+/g, '-')
-        .replace(/^-+|-+$/g, '') || 'custom-skill';
-    const cleanDesc =
-      payload.shortDescription.trim() || `Skill kustom ${cleanName} siap dijalankan.`;
-    const cleanPrompt =
-      payload.promptInstruction.trim() || `Jalankan skill ${cleanName}: ${cleanDesc}`;
-    const targetSurface: SkillItem['targetSurface'] =
-      payload.category === 'Coding & Development'
-        ? 'studio'
-        : payload.category === 'Voice & Accessibility'
-          ? 'voice'
-          : 'ngobrol';
+  const setPersonalSkillsEnabled = async (enabled: boolean): Promise<boolean> => {
+    if (!hasBffAuthSession()) {
+      showToast('NawakSkill pribadi hanya untuk akun terdaftar, bukan tamu.');
+      return false;
+    }
+    try {
+      await bffClient.setPersonalSkillConsent(enabled);
+      setPersonalSkillsEnabledState(enabled);
+      if (enabled) {
+        // Legacy skill lokal baru diunggah setelah opt-in eksplisit ini.
+        const legacy = (persistedRef.current.customSkills ?? []).filter((sk) => !sk.personal);
+        for (const sk of legacy) {
+          if (!sk.handle || !sk.promptInstruction) continue;
+          if (validatePersonalSkillInput({ handle: sk.handle, name: sk.name, description: sk.shortDescription, instruction: sk.promptInstruction })) continue;
+          try {
+            await bffClient.createPersonalSkill({
+              handle: sk.handle, name: sk.name, description: sk.shortDescription,
+              category: sk.category, instruction: sk.promptInstruction, enabled: true,
+            });
+          } catch { /* duplikat/sensitif dilewati, server yang memutuskan */ }
+        }
+        await refreshPersonalSkills();
+      }
+      showToast(enabled ? 'NawakSkill pribadi aktif.' : 'NawakSkill pribadi nonaktif. Skill tetap tersimpan dan bisa dihapus.');
+      return true;
+    } catch {
+      showToast('Gagal mengubah opt-in NawakSkill pribadi. Coba lagi saat server bangun.');
+      return false;
+    }
+  };
 
-    const newSkill: SkillItem = {
-      id: `custom-skill-${Date.now()}`,
-      name: cleanName,
-      shortDescription: cleanDesc,
-      fullDescription: cleanPrompt,
-      category: payload.category,
-      availability: 'Built-in',
-      targetSurface,
-      samplePrompt: cleanPrompt,
-      iconName:
-        payload.category === 'Coding & Development'
-          ? 'Smartphone'
-          : payload.category === 'Documents & PDF'
-            ? 'FileText'
-            : payload.category === 'Image & Creativity'
-              ? 'Image'
-              : payload.category === 'Research & Learning'
-                ? 'Globe'
-                : payload.category === 'Data & Analysis'
-                  ? 'BarChart3'
-                  : payload.category === 'Voice & Accessibility'
-                    ? 'Mic'
-                    : 'Shapes',
-      badge: `@${slugHandle}`,
-      handle: slugHandle,
-      promptInstruction: cleanPrompt,
-    };
+  const addCustomSkill = async (payload: {
+    name: string; handle: string; category: SkillItem['category'];
+    shortDescription: string; promptInstruction: string;
+  }): Promise<SkillItem | null> => {
+    if (!hasBffAuthSession()) { showToast('NawakSkill pribadi hanya untuk akun terdaftar, bukan tamu.'); return null; }
+    if (!personalSkillsEnabled) { showToast('Aktifkan NawakSkill pribadi dulu (opt-in).'); return null; }
+    const invalid = validatePersonalSkillInput({
+      handle: payload.handle, name: payload.name,
+      description: payload.shortDescription, instruction: payload.promptInstruction,
+    });
+    if (invalid) { showToast(invalid); return null; }
+    try {
+      const out = await bffClient.createPersonalSkill({
+        handle: payload.handle, name: payload.name, description: payload.shortDescription,
+        category: payload.category, instruction: payload.promptInstruction, enabled: true,
+      });
+      const skill = personalSkillToSkillItem(out.skill);
+      setPersisted((prev) => ({ ...prev, customSkills: [skill, ...(prev.customSkills ?? []).filter((sk) => sk.id !== skill.id)] }));
+      showToast(`Skill "${skill.name}" (@${skill.handle}) tersimpan.`);
+      return skill;
+    } catch (err) {
+      showToast(err instanceof Error && err.message ? err.message : 'Gagal menyimpan skill pribadi.');
+      return null;
+    }
+  };
 
-    setPersisted((prev) => ({
-      ...prev,
-      customSkills: [newSkill, ...(prev.customSkills ?? [])],
-    }));
-    showToast(`Skill "${cleanName}" (@${slugHandle}) berhasil disimpan.`);
-    return newSkill;
+  const updateCustomSkill: AppContextValue['updateCustomSkill'] = async (id, payload) => {
+    const invalid = validatePersonalSkillInput({
+      handle: payload.handle, name: payload.name,
+      description: payload.shortDescription, instruction: payload.promptInstruction,
+    });
+    if (invalid) { showToast(invalid); return false; }
+    try {
+      const out = await bffClient.updatePersonalSkill(id, {
+        handle: payload.handle, name: payload.name, description: payload.shortDescription,
+        category: payload.category, instruction: payload.promptInstruction,
+        enabled: payload.enabled !== false,
+      });
+      const skill = personalSkillToSkillItem(out.skill);
+      setPersisted((prev) => ({ ...prev, customSkills: (prev.customSkills ?? []).map((sk) => sk.id === id ? skill : sk) }));
+      showToast(`Skill "${skill.name}" diperbarui.`);
+      return true;
+    } catch (err) {
+      showToast(err instanceof Error && err.message ? err.message : 'Gagal memperbarui skill pribadi.');
+      return false;
+    }
+  };
+
+  const deleteCustomSkill = async (id: string): Promise<boolean> => {
+    try {
+      await bffClient.deletePersonalSkill(id);
+      setPersisted((prev) => ({ ...prev, customSkills: (prev.customSkills ?? []).filter((sk) => sk.id !== id) }));
+      showToast('Skill pribadi dihapus.');
+      return true;
+    } catch {
+      showToast('Gagal menghapus skill pribadi.');
+      return false;
+    }
   };
 
   const useSkill = (skill: SkillItem) => {
@@ -4436,7 +4490,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addLibraryItem,
         deleteLibraryItem,
         skills: [...(persisted.customSkills ?? []), ...SKILLS_CATALOG],
+        personalSkillsEnabled,
+        personalSkillsEligible,
+        refreshPersonalSkills,
+        setPersonalSkillsEnabled,
         addCustomSkill,
+        updateCustomSkill,
+        deleteCustomSkill,
         useSkill,
         toggleNawakClone,
         triggerNawakClonePipeline,

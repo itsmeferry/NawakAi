@@ -581,6 +581,9 @@ export interface SkillItem {
   subSkills?: SkillSubItem[];
   handle?: string;
   promptInstruction?: string;
+  /** P3 NawakSkill pribadi tersimpan server (opt-in). */
+  personal?: boolean;
+  enabled?: boolean;
 }
 
 export interface LibraryItem {
