@@ -5,6 +5,32 @@ export const MAX_EXTRACTED_CHARS_PER_FILE = 12_000;
 export const MAX_EXTRACTED_CHARS_TOTAL = 24_000;
 export const MAX_VISION_IMAGES = 4;
 export const MAX_VISION_IMAGE_BYTES = 4 * 1024 * 1024;
+export const MAX_ATTACHMENTS_PER_MESSAGE = 10;
+export const MAX_ATTACHMENT_TOTAL_BYTES = 25 * 1024 * 1024;
+
+export interface AttachmentBatchCandidate { name: string; size: number }
+export interface AttachmentBatchResult<T extends AttachmentBatchCandidate> {
+  accepted: T[]; rejected: { name: string; reason: string }[];
+}
+/** Pagar multi-file nyata: jumlah, total ukuran, duplikat nama+ukuran. */
+export function guardAttachmentBatch<T extends AttachmentBatchCandidate>(
+  existing: AttachmentBatchCandidate[], incoming: T[]
+): AttachmentBatchResult<T> {
+  const accepted: T[] = []; const rejected: {name:string;reason:string}[] = [];
+  const seen = new Set(existing.map(a=>`${a.name.toLowerCase()}::${a.size}`));
+  let total = existing.reduce((n,a)=>n+a.size,0);
+  for (const f of incoming) {
+    const key=`${f.name.toLowerCase()}::${f.size}`;
+    if (existing.length+accepted.length>=MAX_ATTACHMENTS_PER_MESSAGE) { rejected.push({name:f.name,reason:`melebihi batas ${MAX_ATTACHMENTS_PER_MESSAGE} berkas per pesan`}); continue; }
+    if (seen.has(key)) { rejected.push({name:f.name,reason:'berkas yang sama sudah dilampirkan'}); continue; }
+    if (total+f.size>MAX_ATTACHMENT_TOTAL_BYTES) { rejected.push({name:f.name,reason:'total lampiran melebihi 25 MB'}); continue; }
+    seen.add(key); total+=f.size; accepted.push(f);
+  }
+  return {accepted,rejected};
+}
+export function hasPendingExtraction(attachments: AttachmentItem[]): boolean {
+  return attachments.some(a=>a.extractionStatus==='pending');
+}
 const VISION_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
 export interface VisionImagePayload {
