@@ -66,6 +66,7 @@ export const StudioView: React.FC = () => {
     createStudioProject,
     updateProjectFile,
     addProjectFile,
+    replaceProjectFiles,
     updateProjectGoal,
     renameStudioProject,
     deleteStudioProject,
@@ -2036,6 +2037,7 @@ export const StudioView: React.FC = () => {
         onBack={() => setViewMode('list')}
         onUpdateFile={updateProjectFile}
         onAddFile={addProjectFile}
+        onReplaceFiles={replaceProjectFiles}
         onRenameProject={renameStudioProject}
         onDeleteProject={deleteStudioProject}
         onRunBuild={runStudioBuildCheck}

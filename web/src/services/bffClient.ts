@@ -246,6 +246,96 @@ export interface MemoryStatus {
   items: MemoryItem[];
 }
 
+// P1 Berkas Proyek: workspace persisten NawakStudio (C1-C3b).
+// Semua route wajib akun terdaftar; tamu ditolak server.
+export interface StudioWorkspaceFile {
+  path: string;
+  language: string;
+  content: string;
+}
+
+export interface StudioWorkspaceRecord {
+  id: string;
+  userId: string;
+  name: string;
+  template: string;
+  files: StudioWorkspaceFile[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudioWorkspaceSnapshot {
+  id: string;
+  workspaceId: string;
+  label: string;
+  files: StudioWorkspaceFile[];
+  createdAt: string;
+}
+
+export interface StudioFileDiff {
+  added: string[];
+  removed: string[];
+  changed: string[];
+}
+
+export interface CodingQuotaStatus {
+  used: number;
+  limit: number;
+  resetAt: string;
+}
+
+export interface StructuredPatchInput {
+  summary: string;
+  files: Array<{
+    path: string;
+    action: 'patch' | 'create' | 'delete';
+    find?: string;
+    replace?: string;
+    content?: string;
+    language?: string;
+  }>;
+  commands?: string[];
+  notes?: string;
+}
+
+export type StudioJobStatus =
+  | 'waiting_worker'
+  | 'queued'
+  | 'running'
+  | 'checking'
+  | 'building'
+  | 'previewing'
+  | 'repairing'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
+
+export interface StudioJobEvent {
+  seq: number;
+  ts: string;
+  status: StudioJobStatus;
+  step: string | null;
+  level: 'info' | 'warn' | 'error' | 'success';
+  message: string;
+}
+
+export interface StudioJobRecord {
+  id: string;
+  userId: string;
+  workspaceId: string;
+  status: StudioJobStatus;
+  steps: string[];
+  workerId: string | null;
+  errorCode: string | null;
+  previewUrl: string | null;
+  screenshotRef: string | null;
+  events: StudioJobEvent[];
+  createdAt: string;
+  updatedAt: string;
+  claimedAt: string | null;
+  completedAt: string | null;
+}
+
 /**
  * Sesi tamu TIDAK memenuhi syarat memori pribadi: identitas tamu bersifat
  * sementara (ephemeral), jadi memori yang terikat padanya bisa hilang atau
@@ -815,6 +905,181 @@ export const bffClient = {
 
   async getMe(): Promise<{ user: BffUser; quota: BffQuotaSummary }> {
     return bffRequest('/auth/me', {}, true);
+  },
+
+  // P1 Berkas Proyek (C1-C3b): workspace, snapshot, patch, job worker.
+  async listStudioWorkspaces(): Promise<{
+    workspaces: StudioWorkspaceRecord[];
+    storage: MemoryStorageMode;
+    quota: CodingQuotaStatus;
+  }> {
+    return bffRequest('/studio/workspaces', {}, true);
+  },
+
+  async importStudioWorkspace(payload: {
+    name: string;
+    files: StudioWorkspaceFile[];
+  }): Promise<{
+    workspace: StudioWorkspaceRecord;
+    snapshot: StudioWorkspaceSnapshot;
+    quota: CodingQuotaStatus;
+    storage: MemoryStorageMode;
+  }> {
+    return bffRequest(
+      '/studio/workspaces/import',
+      { method: 'POST', body: JSON.stringify(payload) },
+      true
+    );
+  },
+
+  async getStudioWorkspace(id: string): Promise<{
+    workspace: StudioWorkspaceRecord;
+    quota: CodingQuotaStatus;
+  }> {
+    return bffRequest(`/studio/workspaces/${encodeURIComponent(id)}`, {}, true);
+  },
+
+  async saveStudioWorkspaceRevision(
+    id: string,
+    payload: { files: StudioWorkspaceFile[]; label?: string }
+  ): Promise<{
+    workspace: StudioWorkspaceRecord;
+    snapshot: StudioWorkspaceSnapshot;
+    diff: StudioFileDiff;
+    storage: MemoryStorageMode;
+  }> {
+    return bffRequest(
+      `/studio/workspaces/${encodeURIComponent(id)}/files`,
+      { method: 'PUT', body: JSON.stringify(payload) },
+      true
+    );
+  },
+
+  async listStudioWorkspaceSnapshots(
+    id: string
+  ): Promise<{ snapshots: StudioWorkspaceSnapshot[] }> {
+    return bffRequest(`/studio/workspaces/${encodeURIComponent(id)}/snapshots`, {}, true);
+  },
+
+  async rollbackStudioWorkspace(
+    id: string,
+    snapshotId: string
+  ): Promise<{
+    workspace: StudioWorkspaceRecord;
+    snapshot: StudioWorkspaceSnapshot;
+    storage: MemoryStorageMode;
+  }> {
+    return bffRequest(
+      `/studio/workspaces/${encodeURIComponent(id)}/snapshots/${encodeURIComponent(snapshotId)}/rollback`,
+      { method: 'POST', body: JSON.stringify({}) },
+      true
+    );
+  },
+
+  async searchStudioWorkspace(
+    id: string,
+    query: string
+  ): Promise<{ query: string; hits: Array<{ path: string; line: number; text: string }> }> {
+    return bffRequest(
+      `/studio/workspaces/${encodeURIComponent(id)}/search?q=${encodeURIComponent(query)}`,
+      {},
+      true
+    );
+  },
+
+  async previewStudioPatch(
+    id: string,
+    patch: StructuredPatchInput
+  ): Promise<{
+    summary: string;
+    diff: StudioFileDiff;
+    commands: string[];
+    notes: string;
+    commandsExecuted: boolean;
+  }> {
+    return bffRequest(
+      `/studio/workspaces/${encodeURIComponent(id)}/patch/preview`,
+      { method: 'POST', body: JSON.stringify({ patch }) },
+      true
+    );
+  },
+
+  async applyStudioPatch(
+    id: string,
+    patch: StructuredPatchInput
+  ): Promise<{
+    workspace: StudioWorkspaceRecord;
+    snapshot: StudioWorkspaceSnapshot;
+    diff: StudioFileDiff;
+    storage: MemoryStorageMode;
+    commands: string[];
+    commandsExecuted: boolean;
+  }> {
+    return bffRequest(
+      `/studio/workspaces/${encodeURIComponent(id)}/patch`,
+      { method: 'POST', body: JSON.stringify({ patch }) },
+      true
+    );
+  },
+
+  async enqueueStudioJob(
+    workspaceId: string,
+    steps?: string[]
+  ): Promise<{
+    job: StudioJobRecord;
+    charged: boolean;
+    workerConfigured: boolean;
+    commands: Record<string, string>;
+  }> {
+    return bffRequest(
+      `/studio/workspaces/${encodeURIComponent(workspaceId)}/jobs`,
+      { method: 'POST', body: JSON.stringify({ steps }) },
+      true
+    );
+  },
+
+  async listStudioJobs(): Promise<{ jobs: StudioJobRecord[]; workerConfigured: boolean }> {
+    return bffRequest('/studio/jobs', {}, true);
+  },
+
+  async getStudioJob(jobId: string): Promise<{ job: StudioJobRecord }> {
+    return bffRequest(`/studio/jobs/${encodeURIComponent(jobId)}`, {}, true);
+  },
+
+  async cancelStudioJob(jobId: string): Promise<{ job: StudioJobRecord }> {
+    return bffRequest(
+      `/studio/jobs/${encodeURIComponent(jobId)}/cancel`,
+      { method: 'POST', body: JSON.stringify({}) },
+      true
+    );
+  },
+
+  async repairStudioJob(
+    jobId: string,
+    patch?: StructuredPatchInput
+  ): Promise<{
+    iteration: number;
+    maxIterations: number;
+    failureSummary: string;
+    recheckJob: StudioJobRecord;
+    charged: boolean;
+  }> {
+    return bffRequest(
+      `/studio/jobs/${encodeURIComponent(jobId)}/repair`,
+      { method: 'POST', body: JSON.stringify({ patch }) },
+      true
+    );
+  },
+
+  async getStudioRepairState(jobId: string): Promise<{
+    repair: {
+      jobId: string;
+      iteration: number;
+      history: Array<{ iteration: number; errorCode: string | null; summary: string; at: string }>;
+    } | null;
+    maxIterations: number;
+  }> {
+    return bffRequest(`/studio/jobs/${encodeURIComponent(jobId)}/repair`, {}, true);
   },
 
   // Memori pribadi opt-in (semua endpoint wajib auth akun terdaftar)

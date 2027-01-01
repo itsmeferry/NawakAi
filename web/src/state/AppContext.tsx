@@ -614,6 +614,10 @@ interface AppContextValue {
   }) => string;
   updateProjectFile: (projectId: string, filePath: string, content: string) => void;
   addProjectFile: (projectId: string, filePath: string, language: string, content: string) => void;
+  replaceProjectFiles: (
+    projectId: string,
+    files: Array<{ path: string; language: string; content: string }>
+  ) => void;
   updateProjectGoal: (projectId: string, goal: string) => void;
   renameStudioProject: (projectId: string, name: string) => void;
   togglePinStudioProject: (projectId: string) => void;
@@ -3509,6 +3513,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  // P1 Berkas Proyek: ganti seluruh berkas proyek dari hasil server
+  // (rollback versi / patch terapkan), termasuk berkas tambah/hapus.
+  const replaceProjectFiles = (
+    projectId: string,
+    files: Array<{ path: string; language: string; content: string }>
+  ) => {
+    setPersisted((prev) => {
+      const nextProjects = prev.projects.map((p) =>
+        p.id === projectId
+          ? { ...p, updatedAt: 'Baru saja', files: files.map((f) => ({ ...f })) }
+          : p
+      );
+      const updatedProj = nextProjects.find((p) => p.id === projectId);
+      const nextLibrary = updatedProj
+        ? upsertLibraryItems(prev.library, [
+            {
+              id: `lib-proj-${projectId}`,
+              title: updatedProj.name,
+              kind: 'code',
+              sourceSurface: 'Studio',
+              sizeLabel: `${updatedProj.files.length} file`,
+              content: updatedProj.files.map((f) => `// ${f.path}\n${f.content}`).join('\n\n'),
+              projectId,
+            },
+          ])
+        : prev.library;
+      return { ...prev, projects: nextProjects, library: nextLibrary };
+    });
+  };
+
   const updateProjectGoal = (projectId: string, goal: string) => {
     setPersisted((prev) => ({
       ...prev,
@@ -4369,6 +4403,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createStudioProject,
         updateProjectFile,
         addProjectFile,
+        replaceProjectFiles,
         updateProjectGoal,
         renameStudioProject,
         togglePinStudioProject,
