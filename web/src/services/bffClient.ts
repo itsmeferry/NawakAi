@@ -35,6 +35,15 @@ export interface PersonalSkillRecord {
   category: string; instruction: string; enabled: boolean;
   createdAt: string; updatedAt: string;
 }
+export interface ScheduledTaskRecord {
+  id: string; title: string; prompt: string;
+  recurrence: 'once' | 'daily' | 'weekly'; timezone: string;
+  nextRunAt: string | null; enabled: boolean;
+  lastRunAt: string | null;
+  lastStatus: 'never' | 'running' | 'completed' | 'failed';
+  lastResult: string; runCount: number;
+  createdAt: string; updatedAt: string;
+}
 export interface DeepResearchStep {
   id: string;
   title: string;
@@ -1117,6 +1126,26 @@ export const bffClient = {
   },
   async deletePersonalSkill(id: string): Promise<{ ok: boolean; storage: string }> {
     return bffRequest(`/skills/personal/${encodeURIComponent(id)}`, { method: 'DELETE' }, true);
+  },
+
+  // P4 Tugas Terjadwal (pengguna terdaftar; tamu ditolak server)
+  async listScheduledTasks(): Promise<{ tasks: ScheduledTaskRecord[]; storage: string; serverTime: string }> {
+    return bffRequest('/scheduled-tasks', {}, true);
+  },
+  async createScheduledTask(payload: Record<string, unknown>): Promise<{ task: ScheduledTaskRecord; storage: string }> {
+    return bffRequest('/scheduled-tasks', { method: 'POST', body: JSON.stringify(payload) }, true);
+  },
+  async updateScheduledTask(id: string, payload: Record<string, unknown>): Promise<{ task: ScheduledTaskRecord; storage: string }> {
+    return bffRequest(`/scheduled-tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }, true);
+  },
+  async deleteScheduledTask(id: string): Promise<{ ok: boolean; storage: string }> {
+    return bffRequest(`/scheduled-tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }, true);
+  },
+  async claimScheduledTask(id: string, force = false): Promise<{ task: ScheduledTaskRecord; storage: string }> {
+    return bffRequest(`/scheduled-tasks/${encodeURIComponent(id)}/claim`, { method: 'POST', body: JSON.stringify({ force }) }, true);
+  },
+  async completeScheduledTask(id: string, status: 'completed' | 'failed', result: string): Promise<{ task: ScheduledTaskRecord; storage: string }> {
+    return bffRequest(`/scheduled-tasks/${encodeURIComponent(id)}/result`, { method: 'POST', body: JSON.stringify({ status, result }) }, true);
   },
 
   // Memori pribadi opt-in (semua endpoint wajib auth akun terdaftar)

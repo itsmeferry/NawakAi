@@ -1426,11 +1426,10 @@ export const SettingsView: React.FC = () => {
         {
           id: 'voice_schedule',
           label: isEn ? 'NawakVoice & Schedule Reminders' : 'Pengingat NawakVoice & Jadwal',
-          sub: isEn ? 'Not available yet — no schedule feature yet' : 'Belum tersedia — fitur jadwal belum ada',
+          sub: isEn ? 'Scheduled tasks run from the Tasks menu' : 'Tugas terjadwal berjalan dari menu Tugas',
           icon: <Mic className="w-4 h-4" />,
-          checked: false,
-          disabled: true,
-          onToggle: () => undefined,
+          checked: settings.taskAlertsEnabled,
+          onToggle: () => handleToggleNotif('taskAlertsEnabled', settings.taskAlertsEnabled),
         },
       ];
 
