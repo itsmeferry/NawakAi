@@ -86,3 +86,31 @@ tidak mengubah jawaban apa pun.
   diisi tinjauan manusia pada M4 (lingkaran belajar harian), jadi
   sampai M4 pelajaran hasil M1/M2 tetap pending dan belum mengubah
   jawaban. Fondasi ubah status ada di server tanpa rute publik.
+
+## M4 — Lingkaran belajar harian dan golden tasks
+
+- Kegagalan backtest (golden/live) dan koreksi pengguna menjadi
+  draf pelajaran konteks, letak salah, seharusnya bagaimana lewat
+  `lessonDraftFromCandidate` (`server/memoryLessonReview.ts`).
+  Laporan backtest harian memuat bagian "Draf Pelajaran Kesalahan
+  (M4)": jumlah draf pending, konteks, dan seharusnya bagaimana.
+  Draf pending tidak mengubah jawaban, prompt, atau routing apa pun.
+- Ringkasan lingkaran belajar harian (`summarizeDailyLearning`,
+  endpoint terautentikasi `GET /memory/lessons/review-summary`)
+  hanya mengusulkan perbaikan bila ada pola jelas dan berulang
+  (kategori sama pada minimal 2 catatan, atau satu catatan terjadi
+  minimal 2 kali). Hari bersih berarti tidak ada usulan; sistem
+  tidak mengarang perbaikan dan model tidak dilatih otomatis.
+- Pengaktifan pelajaran hanya tinjauan manusia pemilik data lewat
+  `POST /memory/lessons/:id/review` dengan konfirmasi eksplisit
+  `ACC`; tanpa itu status tidak berubah. Pelajaran pending tetap
+  tidak masuk konteks jawaban (M3), yang active dan relevan baru
+  dipakai agar kesalahan yang sama tidak diulang.
+- Pelajaran active boleh diusulkan menjadi kasus golden
+  (`goldenProposalFromLesson`, termasuk golden tasks coding/video
+  berkategori skill/voice/routing), tetapi masuk dataset golden
+  hanya lewat PR yang di-ACC Ferry, tidak pernah otomatis.
+- Pagar tetap: opt-in untuk simpan/daftar/ringkasan, tamu tidak
+  disimpan dan tidak bisa meninjau, hub tidak menerima memori
+  pribadi, teks diredaksi. Tanpa migrasi baru; persistensi tetap
+  menunggu migrasi 015 dan 016 dijalankan Ferry di Supabase.

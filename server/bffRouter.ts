@@ -120,6 +120,7 @@ import {
 } from './memoryStore.ts';
 import { deleteCorrection, listCorrections, submitCorrection } from './correctionStore.ts';
 import { deleteLesson, listLessons, submitLesson } from './memoryLessons.ts';
+import { reviewLesson, summarizeDailyLearning } from './memoryLessonReview.ts';
 import { buildContextualStudioSteps, runMultiAgentOrchestrator, sanitizeActiveAgents, sanitizeActiveProjectContext, sanitizeConversationHistory, type ExecutionMode } from './orchestrator.ts';
 import {
   listNotificationHistory,
@@ -2141,6 +2142,38 @@ export function createBffRouter(): express.Router {
       res.json({ ok: true, ...(await deleteLesson(req.auth!.sub, req.params.id)) });
     } catch {
       res.status(500).json({ error: 'LESSON_ERROR', message: 'Gagal menghapus pelajaran.' });
+    }
+  });
+
+  // M4: tinjauan manusia pelajaran kesalahan. Pengaktifan/penolakan
+  // hanya dengan konfirmasi eksplisit 'ACC' pemilik data; pending
+  // tidak pernah mengubah jawaban. Ringkasan harian hanya mengusulkan
+  // perbaikan untuk pola berulang dan usulan golden dari pelajaran
+  // active; keduanya menunggu ACC Ferry, tidak otomatis.
+  router.post('/memory/lessons/:id/review', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const out = await reviewLesson({
+        userId: req.auth!.sub,
+        id: req.params.id,
+        decision: typeof req.body?.decision === 'string' ? req.body.decision : '',
+        confirm: typeof req.body?.confirm === 'string' ? req.body.confirm : undefined,
+      });
+      if (!out.ok) {
+        res.status(400).json({ error: 'LESSON_REVIEW_REJECTED', reason: out.error, storage: out.storage });
+        return;
+      }
+      res.json({ ok: true, storage: out.storage });
+    } catch {
+      res.status(500).json({ error: 'LESSON_ERROR', message: 'Gagal meninjau pelajaran.' });
+    }
+  });
+
+  router.get('/memory/lessons/review-summary', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const { items, storage } = await listLessons(req.auth!.sub);
+      res.json({ summary: summarizeDailyLearning(items), storage });
+    } catch {
+      res.status(500).json({ error: 'LESSON_ERROR', message: 'Gagal membaca ringkasan pelajaran.' });
     }
   });
 
