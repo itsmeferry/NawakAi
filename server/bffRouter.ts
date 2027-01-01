@@ -114,6 +114,11 @@ import {
   readWorkspaceFile,
   searchWorkspaceText,
 } from './studioPatch.ts';
+import {
+  cancelStudioJob, claimStudioJob, completeStudioJob, enqueueStudioJob,
+  getStudioJob, listStudioJobs, reportStudioJobEvent, subscribeStudioJob,
+  verifyWorkerToken, workerConfigured, WORKER_STEP_COMMANDS,
+} from './studioWorker.ts';
 import { runAutomatedEvalSuite } from './evalSuite.ts';
 import { runGoldenBacktest } from './backtestGolden.ts';
 import {
@@ -1654,6 +1659,54 @@ export function createBffRouter(): express.Router {
     const out = await applyWorkspacePatch(req.auth!.sub, req.params.id, req.body?.patch ?? req.body);
     if (!out.ok) { res.status(out.status).json({ error: out.error, issues: out.issues }); return; }
     res.json(out.value);
+  });
+  // C3a: antrean job worker terisolasi + event stream. Eksekusi tidak
+  // di Render; worker belum terpasang = waiting_worker, tanpa charge.
+  router.post('/studio/workspaces/:id/jobs', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await enqueueStudioJob(req.auth!.sub, req.params.id, req.body?.steps);
+    if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
+    res.status(201).json({ ...out.value, workerConfigured: workerConfigured(), commands: WORKER_STEP_COMMANDS });
+  });
+  router.get('/studio/jobs', requireNonGuestAuth, (req: AuthedRequest, res) => {
+    res.json({ jobs: listStudioJobs(req.auth!.sub), workerConfigured: workerConfigured() });
+  });
+  router.get('/studio/jobs/:jobId', requireNonGuestAuth, (req: AuthedRequest, res) => {
+    const job = getStudioJob(req.auth!.sub, req.params.jobId);
+    if (!job) { res.status(404).json({ error: 'JOB_NOT_FOUND' }); return; }
+    res.json({ job });
+  });
+  router.get('/studio/jobs/:jobId/events', requireNonGuestAuth, (req: AuthedRequest, res) => {
+    const job = getStudioJob(req.auth!.sub, req.params.jobId);
+    if (!job) { res.status(404).json({ error: 'JOB_NOT_FOUND' }); return; }
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    for (const ev of job.events) res.write(`data: ${JSON.stringify(ev)}\n\n`);
+    const off = subscribeStudioJob(job.id, (ev) => res.write(`data: ${JSON.stringify(ev)}\n\n`));
+    req.on('close', off);
+  });
+  router.post('/studio/jobs/:jobId/cancel', requireNonGuestAuth, (req: AuthedRequest, res) => {
+    const job = cancelStudioJob(req.auth!.sub, req.params.jobId);
+    if (!job) { res.status(404).json({ error: 'JOB_NOT_FOUND' }); return; }
+    res.json({ job });
+  });
+  // Route worker: token bersama wajib; tanpa token terpasang, 503 jujur.
+  const requireWorker = (req: AuthedRequest, res: any, next: any) => {
+    if (!workerConfigured()) { res.status(503).json({ error: 'WORKER_NOT_CONFIGURED' }); return; }
+    if (!verifyWorkerToken(req.headers['x-studio-worker-token'])) { res.status(401).json({ error: 'WORKER_UNAUTHORIZED' }); return; }
+    next();
+  };
+  router.post('/studio/worker/claim', requireWorker, (req: AuthedRequest, res) => {
+    const job = claimStudioJob(String(req.body?.workerId ?? 'worker'));
+    res.json({ job, commands: WORKER_STEP_COMMANDS });
+  });
+  router.post('/studio/worker/jobs/:jobId/events', requireWorker, (req: AuthedRequest, res) => {
+    const job = reportStudioJobEvent(req.params.jobId, req.body ?? {});
+    if (!job) { res.status(404).json({ error: 'JOB_NOT_FOUND' }); return; }
+    res.json({ job });
+  });
+  router.post('/studio/worker/jobs/:jobId/complete', requireWorker, (req: AuthedRequest, res) => {
+    const job = completeStudioJob(req.params.jobId, req.body?.ok === true, req.body?.errorCode);
+    if (!job) { res.status(404).json({ error: 'JOB_NOT_FOUND' }); return; }
+    res.json({ job });
   });
   router.delete('/studio/workspaces/:id', requireNonGuestAuth, async (req: AuthedRequest, res) => {
     const deleted = await deleteWorkspace(req.auth!.sub, req.params.id);
