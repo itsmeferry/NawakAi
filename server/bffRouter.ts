@@ -97,6 +97,16 @@ import {
   subscribeBuildLogs,
   type StudioBuildTarget,
 } from './studioSandbox.ts';
+import {
+  codingQuotaStatus,
+  createWorkspace,
+  deleteWorkspace,
+  getWorkspace,
+  listWorkspaceSnapshots,
+  listWorkspaces,
+  rollbackWorkspace,
+  saveWorkspaceRevision,
+} from './studioWorkspace.ts';
 import { runAutomatedEvalSuite } from './evalSuite.ts';
 import { runGoldenBacktest } from './backtestGolden.ts';
 import {
@@ -1559,6 +1569,61 @@ export function createBffRouter(): express.Router {
         { forceTier: true, endpoint: '/research/search' }
       ),
     });
+  });
+
+
+  // -------------------------------------------------------------------------
+  // C1 blueprint coding: workspace proyek persisten (tanpa eksekusi).
+  // Pengguna terdaftar saja; tamu ditolak requireNonGuestAuth. Sandbox
+  // nyata tahap C3 di worker terisolasi, bukan di Render BFF ini.
+  // -------------------------------------------------------------------------
+  router.get('/studio/workspaces', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await listWorkspaces(req.auth!.sub);
+    res.json({ workspaces: out.items, storage: out.storage, quota: codingQuotaStatus(req.auth!.sub) });
+  });
+  router.post('/studio/workspaces', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await createWorkspace({
+      userId: req.auth!.sub, name: req.body?.name, template: req.body?.template,
+      files: req.body?.files,
+    });
+    if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
+    res.status(201).json({ ...out.value, storage: out.storage });
+  });
+  router.post('/studio/workspaces/import', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await createWorkspace({
+      userId: req.auth!.sub, name: req.body?.name, files: req.body?.files, imported: true,
+    });
+    if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
+    res.status(201).json({ ...out.value, storage: out.storage });
+  });
+  router.get('/studio/workspaces/:id', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const workspace = await getWorkspace(req.auth!.sub, req.params.id);
+    if (!workspace) { res.status(404).json({ error: 'WORKSPACE_NOT_FOUND' }); return; }
+    res.json({ workspace, quota: codingQuotaStatus(req.auth!.sub) });
+  });
+  router.put('/studio/workspaces/:id/files', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await saveWorkspaceRevision({
+      userId: req.auth!.sub, id: req.params.id, files: req.body?.files, label: req.body?.label,
+    });
+    if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
+    res.json({ ...out.value, storage: out.storage });
+  });
+  router.get('/studio/workspaces/:id/snapshots', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const snapshots = await listWorkspaceSnapshots(req.auth!.sub, req.params.id);
+    if (!snapshots) { res.status(404).json({ error: 'WORKSPACE_NOT_FOUND' }); return; }
+    res.json({ snapshots });
+  });
+  router.post('/studio/workspaces/:id/snapshots/:snapshotId/rollback', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await rollbackWorkspace({
+      userId: req.auth!.sub, id: req.params.id, snapshotId: req.params.snapshotId,
+    });
+    if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
+    res.json({ ...out.value, storage: out.storage });
+  });
+  router.delete('/studio/workspaces/:id', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const deleted = await deleteWorkspace(req.auth!.sub, req.params.id);
+    if (!deleted) { res.status(404).json({ error: 'WORKSPACE_NOT_FOUND' }); return; }
+    res.json({ deleted: true });
   });
 
   // -------------------------------------------------------------------------
