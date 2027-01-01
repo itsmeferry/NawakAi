@@ -30,6 +30,11 @@ export interface BffCitation {
   verified: boolean;
 }
 
+export interface PersonalSkillRecord {
+  id: string; handle: string; name: string; description: string;
+  category: string; instruction: string; enabled: boolean;
+  createdAt: string; updatedAt: string;
+}
 export interface DeepResearchStep {
   id: string;
   title: string;
@@ -1095,6 +1100,23 @@ export const bffClient = {
     maxIterations: number;
   }> {
     return bffRequest(`/studio/jobs/${encodeURIComponent(jobId)}/repair`, {}, true);
+  },
+
+  // P3 NawakSkill pribadi (pengguna terdaftar + opt-in; tamu ditolak server)
+  async listPersonalSkills(): Promise<{ enabled: boolean; skills: PersonalSkillRecord[]; storage: string }> {
+    return bffRequest('/skills/personal', {}, true);
+  },
+  async setPersonalSkillConsent(enabled: boolean): Promise<{ enabled: boolean; storage: string }> {
+    return bffRequest('/skills/personal/consent', { method: 'PATCH', body: JSON.stringify({ enabled }) }, true);
+  },
+  async createPersonalSkill(payload: Record<string, unknown>): Promise<{ skill: PersonalSkillRecord; storage: string }> {
+    return bffRequest('/skills/personal', { method: 'POST', body: JSON.stringify(payload) }, true);
+  },
+  async updatePersonalSkill(id: string, payload: Record<string, unknown>): Promise<{ skill: PersonalSkillRecord; storage: string }> {
+    return bffRequest(`/skills/personal/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }, true);
+  },
+  async deletePersonalSkill(id: string): Promise<{ ok: boolean; storage: string }> {
+    return bffRequest(`/skills/personal/${encodeURIComponent(id)}`, { method: 'DELETE' }, true);
   },
 
   // Memori pribadi opt-in (semua endpoint wajib auth akun terdaftar)

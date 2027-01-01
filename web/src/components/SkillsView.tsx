@@ -20,6 +20,9 @@ import {
   Smartphone,
   Volume2,
   Wand2,
+  Pencil,
+  Plus,
+  Trash2,
   X,
   Zap,
   Shapes,
@@ -98,7 +101,13 @@ function renderSkillIcon(name: string) {
 export const SkillsView: React.FC = () => {
   const {
     skills,
+    personalSkillsEnabled,
+    personalSkillsEligible,
+    refreshPersonalSkills,
+    setPersonalSkillsEnabled,
     addCustomSkill,
+    updateCustomSkill,
+    deleteCustomSkill,
     useSkill,
     settings,
     toggleNawakClone,
@@ -120,8 +129,12 @@ export const SkillsView: React.FC = () => {
   const [skillCategory, setSkillCategory] = useState<SkillCategory>('Productivity');
   const [skillDescription, setSkillDescription] = useState('');
   const [skillInstruction, setSkillInstruction] = useState('');
+  const [editingSkill, setEditingSkill] = useState<SkillItem | null>(null);
+  const [savingSkill, setSavingSkill] = useState(false);
 
+  useEffect(() => { void refreshPersonalSkills(); }, [refreshPersonalSkills]);
   const resetAddSkillForm = () => {
+    setEditingSkill(null);
     setSkillName('');
     setSkillHandle('');
     setHandleEditedManually(false);
@@ -235,7 +248,7 @@ export const SkillsView: React.FC = () => {
                       <div>
                         <div style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
                           {CATEGORY_LABELS[selectedSkill.category] ?? selectedSkill.category} ·{' '}
-                          {selectedSkill.availability === 'Built-in' ? 'Bawaan' : selectedSkill.availability}
+                          {selectedSkill.personal ? `Pribadi · @${selectedSkill.handle}` : selectedSkill.availability === 'Built-in' ? 'Bawaan' : selectedSkill.availability}
                         </div>
                         <h2 className="font-display font-bold text-lg">{selectedSkill.name}</h2>
                       </div>
@@ -319,6 +332,43 @@ export const SkillsView: React.FC = () => {
                     </div>
                   </div>
 
+                  {selectedSkill.personal && (
+                    <div className="flex flex-wrap gap-2.5 shrink-0">
+                      <button type="button" className="min-h-[44px] px-4 rounded-xl border text-sm font-medium inline-flex items-center gap-2"
+                        style={{ borderColor: 'var(--md-outline-variant)' }}
+                        onClick={() => {
+                          setEditingSkill(selectedSkill);
+                          setSkillName(selectedSkill.name);
+                          setSkillHandle(selectedSkill.handle ?? '');
+                          setHandleEditedManually(true);
+                          setSkillCategory(selectedSkill.category);
+                          setSkillDescription(selectedSkill.shortDescription);
+                          setSkillInstruction(selectedSkill.promptInstruction ?? selectedSkill.fullDescription);
+                          setSelectedSkill(null);
+                          setAddSkillModalOpen(true);
+                        }}>
+                        <Pencil className="w-4 h-4" /> Edit
+                      </button>
+                      <button type="button" className="min-h-[44px] px-4 rounded-xl border text-sm font-medium"
+                        style={{ borderColor: 'var(--md-outline-variant)' }}
+                        onClick={async () => {
+                          const ok = await updateCustomSkill(selectedSkill.id, {
+                            name: selectedSkill.name, handle: selectedSkill.handle ?? '',
+                            category: selectedSkill.category, shortDescription: selectedSkill.shortDescription,
+                            promptInstruction: selectedSkill.promptInstruction ?? selectedSkill.fullDescription,
+                            enabled: selectedSkill.enabled === false,
+                          });
+                          if (ok) setSelectedSkill(null);
+                        }}>
+                        {selectedSkill.enabled === false ? 'Aktifkan skill' : 'Nonaktifkan skill'}
+                      </button>
+                      <button type="button" className="min-h-[44px] px-4 rounded-xl border text-sm font-medium inline-flex items-center gap-2"
+                        style={{ borderColor: 'var(--md-outline-variant)', color: 'var(--md-error)' }}
+                        onClick={async () => { if (await deleteCustomSkill(selectedSkill.id)) setSelectedSkill(null); }}>
+                        <Trash2 className="w-4 h-4" /> Hapus
+                      </button>
+                    </div>
+                  )}
                   <div className="flex justify-end gap-2.5 pt-1 shrink-0">
                     <button
                       type="button"
@@ -384,16 +434,19 @@ export const SkillsView: React.FC = () => {
                   transition={
                     reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
                   }
-                  onSubmit={(e) => {
+                  onSubmit={async (e) => {
                     e.preventDefault();
-                    if (!skillName.trim()) return;
-                    addCustomSkill({
-                      name: skillName,
-                      handle: skillHandle,
-                      category: skillCategory,
-                      shortDescription: skillDescription,
-                      promptInstruction: skillInstruction,
-                    });
+                    if (!skillName.trim() || savingSkill) return;
+                    setSavingSkill(true);
+                    const payload = {
+                      name: skillName, handle: skillHandle, category: skillCategory,
+                      shortDescription: skillDescription, promptInstruction: skillInstruction,
+                    };
+                    const ok = editingSkill
+                      ? await updateCustomSkill(editingSkill.id, { ...payload, enabled: editingSkill.enabled })
+                      : Boolean(await addCustomSkill(payload));
+                    setSavingSkill(false);
+                    if (!ok) return;
                     setAddSkillModalOpen(false);
                     resetAddSkillForm();
                   }}
@@ -405,7 +458,7 @@ export const SkillsView: React.FC = () => {
                   className="w-full sm:max-w-lg max-h-[90dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] border p-5 sm:p-6 space-y-4 shadow-2xl"
                 >
                   <div className="flex items-center justify-between gap-3 shrink-0">
-                    <h2 className="font-display font-bold text-lg">Tambah Skill Baru</h2>
+                    <h2 className="font-display font-bold text-lg">{editingSkill ? 'Edit Skill Pribadi' : 'Tambah Skill Pribadi'}</h2>
                     <button
                       type="button"
                       onClick={() => setAddSkillModalOpen(false)}
@@ -569,7 +622,7 @@ export const SkillsView: React.FC = () => {
                       }}
                       className="min-h-[44px] px-5 rounded-xl text-sm font-semibold disabled:opacity-50 m3-transition m3-pressable hover:opacity-95"
                     >
-                      Simpan Skill
+                      {savingSkill ? 'Menyimpan…' : editingSkill ? 'Simpan Perubahan' : 'Simpan Skill'}
                     </button>
                   </div>
                 </motion.form>
@@ -590,6 +643,36 @@ export const SkillsView: React.FC = () => {
           {t.navSkills}
         </h1>
       </div>
+
+      <section aria-label="NawakSkill pribadi" style={{ backgroundColor: 'var(--md-surface-container-low)', borderColor: 'var(--md-outline-variant)' }} className="rounded-3xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+        <div className="min-w-0">
+          <h2 className="font-display font-bold text-base">NawakSkill Pribadi</h2>
+          <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs leading-relaxed mt-1">
+            {!personalSkillsEligible
+              ? 'Hanya untuk akun terdaftar. Tamu tidak bisa membuat atau memakai skill pribadi.'
+              : personalSkillsEnabled
+                ? 'Aktif. Panggil skillmu di Ngobrol dengan @handle. Jangan isi password, PIN, OTP, NIK, atau token.'
+                : 'Nonaktif (opt-in). Aktifkan untuk membuat skill sendiri dan memanggilnya dengan @handle di Ngobrol.'}
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5 shrink-0">
+          {personalSkillsEnabled && (
+            <button type="button" onClick={() => { resetAddSkillForm(); setAddSkillModalOpen(true); }}
+              style={{ backgroundColor: 'var(--md-primary)', color: 'var(--md-on-primary)' }}
+              className="min-h-[44px] px-4 rounded-xl text-sm font-semibold inline-flex items-center gap-2 m3-pressable">
+              <Plus className="w-4 h-4" /> Tambah
+            </button>
+          )}
+          <button type="button" role="switch" aria-checked={Boolean(personalSkillsEnabled)}
+            aria-label="Aktifkan NawakSkill pribadi" disabled={!personalSkillsEligible || personalSkillsEnabled === null}
+            onClick={() => void setPersonalSkillsEnabled(!personalSkillsEnabled)}
+            style={{ backgroundColor: personalSkillsEnabled ? 'var(--md-primary)' : 'var(--md-surface-container-highest)' }}
+            className="w-12 h-7 rounded-full p-1 m3-transition shrink-0 disabled:opacity-50">
+            <div style={{ backgroundColor: personalSkillsEnabled ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)' }}
+              className={`w-5 h-5 rounded-full m3-transition ${personalSkillsEnabled ? 'translate-x-5' : 'translate-x-0'}`} />
+          </button>
+        </div>
+      </section>
 
       {/* Search & Category Filter */}
       <div className="space-y-3">
@@ -887,7 +970,7 @@ export const SkillsView: React.FC = () => {
                     }}
                     className="text-xs font-semibold"
                   >
-                    {sk.availability === 'Built-in' ? 'Bawaan' : sk.availability}
+                    {sk.personal ? (sk.enabled === false ? 'Pribadi · Nonaktif' : `Pribadi · @${sk.handle}`) : sk.availability === 'Built-in' ? 'Bawaan' : sk.availability}
                   </span>
                 </div>
                 <div>

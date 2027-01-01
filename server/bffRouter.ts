@@ -48,6 +48,11 @@ import {
 import { cleanMediaPrompt, generateOrEditImage, ImageGenerationError } from './imagePipeline.ts';
 import { listToolsWithPermission } from './toolRegistry.ts';
 import { listSkillsWithPermission } from './skillRegistry.ts';
+import {
+  createPersonalSkill, deletePersonalSkill, listPersonalSkills,
+  personalSkillInstructionBlock, resolvePersonalSkillMention,
+  setPersonalSkillConsent, updatePersonalSkill,
+} from './personalSkills.ts';
 import { buildReadiness, detectColdStart, getRunTelemetryAggregate, recordRunSummary } from './runTelemetry.ts';
 import { getQuotaLedgerDiagnostics } from './quotaLedger.ts';
 import { getColdStartState, warmupBff, withGatewayRetry } from './coldStart.ts';
@@ -440,6 +445,31 @@ export function createBffRouter(): express.Router {
     });
   });
 
+  // P3 NawakSkill pribadi: pengguna terdaftar + opt-in, tamu ditolak.
+  router.get('/skills/personal', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await listPersonalSkills(req.auth!.sub);
+    res.json({ enabled: out.enabled, skills: out.items, storage: out.storage });
+  });
+  router.patch('/skills/personal/consent', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    if (typeof req.body?.enabled !== 'boolean') { res.status(400).json({ error: 'INVALID_CONSENT' }); return; }
+    res.json(await setPersonalSkillConsent(req.auth!.sub, req.body.enabled));
+  });
+  router.post('/skills/personal', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await createPersonalSkill(req.auth!.sub, req.body ?? {});
+    if (!out.ok) { res.status(out.status).json({ error: out.error, message: out.message, storage: out.storage }); return; }
+    res.status(201).json({ skill: out.value, storage: out.storage });
+  });
+  router.patch('/skills/personal/:id', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await updatePersonalSkill(req.auth!.sub, req.params.id, req.body ?? {});
+    if (!out.ok) { res.status(out.status).json({ error: out.error, message: out.message, storage: out.storage }); return; }
+    res.json({ skill: out.value, storage: out.storage });
+  });
+  router.delete('/skills/personal/:id', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await deletePersonalSkill(req.auth!.sub, req.params.id);
+    if (!out.deleted) { res.status(404).json({ error: 'SKILL_NOT_FOUND', storage: out.storage }); return; }
+    res.json({ ok: true, storage: out.storage });
+  });
+
   // -------------------------------------------------------------------------
   // Task #2: Authentication & Session Management
   // -------------------------------------------------------------------------
@@ -775,6 +805,8 @@ export function createBffRouter(): express.Router {
       surface: req.body?.surface === 'STUDIO' ? 'studio' : 'ngobrol',
     });
     const vision = visionFromBody(req.body);
+    const personalSkill = req.auth && !req.auth.isGuest
+      ? await resolvePersonalSkillMention(req.auth.sub, prompt) : null;
     const effectivePrompt = isReformatTask
       ? `${prompt}\n\n[MODE: REFORMAT VERBATIM — 1 BLOK MARKDOWN]\nPertahankan 100% isi, urutan, fakta, caption, hashtag, dan label asli jawaban asisten terakhir secara verbatim. Gabungkan seluruh hasil ke dalam SATU blok kode \`\`\`markdown ... \`\`\` utuh.`
       : `${prompt}${memory.block}${vision.skippedNote}`;
@@ -783,7 +815,7 @@ export function createBffRouter(): express.Router {
       userId: req.auth?.sub,
       prompt: effectivePrompt,
       images: vision.images,
-      systemInstruction: enriched.systemInstruction || undefined,
+      systemInstruction: [enriched.systemInstruction, personalSkill ? personalSkillInstructionBlock(personalSkill) : ''].filter(Boolean).join('\n\n') || undefined,
       history,
       comboTier: isReformatTask
         ? 'combo-structured'
@@ -818,6 +850,7 @@ export function createBffRouter(): express.Router {
       qaStatus: qa.qaStatus,
       qaNotes: qa.qaNotes,
       appliedTemplateSlug: enriched.appliedTemplateSlug,
+      appliedPersonalSkill: personalSkill ? { id: personalSkill.id, handle: personalSkill.handle, name: personalSkill.name } : null,
       usedMemoryCount: memory.count,
       route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'fast_agent', branch: 'chat' }),
     });
@@ -1992,10 +2025,12 @@ export function createBffRouter(): express.Router {
     const activeProjectContext = sanitizeActiveProjectContext(req.body?.activeProjectContext);
     const dispatch = parseOrchestratorDispatch(req.body);
     const vision = visionFromBody(req.body);
+    const personalSkill = req.auth && !req.auth.isGuest
+      ? await resolvePersonalSkillMention(req.auth.sub, prompt) : null;
     const result = await runMultiAgentOrchestrator({
       images: vision.images,
       userId: req.auth?.sub || 'anon-preview',
-      prompt: `${prompt}${vision.skippedNote}`,
+      prompt: `${personalSkill ? `${personalSkillInstructionBlock(personalSkill)}\n\n[PERMINTAAN PENGGUNA]\n` : ''}${prompt}${vision.skippedNote}`,
       requestedMode,
       executionMode,
       reasoningIntent:
@@ -2009,6 +2044,7 @@ export function createBffRouter(): express.Router {
     });
     res.json({
       ...result,
+      appliedPersonalSkill: personalSkill ? { id: personalSkill.id, handle: personalSkill.handle, name: personalSkill.name } : null,
       steps: buildContextualStudioSteps(prompt, result.executionMode),
       // Tier route = executionMode AKTUAL hasil orchestrator (server bisa
       // menaikkan dari permintaan klien; clone = Tier 3), bukan klaim klien.
