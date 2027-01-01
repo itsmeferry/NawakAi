@@ -171,6 +171,11 @@ import {
   verifyShareRevokeToken,
 } from './shareService.ts';
 import { runLiveWebResearch } from './webSearch.ts';
+import {
+  buildDeepResearchPlan,
+  runDeepResearch,
+  sanitizeDeepResearchSteps,
+} from './deepResearch.ts';
 
 const SAFE_ORIGIN_RE = /^https?:\/\/[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
 const SAFE_HOST_RE = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
@@ -1587,6 +1592,41 @@ export function createBffRouter(): express.Router {
     });
   });
 
+
+  // P2 Riset Mendalam: rencana editabel dulu, laporan bersitasi unduh.
+  // Rencana deterministik tanpa kuota; menjalankan rencana memakai kuota
+  // riset sekali per laporan (langkah maks. 8, pencarian bersitasi sama).
+  router.post('/research/deep/plan', optionalAuth, (req: AuthedRequest, res) => {
+    const topic = sanitizePrompt(req.body?.topic, 300);
+    const plan = topic ? buildDeepResearchPlan(topic) : null;
+    if (!plan) {
+      res.status(400).json({ error: 'INVALID_TOPIC', message: 'Topik riset wajib diisi.' });
+      return;
+    }
+    res.json({ plan });
+  });
+
+  router.post('/research/deep/run', optionalAuth, async (req: AuthedRequest, res) => {
+    const topic = sanitizePrompt(req.body?.topic, 300);
+    const steps = sanitizeDeepResearchSteps(req.body?.steps);
+    if (!topic || !steps) {
+      res.status(400).json({
+        error: 'INVALID_PLAN',
+        message: 'Rencana riset tidak sah: 1-8 langkah, judul dan pencarian wajib diisi.',
+      });
+      return;
+    }
+    if (
+      rejectIfGuarded(
+        res,
+        await guardCost(req, { scope: 'research-deep', quotaKind: 'research', consumeQuota: true })
+      )
+    ) {
+      return;
+    }
+    const report = await runDeepResearch({ userId: req.auth?.sub, topic, steps });
+    res.json({ report });
+  });
 
   // -------------------------------------------------------------------------
   // C1 blueprint coding: workspace proyek persisten (tanpa eksekusi).
