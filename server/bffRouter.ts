@@ -107,6 +107,13 @@ import {
   rollbackWorkspace,
   saveWorkspaceRevision,
 } from './studioWorkspace.ts';
+import {
+  applyWorkspacePatch,
+  listWorkspaceFiles,
+  previewWorkspacePatch,
+  readWorkspaceFile,
+  searchWorkspaceText,
+} from './studioPatch.ts';
 import { runAutomatedEvalSuite } from './evalSuite.ts';
 import { runGoldenBacktest } from './backtestGolden.ts';
 import {
@@ -1619,6 +1626,34 @@ export function createBffRouter(): express.Router {
     });
     if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
     res.json({ ...out.value, storage: out.storage });
+  });
+  // C2: tool berkas + patch terstruktur. Preview tanpa kuota; terapkan
+  // patch membuat snapshot (rollback C1) dan mengonsumsi kuota coding.
+  // Perintah allowlist tidak dijalankan di sini (eksekusi = C3 worker).
+  router.get('/studio/workspaces/:id/files', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await listWorkspaceFiles(req.auth!.sub, req.params.id);
+    if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
+    res.json(out.value);
+  });
+  router.get('/studio/workspaces/:id/files/content', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await readWorkspaceFile(req.auth!.sub, req.params.id, String(req.query.path ?? ''));
+    if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
+    res.json(out.value);
+  });
+  router.get('/studio/workspaces/:id/search', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await searchWorkspaceText(req.auth!.sub, req.params.id, String(req.query.q ?? ''));
+    if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
+    res.json(out.value);
+  });
+  router.post('/studio/workspaces/:id/patch/preview', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await previewWorkspacePatch(req.auth!.sub, req.params.id, req.body?.patch ?? req.body);
+    if (!out.ok) { res.status(out.status).json({ error: out.error, issues: out.issues }); return; }
+    res.json(out.value);
+  });
+  router.post('/studio/workspaces/:id/patch', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await applyWorkspacePatch(req.auth!.sub, req.params.id, req.body?.patch ?? req.body);
+    if (!out.ok) { res.status(out.status).json({ error: out.error, issues: out.issues }); return; }
+    res.json(out.value);
   });
   router.delete('/studio/workspaces/:id', requireNonGuestAuth, async (req: AuthedRequest, res) => {
     const deleted = await deleteWorkspace(req.auth!.sub, req.params.id);

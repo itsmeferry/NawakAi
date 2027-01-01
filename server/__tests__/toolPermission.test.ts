@@ -15,6 +15,10 @@ test('tanpa konteks terdaftar: baca-saja allow, berdampak ask, blueprint deny', 
     'suara-tts': 'ask',
     'skill-mention': 'ask',
     'buat-video': 'deny',
+    'studio-list-files': 'allow',
+    'studio-read-file': 'allow',
+    'studio-search-files': 'allow',
+    'studio-apply-patch': 'ask',
   });
 });
 

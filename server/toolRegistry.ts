@@ -17,6 +17,12 @@ import {
   type ToolPermissionRule,
 } from './toolPermission.ts';
 import { runLiveWebResearch, type ResearchSearchResult } from './webSearch.ts';
+import {
+  applyWorkspacePatch,
+  listWorkspaceFiles,
+  readWorkspaceFile,
+  searchWorkspaceText,
+} from './studioPatch.ts';
 
 export type ToolStatus = 'aktif' | 'terdaftar' | 'blueprint';
 
@@ -289,6 +295,56 @@ const TOOLS: ToolEntry[] = [
       required: ['prompt'],
       additionalProperties: false,
     },
+  },
+  // C2 blueprint coding: tool berkas workspace NawakStudio. Baca-saja
+  // allow; terapkan patch berdampak (ask, wajib persetujuan + diff
+  // ditinjau), tamu/hub/Tier 0-1 ditolak aturan toolPermission.
+  {
+    id: 'studio-list-files',
+    label: 'Daftar Berkas Studio',
+    description: 'Mendaftar berkas workspace proyek NawakStudio milik pengguna (tanpa isi, tanpa berkas sensitif).',
+    status: 'aktif', readOnly: true, requiresApproval: false,
+    scopes: ['studio'], quotaKind: null, quotaCost: 0,
+    inputSchema: { type: 'object', properties: {
+      workspaceId: { type: 'string', description: 'Id workspace proyek.', minLength: 1, maxLength: 100 },
+    }, required: ['workspaceId'], additionalProperties: false },
+    executor: async (input, ctx) => listWorkspaceFiles(ctx.userId ?? '', String(input.workspaceId)),
+  },
+  {
+    id: 'studio-read-file',
+    label: 'Baca Berkas Studio',
+    description: 'Membaca satu berkas teks workspace proyek NawakStudio milik pengguna.',
+    status: 'aktif', readOnly: true, requiresApproval: false,
+    scopes: ['studio'], quotaKind: null, quotaCost: 0,
+    inputSchema: { type: 'object', properties: {
+      workspaceId: { type: 'string', description: 'Id workspace proyek.', minLength: 1, maxLength: 100 },
+      path: { type: 'string', description: 'Path relatif berkas di workspace.', minLength: 1, maxLength: 300 },
+    }, required: ['workspaceId', 'path'], additionalProperties: false },
+    executor: async (input, ctx) => readWorkspaceFile(ctx.userId ?? '', String(input.workspaceId), String(input.path)),
+  },
+  {
+    id: 'studio-search-files',
+    label: 'Cari Teks Studio',
+    description: 'Mencari teks di berkas workspace proyek NawakStudio milik pengguna.',
+    status: 'aktif', readOnly: true, requiresApproval: false,
+    scopes: ['studio'], quotaKind: null, quotaCost: 0,
+    inputSchema: { type: 'object', properties: {
+      workspaceId: { type: 'string', description: 'Id workspace proyek.', minLength: 1, maxLength: 100 },
+      query: { type: 'string', description: 'Teks yang dicari.', minLength: 2, maxLength: 200 },
+    }, required: ['workspaceId', 'query'], additionalProperties: false },
+    executor: async (input, ctx) => searchWorkspaceText(ctx.userId ?? '', String(input.workspaceId), String(input.query)),
+  },
+  {
+    id: 'studio-apply-patch',
+    label: 'Terapkan Patch Studio',
+    description: 'Menerapkan patch terstruktur ke workspace NawakStudio setelah diff ditinjau dan disetujui; membuat snapshot rollback dan mengonsumsi kuota coding harian. Perintah tidak dijalankan di tahap ini.',
+    status: 'aktif', readOnly: false, requiresApproval: true,
+    scopes: ['studio'], quotaKind: null, quotaCost: 0,
+    inputSchema: { type: 'object', properties: {
+      workspaceId: { type: 'string', description: 'Id workspace proyek.', minLength: 1, maxLength: 100 },
+      patch: { type: 'object', description: 'Patch terstruktur: summary, files (patch/create/delete), commands allowlist, notes.' },
+    }, required: ['workspaceId', 'patch'], additionalProperties: false },
+    executor: async (input, ctx) => applyWorkspacePatch(ctx.userId ?? '', String(input.workspaceId), input.patch),
   },
 ];
 

@@ -15,6 +15,10 @@ test('registry lengkap, id unik, status jujur', () => {
       ['suara-tts', 'terdaftar'],
       ['skill-mention', 'terdaftar'],
       ['buat-video', 'blueprint'],
+      ['studio-list-files', 'aktif'],
+      ['studio-read-file', 'aktif'],
+      ['studio-search-files', 'aktif'],
+      ['studio-apply-patch', 'aktif'],
     ]
   );
   assert.equal(new Set(tools.map((t) => t.id)).size, tools.length);
