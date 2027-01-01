@@ -180,6 +180,7 @@ function newSnapshot(ws: StudioWorkspace, label: string): WorkspaceSnapshot {
 
 export async function createWorkspace(input: {
   userId: string; name: string; template?: string; files: unknown; imported?: boolean;
+  charge?: boolean;
 }): Promise<WorkspaceResult<{ workspace: StudioWorkspace; snapshot: WorkspaceSnapshot; quota: ReturnType<typeof codingQuotaStatus> }>> {
   if (!isRegisteredUser(input.userId)) return fail('REGISTERED_ONLY', 403);
   const files = sanitizeWorkspaceFiles(input.files);

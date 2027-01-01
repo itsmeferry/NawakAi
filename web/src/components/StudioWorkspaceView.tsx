@@ -52,6 +52,7 @@ import { GeminiRichContent } from './GeminiRichContent';
 import { StudioPreviewStage } from './StudioPreviewStage';
 import { resolveStudioPreviewHtml } from '../utils/reactPreviewRunner';
 import { StudioRemoteBuildPanel } from './StudioRemoteBuildPanel';
+import { StudioProjectFilesSheet } from './StudioProjectFilesSheet';
 import { isClientSensitiveFilePath, ShareLinkSheet } from './ShareLinkSheet';
 import { autoResizeComposerTextarea, handleComposerTextareaKeyDown } from '../utils/composerKeyHandler';
 import {
@@ -93,6 +94,10 @@ interface StudioWorkspaceViewProps {
   reducedMotion: boolean;
   onUpdateFile: (projectId: string, filePath: string, content: string) => void;
   onAddFile: (projectId: string, filePath: string, language: string, content: string) => void;
+  onReplaceFiles: (
+    projectId: string,
+    files: Array<{ path: string; language: string; content: string }>
+  ) => void;
   onRenameProject: (projectId: string, name: string) => void;
   onDeleteProject: (projectId: string) => void;
   onBack: () => void;
@@ -727,6 +732,7 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
   reducedMotion,
   onUpdateFile,
   onAddFile,
+  onReplaceFiles,
   onRenameProject,
   onDeleteProject,
   onBack,
@@ -2324,83 +2330,16 @@ export const StudioWorkspaceView: React.FC<StudioWorkspaceViewProps> = ({
               animate={{ y: 0, opacity: 1 }}
               exit={reducedMotion ? undefined : { y: 40, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              style={{
-                backgroundColor: 'var(--md-surface)',
-                color: 'var(--md-on-surface)',
-                borderColor: 'var(--md-outline-variant)',
-              }}
-              className="w-full max-w-2xl h-[78vh] rounded-t-[28px] border-t flex flex-col overflow-hidden"
+              className="w-full max-w-2xl"
             >
-              <div
-                style={{ borderColor: 'var(--md-outline-variant)' }}
-                className="px-4 py-3 border-b flex items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-2 font-display font-semibold text-sm">
-                  <Code2 style={{ color: 'var(--md-primary)' }} className="w-4 h-4" />
-                  <span>Berkas Proyek ({project.files.length})</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setNewFileModal(true)}
-                    style={{
-                      backgroundColor: 'var(--md-primary-container)',
-                      color: 'var(--md-on-primary-container)',
-                    }}
-                    className="h-8 px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>File</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFilesDrawerOpen(false)}
-                    aria-label="Tutup"
-                    className="w-8 h-8 rounded-full inline-flex items-center justify-center nawak-row-interactive"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-              <div
-                className="flex gap-1.5 px-3 py-2 overflow-x-auto no-scrollbar border-b"
-                style={{ borderColor: 'var(--md-outline-variant)' }}
-              >
-                {project.files.map((f) => {
-                  const active = activeFile?.path === f.path;
-                  return (
-                    <button
-                      key={f.path}
-                      type="button"
-                      onClick={() => setSelectedFilePath(f.path)}
-                      style={
-                        active
-                          ? { backgroundColor: 'var(--md-primary)', color: 'var(--md-on-primary)' }
-                          : {
-                              backgroundColor: 'var(--md-surface-container)',
-                              color: 'var(--md-on-surface-variant)',
-                            }
-                      }
-                      className="px-3 py-1.5 rounded-full text-xs font-mono whitespace-nowrap inline-flex items-center gap-1.5 shrink-0"
-                    >
-                      <FileCode2 className="w-3.5 h-3.5" />
-                      <span>{f.path}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {activeFile && (
-                <textarea
-                  enterKeyHint="enter"
-                  value={activeFile.content}
-                  onChange={(e) => onUpdateFile(project.id, activeFile.path, e.target.value)}
-                  style={{
-                    backgroundColor: 'var(--md-surface-container-lowest)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                  className="flex-1 w-full p-4 font-mono text-xs leading-relaxed resize-none focus:outline-none"
-                />
-              )}
+              <StudioProjectFilesSheet
+                project={project}
+                onUpdateFile={onUpdateFile}
+                onReplaceFiles={onReplaceFiles}
+                onAddFileRequest={() => setNewFileModal(true)}
+                onClose={() => setFilesDrawerOpen(false)}
+                onToast={onToast}
+              />
             </motion.div>
           </motion.div>
         )}
