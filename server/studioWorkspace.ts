@@ -184,8 +184,10 @@ export async function createWorkspace(input: {
   if (!isRegisteredUser(input.userId)) return fail('REGISTERED_ONLY', 403);
   const files = sanitizeWorkspaceFiles(input.files);
   if (!files) return fail('INVALID_FILES', 400);
-  const quota = consumeCodingQuota(input.userId);
-  if (!quota.allowed) return fail('CODING_QUOTA_EXCEEDED', 429);
+  if (input.charge !== false) {
+    const quota = consumeCodingQuota(input.userId);
+    if (!quota.allowed) return fail('CODING_QUOTA_EXCEEDED', 429);
+  }
   const now = new Date().toISOString();
   const ws: StudioWorkspace = {
     id: `ws-${crypto.randomUUID()}`, userId: input.userId,
@@ -227,14 +229,16 @@ export async function getWorkspace(userId: string, id: string): Promise<StudioWo
 }
 
 export async function saveWorkspaceRevision(input: {
-  userId: string; id: string; files: unknown; label?: string;
+  userId: string; id: string; files: unknown; label?: string; charge?: boolean;
 }): Promise<WorkspaceResult<{ workspace: StudioWorkspace; snapshot: WorkspaceSnapshot; diff: FileDiff }>> {
   const ws = await getWorkspace(input.userId, input.id);
   if (!ws) return fail('WORKSPACE_NOT_FOUND', 404);
   const files = sanitizeWorkspaceFiles(input.files);
   if (!files) return fail('INVALID_FILES', 400);
-  const quota = consumeCodingQuota(input.userId);
-  if (!quota.allowed) return fail('CODING_QUOTA_EXCEEDED', 429);
+  if (input.charge !== false) {
+    const quota = consumeCodingQuota(input.userId);
+    if (!quota.allowed) return fail('CODING_QUOTA_EXCEEDED', 429);
+  }
   const diff = diffWorkspaceFiles(ws.files, files);
   ws.files = files;
   ws.updatedAt = new Date().toISOString();

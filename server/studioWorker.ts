@@ -20,7 +20,7 @@ import { consumeCodingQuota, getWorkspace, isRegisteredUser } from './studioWork
 
 export type StudioJobStatus =
   | 'waiting_worker' | 'queued' | 'running' | 'checking' | 'building'
-  | 'completed' | 'failed' | 'cancelled';
+  | 'previewing' | 'repairing' | 'completed' | 'failed' | 'cancelled';
 export type StudioJobStep = 'install' | 'typecheck' | 'test' | 'build';
 
 /** Langkah baku worker web; perintah persisnya, bukan shell bebas. */
@@ -43,6 +43,7 @@ export interface StudioJob {
   id: string; userId: string; workspaceId: string;
   status: StudioJobStatus; steps: StudioJobStep[];
   workerId: string | null; errorCode: string | null;
+  previewUrl: string | null; screenshotRef: string | null;
   events: StudioJobEvent[]; createdAt: string; updatedAt: string;
   claimedAt: string | null; completedAt: string | null;
 }
@@ -76,7 +77,7 @@ function pushEvent(job: StudioJob, level: StudioJobEvent['level'], message: stri
 
 type JobResult<T> = { ok: true; value: T } | { ok: false; status: number; error: string };
 
-export async function enqueueStudioJob(userId: string, workspaceId: string, stepsInput?: unknown): Promise<JobResult<{ job: StudioJob; charged: boolean }>> {
+export async function enqueueStudioJob(userId: string, workspaceId: string, stepsInput?: unknown, opts?: { charge?: boolean }): Promise<JobResult<{ job: StudioJob; charged: boolean }>> {
   if (!isRegisteredUser(userId)) return { ok: false, status: 403, error: 'GUEST_NOT_ALLOWED' };
   const workspace = await getWorkspace(userId, workspaceId);
   if (!workspace) return { ok: false, status: 404, error: 'WORKSPACE_NOT_FOUND' };
@@ -88,7 +89,7 @@ export async function enqueueStudioJob(userId: string, workspaceId: string, step
   if (active) return { ok: false, status: 409, error: 'JOB_ALREADY_ACTIVE' };
   const ready = workerConfigured();
   // Worker belum terpasang: job menunggu jujur dan tidak di-charge.
-  if (ready) {
+  if (ready && opts?.charge !== false) {
     const quota = consumeCodingQuota(userId);
     if (!quota.allowed) return { ok: false, status: 429, error: 'CODING_QUOTA_EXCEEDED' };
   }
@@ -96,14 +97,14 @@ export async function enqueueStudioJob(userId: string, workspaceId: string, step
   const job: StudioJob = {
     id: `job_${crypto.randomUUID().slice(0, 8)}`, userId, workspaceId,
     status: ready ? 'queued' : 'waiting_worker', steps,
-    workerId: null, errorCode: null, events: [],
+    workerId: null, errorCode: null, previewUrl: null, screenshotRef: null, events: [],
     createdAt: now, updatedAt: now, claimedAt: null, completedAt: null,
   };
   jobs.set(job.id, job);
   pushEvent(job, 'info', ready
     ? 'Job masuk antrean worker terisolasi.'
     : 'Menunggu worker terisolasi terpasang; build belum dijalankan dan kuota tidak dipotong.');
-  return { ok: true, value: { job, charged: ready } };
+  return { ok: true, value: { job, charged: ready && opts?.charge !== false } };
 }
 
 export function getStudioJob(userId: string, jobId: string): StudioJob | null {
@@ -148,7 +149,7 @@ export function reportStudioJobEvent(jobId: string, input: { step?: unknown; lev
   if (!job || TERMINAL.includes(job.status)) return null;
   const step = WORKER_STEPS.includes(input.step as StudioJobStep) ? (input.step as StudioJobStep) : null;
   const level = ['info', 'warn', 'error', 'success'].includes(String(input.level)) ? (input.level as StudioJobEvent['level']) : 'info';
-  if (input.status === 'checking' || input.status === 'building' || input.status === 'running') {
+  if (input.status === 'checking' || input.status === 'building' || input.status === 'running' || input.status === 'previewing' || input.status === 'repairing') {
     job.status = input.status;
   }
   pushEvent(job, level, String(input.message ?? '').slice(0, 500) || 'Event worker.', step);
@@ -179,4 +180,16 @@ export function sweepStudioJobTimeouts(now = Date.now()): number {
     }
   }
   return swept;
+}
+
+/** Worker melampirkan preview origin terpisah + rujukan screenshot Playwright. */
+export function attachStudioJobPreview(jobId: string, previewUrl: string, screenshotRef?: unknown): StudioJob | null {
+  const job = jobs.get(jobId);
+  if (!job || job.status === 'cancelled') return null;
+  job.previewUrl = previewUrl;
+  const ref = String(screenshotRef ?? '').trim();
+  job.screenshotRef = ref && !/token|secret|password/i.test(ref) ? ref.slice(0, 300) : null;
+  if (!TERMINAL.includes(job.status)) job.status = 'previewing';
+  pushEvent(job, 'info', 'Preview siap dari origin terpisah worker; screenshot Playwright terlampir bila ada.');
+  return job;
 }
