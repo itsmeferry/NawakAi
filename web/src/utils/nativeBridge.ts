@@ -303,6 +303,30 @@ export async function publishTaskLiveUpdate(opts: {
   }
 }
 
+/**
+ * Notifikasi sistem untuk tugas terjadwal selesai/gagal. Di Android lewat
+ * channel alert tugas resmi; di web hanya bila izin Notification sudah
+ * diberikan. Mengembalikan false jujur bila tidak terposting.
+ */
+export async function notifyScheduledTaskResult(opts: {
+  id: number; title: string; body: string;
+}): Promise<boolean> {
+  if (isNativeApp()) {
+    try {
+      const res = await NawakSystemBridge.publishLiveUpdate({
+        id: opts.id, title: opts.title, body: opts.body,
+        progress: 100, max: 100, done: true,
+      });
+      return Boolean(res?.posted);
+    } catch { return false; }
+  }
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try { new Notification(opts.title, { body: opts.body }); return true; }
+    catch { return false; }
+  }
+  return false;
+}
+
 export async function invokeNativeAppFunction(
   functionId: string,
   args?: Record<string, unknown>

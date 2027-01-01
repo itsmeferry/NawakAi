@@ -23,6 +23,7 @@ import {
   type TaskStatus,
 } from '../types/nawakai';
 import { COPY } from '../utils/i18n';
+import { ScheduledTasksPanel } from './ScheduledTasksPanel';
 
 const ALL_STATUSES: ('All' | TaskStatus)[] = [
   'All',
@@ -157,6 +158,8 @@ export const TasksView: React.FC = () => {
           tanpa perlu dibuat manual.
         </p>
       </div>
+
+      <ScheduledTasksPanel />
 
       {/* Status Filter */}
       <div data-no-drawer-swipe="true" className="flex gap-1.5 overflow-x-auto pb-1 touch-pan-x">

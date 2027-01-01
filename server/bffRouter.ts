@@ -53,6 +53,10 @@ import {
   personalSkillInstructionBlock, resolvePersonalSkillMention,
   setPersonalSkillConsent, updatePersonalSkill,
 } from './personalSkills.ts';
+import {
+  claimScheduledTask, completeScheduledTask, createScheduledTask,
+  deleteScheduledTask, listScheduledTasks, updateScheduledTask,
+} from './scheduledTasks.ts';
 import { buildReadiness, detectColdStart, getRunTelemetryAggregate, recordRunSummary } from './runTelemetry.ts';
 import { getQuotaLedgerDiagnostics } from './quotaLedger.ts';
 import { getColdStartState, warmupBff, withGatewayRetry } from './coldStart.ts';
@@ -468,6 +472,42 @@ export function createBffRouter(): express.Router {
     const out = await deletePersonalSkill(req.auth!.sub, req.params.id);
     if (!out.deleted) { res.status(404).json({ error: 'SKILL_NOT_FOUND', storage: out.storage }); return; }
     res.json({ ok: true, storage: out.storage });
+  });
+
+  // P4 Tugas Terjadwal: pengguna terdaftar saja, tamu ditolak.
+  // Eksekusi prompt oleh aplikasi saat jatuh tempo; server menyimpan
+  // jadwal, klaim anti-dobel, dan hasil terakhir.
+  router.get('/scheduled-tasks', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await listScheduledTasks(req.auth!.sub);
+    res.json({ tasks: out.items, storage: out.storage, serverTime: new Date().toISOString() });
+  });
+  router.post('/scheduled-tasks', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await createScheduledTask(req.auth!.sub, req.body ?? {});
+    if (!out.ok) { res.status(out.status).json({ error: out.error, message: out.message, storage: out.storage }); return; }
+    res.status(201).json({ task: out.value, storage: out.storage });
+  });
+  router.patch('/scheduled-tasks/:id', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await updateScheduledTask(req.auth!.sub, req.params.id, req.body ?? {});
+    if (!out.ok) { res.status(out.status).json({ error: out.error, message: out.message, storage: out.storage }); return; }
+    res.json({ task: out.value, storage: out.storage });
+  });
+  router.delete('/scheduled-tasks/:id', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await deleteScheduledTask(req.auth!.sub, req.params.id);
+    if (!out.deleted) { res.status(404).json({ error: 'TASK_NOT_FOUND', storage: out.storage }); return; }
+    res.json({ ok: true, storage: out.storage });
+  });
+  router.post('/scheduled-tasks/:id/claim', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const out = await claimScheduledTask(req.auth!.sub, req.params.id, req.body?.force === true);
+    if (!out.ok) { res.status(out.status).json({ error: out.error, message: out.message, storage: out.storage }); return; }
+    res.json({ task: out.value, storage: out.storage });
+  });
+  router.post('/scheduled-tasks/:id/result', requireNonGuestAuth, async (req: AuthedRequest, res) => {
+    const status = req.body?.status === 'failed' ? 'failed' : 'completed';
+    const out = await completeScheduledTask(
+      req.auth!.sub, req.params.id, status,
+      typeof req.body?.result === 'string' ? req.body.result : '');
+    if (!out.ok) { res.status(out.status).json({ error: out.error, message: out.message, storage: out.storage }); return; }
+    res.json({ task: out.value, storage: out.storage });
   });
 
   // -------------------------------------------------------------------------
