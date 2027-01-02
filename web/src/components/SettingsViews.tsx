@@ -70,6 +70,7 @@ import { COPY, LANGUAGE_OPTIONS } from '../utils/i18n';
 import { isNativeApp, openExternalUrl, triggerHapticLight } from '../utils/nativeBridge';
 import { NawakAppIcon } from './MascotAvatar';
 import { VoiceSettingsContent } from './VoiceSettingsSheet';
+import { ConnectedAppsPanel } from './ConnectedAppsPanel';
 import { parseWhatsNewBullet, parseWhatsNewNotes } from '../services/whatsNew';
 
 interface CircularWaveDownloadBadgeProps {
@@ -1960,6 +1961,7 @@ export const SettingsView: React.FC = () => {
 
       return (
         <div className="space-y-4">
+          <ConnectedAppsPanel isEn={isEn} />
           {/* Card 1: Smart Routing & Workflow Configuration */}
           <section
             style={{
