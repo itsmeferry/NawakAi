@@ -185,6 +185,7 @@ import {
   runDeepResearch,
   sanitizeDeepResearchSteps,
 } from './deepResearch.ts';
+import { buildTaskExecutionPrompt, buildTaskPlan, sanitizeTaskPlanSteps } from './taskPlanner.ts';
 
 const SAFE_ORIGIN_RE = /^https?:\/\/[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
 const SAFE_HOST_RE = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
@@ -1699,6 +1700,20 @@ export function createBffRouter(): express.Router {
     }
     const report = await runDeepResearch({ userId: req.auth?.sub, topic, steps });
     res.json({ report });
+  });
+
+  // T3 perencana tugas umum: rencana editabel dulu, jalan setelah ACC.
+  router.post('/tasks/plan', optionalAuth, (req: AuthedRequest, res) => {
+    const goal = sanitizePrompt(req.body?.goal, 500);
+    const plan = goal ? buildTaskPlan(goal) : null;
+    if (!plan) { res.status(400).json({ error: 'INVALID_GOAL', message: 'Tujuan tugas wajib diisi.' }); return; }
+    res.json({ plan });
+  });
+  router.post('/tasks/plan/approve', optionalAuth, (req: AuthedRequest, res) => {
+    const goal = sanitizePrompt(req.body?.goal, 500);
+    const steps = sanitizeTaskPlanSteps(req.body?.steps);
+    if (!goal || !steps) { res.status(400).json({ error: 'INVALID_PLAN', message: 'Rencana tidak sah: 1-10 langkah, judul dan rincian wajib diisi.' }); return; }
+    res.json({ executionPrompt: buildTaskExecutionPrompt(goal, steps) });
   });
 
   // -------------------------------------------------------------------------
