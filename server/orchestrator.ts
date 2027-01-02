@@ -23,6 +23,7 @@ import {
 } from './verifier.ts';
 import { sanitizeHistory } from './inputSanitize.ts';
 import { runResearchToolLoop, type ToolLoopDeps } from './toolLoop.ts';
+import { shouldVerifyAnswer, verifyAnswerWithModel } from './answerVerifier.ts';
 import { summarizedTurnCount } from './contextCompaction.ts';
 import { recordRunSummary } from './runTelemetry.ts';
 
@@ -936,6 +937,65 @@ export async function runMultiAgentOrchestrator(params: {
       }
       break;
     }
+  }
+
+  // T1 pemeriksa jawaban Tier 2-3: di atas QA heuristik, isi draf
+  // diperiksa model pemeriksa sekali; temuan nyata memicu satu
+  // perbaikan. Hasil perbaikan hanya diterima bila QA heuristiknya
+  // tidak lebih buruk dari draf. Pemeriksa tidak tersedia = draf
+  // dikirim apa adanya dengan catatan jujur di trace/qaNotes.
+  if (
+    routeSource !== 'local-safe' &&
+    shouldVerifyAnswer({
+      executionMode: mode,
+      intent,
+      output,
+      isReformatTask,
+      preferLowLatency: params.options?.preferLowLatency,
+    })
+  ) {
+    params.onPhase?.('qa');
+    const tVerify = Date.now();
+    const checked = await verifyAnswerWithModel({
+      userPrompt: params.prompt,
+      draft: output,
+      citations,
+      generate: async (prompt) => {
+        const res = await generateChatCompletion({
+          userId: params.userId,
+          prompt,
+          history: [],
+          comboTier: 'combo-structured',
+        });
+        return { text: scrubInternalText(res.text), routeSource: res.routeSource };
+      },
+    });
+    if (checked.status === 'diperbaiki') {
+      const repairedQa = verifyOutput({
+        output: checked.output,
+        intent,
+        executionMode: mode,
+        citations,
+        templateSlug: enrichedSystem.appliedTemplateSlug,
+        userPrompt: params.prompt,
+      });
+      const errorCount = (r: typeof qaResult) =>
+        r.issues.filter((i) => i.severity === 'error').length;
+      if (errorCount(repairedQa) <= errorCount(qaResult)) {
+        output = checked.output;
+        qaResult = repairedQa;
+      } else {
+        checked.note =
+          'Pemeriksa jawaban Tier 2-3 menemukan masalah isi, tetapi hasil perbaikan gagal QA heuristik sehingga draf awal yang dikirim.';
+      }
+    }
+    qaResult = { ...qaResult, notes: [...qaResult.notes, checked.note] };
+    trace.push({
+      agent: 'QA Reviewer',
+      action: checked.note,
+      status: checked.status === 'tidak-terperiksa' ? 'retried' : 'done',
+      durationMs: Math.max(1, Date.now() - tVerify),
+    });
   }
 
   await dataStore.addAuditLog({
