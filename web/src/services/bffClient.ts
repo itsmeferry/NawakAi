@@ -44,6 +44,8 @@ export interface ScheduledTaskRecord {
   lastResult: string; runCount: number;
   createdAt: string; updatedAt: string;
 }
+export interface TaskPlanStep { id: string; title: string; detail: string; }
+
 export interface DeepResearchStep {
   id: string;
   title: string;
@@ -1576,6 +1578,14 @@ export const bffClient = {
       { method: 'POST', body: JSON.stringify(params) },
       { timeoutMs: AI_REQUEST_TIMEOUT_MS, retries: 0 }
     );
+  },
+
+  async taskPlan(goal: string): Promise<{ plan: { goal: string; steps: TaskPlanStep[] } }> {
+    return bffRequest('/tasks/plan', { method: 'POST', body: JSON.stringify({ goal }) });
+  },
+
+  async taskPlanApprove(params: { goal: string; steps: TaskPlanStep[] }): Promise<{ executionPrompt: string }> {
+    return bffRequest('/tasks/plan/approve', { method: 'POST', body: JSON.stringify(params) });
   },
 
   // Phase 4: Isolated Remote Build Worker & Snapshots (Tasks #8–#10)

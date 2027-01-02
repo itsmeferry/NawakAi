@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { SMART_AGENT_SUBTEXT } from '../services/smartAgent';
 import { UnifiedThoughtTimeline } from './UnifiedThoughtTimeline';
 import DeepResearchSheet from './DeepResearchSheet';
+import TaskPlanSheet from './TaskPlanSheet';
 import { timelineEventsFromThinkingSteps, timelineSummary } from '../services/timeline';
 import {
   AlertCircle,
@@ -369,6 +370,7 @@ export const NgobrolView: React.FC = () => {
   const [attachSubPanel, setAttachSubPanel] = useState<'none' | 'library'>('none');
   const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
   const [deepResearchTopic, setDeepResearchTopic] = useState<string | null>(null);
+  const [taskPlanGoal, setTaskPlanGoal] = useState<string | null>(null);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [expandedThinkingMap, setExpandedThinkingMap] = useState<Record<string, boolean>>({});
   const [liveThinkingExpanded, setLiveThinkingExpanded] = useState(true);
@@ -828,6 +830,17 @@ export const NgobrolView: React.FC = () => {
       setActiveToolMode(null);
       setActiveSuggestionId(null);
       setAttachments([]);
+      setAttachSheetOpen(false);
+      setAttachSubPanel('none');
+      return;
+    }
+
+    // T3 perencana tugas umum: rencana editabel dulu, jalan setelah ACC.
+    if (effectiveToolMode === 'task_plan' && attachments.length === 0) {
+      setTaskPlanGoal(finalPrompt);
+      setInputText('');
+      setActiveToolMode(null);
+      setActiveSuggestionId(null);
       setAttachSheetOpen(false);
       setAttachSubPanel('none');
       return;
@@ -3969,6 +3982,18 @@ export const NgobrolView: React.FC = () => {
           </>
         )}
       </AnimatePresence>
+
+      {taskPlanGoal && (
+        <TaskPlanSheet
+          goal={taskPlanGoal}
+          onClose={() => setTaskPlanGoal(null)}
+          onRun={(executionPrompt) => {
+            setTaskPlanGoal(null);
+            const targetConvId = activeConv?.id ?? createNewChat();
+            sendMessageToConversation(targetConvId, executionPrompt, [], false, 'task_plan');
+          }}
+        />
+      )}
 
       {deepResearchTopic && (
         <DeepResearchSheet
