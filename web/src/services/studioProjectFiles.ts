@@ -1,5 +1,5 @@
 // P1 Berkas Proyek: helper murni sheet Berkas Proyek NawakStudio.
-// Diff lokal vs server, pemetaan proyek lokal -> workspace server,
+// Diff lokal vs server, pemetaan proyek lokal -> proyek server,
 // dan label status job. Tanpa efek samping agar bisa dites unit.
 import type {
   StudioFileDiff,
@@ -78,20 +78,32 @@ export function isTerminalJobStatus(status: StudioJobStatus): boolean {
   return status === 'completed' || status === 'failed' || status === 'cancelled';
 }
 
+/** Tamu/belum masuk: panel menampilkan ajakan masuk, bukan tombol simpan. */
+export function isStudioAuthBlockedError(error: unknown): boolean {
+  const code = error instanceof Error ? error.message : String(error ?? '');
+  return (
+    code === 'AUTH_REQUIRED' ||
+    code.includes('401') ||
+    code.includes('REGISTERED_ONLY') ||
+    code.includes('GUEST_NOT_ALLOWED') ||
+    code.includes('403')
+  );
+}
+
 /** Pesan jujur untuk error route Studio; tidak mengarang keberhasilan. */
 export function studioFilesErrorMessage(error: unknown): string {
   const code = error instanceof Error ? error.message : String(error ?? '');
   if (code === 'AUTH_REQUIRED' || code.includes('401')) {
-    return 'Masuk dengan akun terdaftar dulu untuk memakai workspace server. Berkas lokal tetap bisa dibuka.';
+    return 'Masuk dengan akun terdaftar dulu untuk menyimpan proyek ke server NawakAi. Berkas lokal tetap bisa dibuka.';
   }
   if (code.includes('REGISTERED_ONLY') || code.includes('GUEST_NOT_ALLOWED') || code.includes('403')) {
-    return 'Workspace server hanya untuk akun terdaftar, tamu tidak bisa. Berkas lokal tetap bisa dibuka.';
+    return 'Menyimpan proyek ke server NawakAi hanya untuk akun terdaftar, tamu tidak bisa. Berkas lokal tetap bisa dibuka.';
   }
   if (code.includes('CODING_QUOTA_EXCEEDED') || code.includes('429')) {
     return 'Kuota coding hari ini habis (5 aksi per hari). Coba lagi besok; berkas lokal tidak berubah.';
   }
   if (code.includes('WORKSPACE_NOT_FOUND')) {
-    return 'Workspace server tidak ditemukan. Hubungkan ulang proyek ini ke server.';
+    return 'Proyek tersimpan di server tidak ditemukan. Simpan ulang proyek ini ke server NawakAi.';
   }
   if (code.includes('JOB_ALREADY_ACTIVE')) {
     return 'Masih ada job build aktif. Tunggu selesai atau batalkan dulu.';

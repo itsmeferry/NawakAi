@@ -279,25 +279,15 @@ async function generateViaCloudflare(params: {
   };
 
   if (params.mode === 'edit' && params.referenceImage) {
-    // STRICT NO-SILENT-FALLBACK: Never drop the user's reference image and regenerate via Flux text-to-image.
-    try {
-      return await runCfModel('@cf/runwayml/stable-diffusion-v1-5-img2img', {
-        prompt: params.prompt.slice(0, 1200),
-        image: Array.from(params.referenceImage.buffer),
-        strength: 0.62,
-        num_steps: 20,
-        width: params.dimensions.width,
-        height: params.dimensions.height,
-      });
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
-      console.warn(`[imagePipeline] Cloudflare img2img edit failed: ${reason.slice(0, 160)}`);
-      throw new ImageGenerationError(
-        'CLOUDFLARE_EDIT_FAILED',
-        `Penyuntingan gambar pada Cloudflare gagal: ${reason.slice(0, 140)}`,
-        err instanceof ImageGenerationError ? err.statusCode : 502
-      );
-    }
+    // Model edit Cloudflare yang dulu dipakai menolak akses akun ini, jadi
+    // rute itu dibuang: jangan panggil model yang pasti gagal dan jangan
+    // diam-diam mengganti foto pengguna dengan hasil text-to-image.
+    // Rantai fallback lanjut ke penyedia edit berikutnya.
+    throw new ImageGenerationError(
+      'CLOUDFLARE_EDIT_UNSUPPORTED',
+      'Edit gambar tidak tersedia pada layanan ini.',
+      501
+    );
   }
 
   try {
@@ -463,15 +453,17 @@ function shortProviderReason(err: unknown): string {
     .slice(0, 140) || 'gagal tanpa keterangan';
 }
 
+/**
+ * Pesan untuk pengguna: satu kalimat ramah, tanpa error mentah penyedia.
+ * Detail kegagalan per penyedia tetap dicatat di log/audit server saja.
+ */
 export function buildAggregatedImageErrorMessage(
-  failures: ImageProviderFailure[],
+  _failures: ImageProviderFailure[],
   mode: 'generate' | 'edit'
 ): string {
-  const detail = failures.map((f) => `${f.provider} (${f.reason})`).join('; ');
-  const base = `Semua layanan gambar gagal: ${detail}. Silakan coba lagi beberapa saat lagi.`;
   return mode === 'edit'
-    ? `${base} Gambar asli tidak diganti dengan gambar baru.`
-    : base;
+    ? 'Edit gambar belum bisa sekarang, kuota layanan gambar habis. Gambar asli tetap aman, coba lagi nanti.'
+    : 'Buat gambar belum bisa sekarang, kuota layanan gambar habis. Coba lagi nanti.';
 }
 
 export function extractGeminiInlineImage(
@@ -882,7 +874,8 @@ export async function generateOrEditImage(params: {
   for (const provider of providers) {
     if (output) break;
     if (!provider.configured) {
-      failures.push({ provider: provider.name, reason: 'belum terkonfigurasi di server' });
+      // Penyedia belum terkonfigurasi dilewati diam-diam: bukan kegagalan
+      // yang perlu disebut ke pengguna maupun dicatat sebagai failure.
       continue;
     }
     try {
@@ -902,7 +895,7 @@ export async function generateOrEditImage(params: {
       job_id: null,
       operation: mode === 'edit' ? 'image.edit' : 'image.generate',
       route_source: 'image-fallback-chain',
-      model_name: failures.map((f) => f.provider).join('+'),
+      model_name: failures.map((f) => f.provider).join('+') || 'no-provider-configured',
       latency_ms: Date.now() - start,
       status: 'error',
       error_code: errorCode,
