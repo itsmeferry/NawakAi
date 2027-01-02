@@ -19,6 +19,9 @@ test('tanpa konteks terdaftar: baca-saja allow, berdampak ask, blueprint deny', 
     'studio-read-file': 'allow',
     'studio-search-files': 'allow',
     'studio-apply-patch': 'ask',
+    'studio-preview-patch': 'allow',
+    'studio-build': 'ask',
+    'studio-job-status': 'allow',
   });
 });
 
