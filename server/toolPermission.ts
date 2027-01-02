@@ -50,7 +50,7 @@ export interface ToolPermissionDecision {
   reason: string;
 }
 
-const BERDAMPAK = ['buat-gambar', 'buat-dokumen', 'suara-tts', 'skill-mention', 'buat-video', 'studio-apply-patch'];
+const BERDAMPAK = ['buat-gambar', 'buat-dokumen', 'suara-tts', 'skill-mention', 'buat-video', 'studio-apply-patch', 'studio-build'];
 // Tool aman yang disetujui otomatis untuk user terdaftar di app sendiri.
 export const AUTO_APPROVED_TOOLS = ['buat-gambar', 'buat-dokumen', 'suara-tts', 'skill-mention'];
 // Role akun terdaftar NawakAi (member = akun email, user/developer =

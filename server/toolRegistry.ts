@@ -20,9 +20,11 @@ import { runLiveWebResearch, type ResearchSearchResult } from './webSearch.ts';
 import {
   applyWorkspacePatch,
   listWorkspaceFiles,
+  previewWorkspacePatch,
   readWorkspaceFile,
   searchWorkspaceText,
 } from './studioPatch.ts';
+import { enqueueStudioJob, getStudioJob, workerConfigured } from './studioWorker.ts';
 
 export type ToolStatus = 'aktif' | 'terdaftar' | 'blueprint';
 
@@ -345,6 +347,60 @@ const TOOLS: ToolEntry[] = [
       patch: { type: 'object', description: 'Patch terstruktur: summary, files (patch/create/delete), commands allowlist, notes.' },
     }, required: ['workspaceId', 'patch'], additionalProperties: false },
     executor: async (input, ctx) => applyWorkspacePatch(ctx.userId ?? '', String(input.workspaceId), input.patch),
+  },
+  {
+    id: 'studio-preview-patch',
+    label: 'Pratinjau Patch Studio',
+    description: 'Menampilkan diff patch terstruktur tanpa mengubah workspace dan tanpa kuota; perintah tidak dijalankan.',
+    status: 'aktif', readOnly: true, requiresApproval: false,
+    scopes: ['studio'], quotaKind: null, quotaCost: 0,
+    inputSchema: { type: 'object', properties: {
+      workspaceId: { type: 'string', description: 'Id workspace proyek.', minLength: 1, maxLength: 100 },
+      patch: { type: 'object', description: 'Patch terstruktur: summary, files (patch/create/delete), commands allowlist, notes.' },
+    }, required: ['workspaceId', 'patch'], additionalProperties: false },
+    executor: async (input, ctx) => previewWorkspacePatch(ctx.userId ?? '', String(input.workspaceId), input.patch),
+  },
+  {
+    id: 'studio-build',
+    label: 'Build Studio di Worker',
+    description: 'Mengantrekan build workspace NawakStudio ke worker terisolasi (install/typecheck/test/build allowlist, tanpa shell bebas). Bila worker belum terpasang job berstatus waiting_worker, build belum dijalankan, dan kuota tidak dipotong.',
+    status: 'aktif', readOnly: false, requiresApproval: true,
+    scopes: ['studio'], quotaKind: null, quotaCost: 0,
+    inputSchema: { type: 'object', properties: {
+      workspaceId: { type: 'string', description: 'Id workspace proyek.', minLength: 1, maxLength: 100 },
+    }, required: ['workspaceId'], additionalProperties: false },
+    executor: async (input, ctx) => {
+      const out = await enqueueStudioJob(ctx.userId ?? '', String(input.workspaceId));
+      if (!out.ok) return { ok: false, error: out.error, status: out.status, workerConfigured: workerConfigured() };
+      return {
+        ok: true, jobId: out.value.job.id, status: out.value.job.status,
+        steps: out.value.job.steps, charged: out.value.charged,
+        workerConfigured: workerConfigured(),
+        note: out.value.job.status === 'waiting_worker'
+          ? 'Menunggu worker terisolasi terpasang; build belum dijalankan dan kuota tidak dipotong.'
+          : 'Job masuk antrean worker terisolasi.',
+      };
+    },
+  },
+  {
+    id: 'studio-job-status',
+    label: 'Status Job Studio',
+    description: 'Membaca status dan kejadian job build NawakStudio milik pengguna, termasuk waiting_worker bila worker belum terpasang.',
+    status: 'aktif', readOnly: true, requiresApproval: false,
+    scopes: ['studio'], quotaKind: null, quotaCost: 0,
+    inputSchema: { type: 'object', properties: {
+      jobId: { type: 'string', description: 'Id job build.', minLength: 1, maxLength: 100 },
+    }, required: ['jobId'], additionalProperties: false },
+    executor: async (input, ctx) => {
+      const job = getStudioJob(ctx.userId ?? '', String(input.jobId));
+      if (!job) return { ok: false, error: 'JOB_NOT_FOUND', status: 404 };
+      return {
+        ok: true, jobId: job.id, status: job.status, steps: job.steps,
+        errorCode: job.errorCode, previewUrl: job.previewUrl,
+        workerConfigured: workerConfigured(),
+        events: job.events.map((e) => ({ level: e.level, message: e.message, at: e.ts })),
+      };
+    },
   },
 ];
 
