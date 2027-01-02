@@ -19,6 +19,33 @@ const MAX_TEXTS = 201; // 1 query + maks 200 item memory
 const MAX_CACHE = 500;
 const cache = new Map<string, number[]>();
 
+const SENSITIVE_RE = /\b(password|kata sandi|pin|otp|nik|token|secret|api[_ -]?key)\b\s*[:=]?\s*\S+|\b\d{16}\b/i;
+
+export function isSensitiveMemoryText(text: string): boolean {
+  return SENSITIVE_RE.test(text);
+}
+
+export function memoryEmbeddingStatus(): {
+  enabled: boolean;
+  provider: 'openai' | 'gemini' | null;
+  model: string | null;
+  costNote: string;
+} {
+  const provider = serverConfig.openaiApiKey ? 'openai' : serverConfig.geminiApiKey ? 'gemini' : null;
+  const on = enabled() && Boolean(provider);
+  return {
+    enabled: on,
+    provider: on ? provider : null,
+    model: on
+      ? process.env.MEMORY_EMBEDDING_MODEL?.trim() ||
+        (provider === 'openai' ? 'text-embedding-3-small' : 'gemini-embedding-001')
+      : null,
+    costNote: on
+      ? 'Memakai kuota embedding penyedia server; gagal/timeout jatuh ke pencarian kata biasa.'
+      : 'Nonaktif: pencarian memori memakai kata biasa, tanpa biaya embedding. Aktifkan hanya lewat MEMORY_EMBEDDING_ENABLED=true di server.',
+  };
+}
+
 function enabled(): boolean {
   return process.env.MEMORY_EMBEDDING_ENABLED?.trim().toLowerCase() === 'true';
 }
@@ -120,18 +147,19 @@ export async function semanticMemoryScores(
   items: Array<{ content: string }>,
   fetchImpl: EmbeddingFetch = fetch
 ): Promise<number[] | null> {
-  if (!enabled() || !query.trim() || items.length === 0) return null;
+  if (!enabled() || !query.trim() || items.length === 0 || isSensitiveMemoryText(query)) return null;
   const provider = serverConfig.openaiApiKey ? 'openai' : serverConfig.geminiApiKey ? 'gemini' : null;
   if (!provider) return null;
   const model =
     process.env.MEMORY_EMBEDDING_MODEL?.trim() ||
     (provider === 'openai' ? 'text-embedding-3-small' : 'gemini-embedding-001');
-  const texts = [query, ...items.map((item) => item.content)].slice(0, MAX_TEXTS);
+  const safeItems = items.slice(0, MAX_TEXTS - 1);
+  const texts = [query, ...safeItems.map((item) => (isSensitiveMemoryText(item.content) ? '' : item.content))];
   try {
     const vectors: Array<number[] | null> = texts.map(
       (text) => cache.get(cacheKey(provider, model, text)) ?? null
     );
-    const missingIndexes = vectors.flatMap((vector, index) => (vector ? [] : [index]));
+    const missingIndexes = vectors.flatMap((vector, index) => (vector || !texts[index] ? [] : [index]));
     if (missingIndexes.length > 0) {
       const missingTexts = missingIndexes.map((index) => texts[index]);
       const embedded =
