@@ -1,8 +1,8 @@
 // P1 Berkas Proyek NawakStudio: sheet Berkas Proyek yang sudah ada,
 // ditambah tab Perubahan / Versi / Perbaikan / Build yang terhubung
-// route workspace server C1-C3b. Bukan panel terpisah, bukan gimmick:
+// route server C1-C3b. Bukan panel terpisah, bukan gimmick:
 // - Berkas: editor lokal seperti sebelumnya + cari teks di server.
-// - Perubahan: diff berkas lokal vs workspace server, simpan revisi.
+// - Perubahan: diff berkas lokal vs proyek di server, simpan revisi.
 // - Versi: snapshot server + pulihkan (rollback) ke proyek lokal.
 // - Perbaikan: patch terstruktur, pratinjau diff server, setujui/tolak;
 //   job gagal diperbaiki lewat route repair (maks. 3 iterasi).
@@ -40,6 +40,7 @@ import {
   STUDIO_WORKSPACE_MAP_KEY,
   diffStudioFiles,
   findAdoptableWorkspace,
+  isStudioAuthBlockedError,
   isEmptyDiff,
   isTerminalJobStatus,
   parseWorkspaceMap,
@@ -132,6 +133,7 @@ export const StudioProjectFilesSheet: React.FC<StudioProjectFilesSheetProps> = (
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [authBlocked, setAuthBlocked] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchHits, setSearchHits] = useState<Array<{ path: string; line: number; text: string }> | null>(null);
   const [versionLabel, setVersionLabel] = useState('');
@@ -173,8 +175,8 @@ export const StudioProjectFilesSheet: React.FC<StudioProjectFilesSheetProps> = (
     setWorkerConfigured(jobOut.workerConfigured);
   }, []);
 
-  // Muat pemetaan proyek lokal -> workspace server saat sheet dibuka.
-  // Tidak membuat workspace otomatis: impor memotong kuota coding,
+  // Muat pemetaan proyek lokal -> proyek di server saat sheet dibuka.
+  // Tidak menyimpan ke server otomatis: impor memotong kuota coding,
   // jadi hanya atas ketukan eksplisit pengguna.
   useEffect(() => {
     let cancelled = false;
@@ -206,7 +208,10 @@ export const StudioProjectFilesSheet: React.FC<StudioProjectFilesSheetProps> = (
           await refreshServerState(adoptable.id);
         }
       } catch (err) {
-        if (!cancelled) setError(studioFilesErrorMessage(err));
+        if (!cancelled) {
+          setAuthBlocked(isStudioAuthBlockedError(err));
+          setError(studioFilesErrorMessage(err));
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -259,7 +264,7 @@ export const StudioProjectFilesSheet: React.FC<StudioProjectFilesSheetProps> = (
       setStorage(out.storage);
       setQuota(out.quota);
       await refreshServerState(out.workspace.id);
-      onToast('Proyek terhubung ke workspace server.');
+      onToast('Proyek tersimpan di server NawakAi.');
     });
 
   const saveRevision = (label: string) =>
@@ -361,12 +366,20 @@ export const StudioProjectFilesSheet: React.FC<StudioProjectFilesSheetProps> = (
       setSearchHits(out.hits);
     });
 
-  const connectPanel = (
+  const connectPanel = authBlocked ? (
     <div className="p-4 space-y-3">
       <p className="text-xs leading-relaxed" style={{ color: 'var(--md-on-surface-variant)' }}>
-        Proyek ini belum terhubung ke workspace server. Hubungkan sekali agar perubahan, versi,
-        perbaikan, dan build tersimpan di server NawakAi. Menghubungkan memakai 1 dari kuota
-        coding 5 aksi per hari dan hanya untuk akun terdaftar.
+        Masuk dengan akun terdaftar dulu untuk menyimpan proyek ini ke server NawakAi, agar
+        perubahan, versi, perbaikan, dan build tersimpan dan bisa dipulihkan. Berkas lokal
+        tetap bisa dibuka dan diedit di HP ini.
+      </p>
+    </div>
+  ) : (
+    <div className="p-4 space-y-3">
+      <p className="text-xs leading-relaxed" style={{ color: 'var(--md-on-surface-variant)' }}>
+        Proyek ini baru tersimpan di HP ini. Simpan sekali ke server NawakAi agar perubahan,
+        versi, perbaikan, dan build tersimpan dan bisa dipulihkan. Menyimpan memakai 1 dari
+        kuota coding 5 aksi per hari.
       </p>
       <button
         type="button"
@@ -376,7 +389,7 @@ export const StudioProjectFilesSheet: React.FC<StudioProjectFilesSheetProps> = (
         className="h-9 px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
       >
         {busy === 'connect' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-        <span>Hubungkan ke server</span>
+        <span>Simpan proyek ke server NawakAi</span>
       </button>
     </div>
   );
@@ -385,7 +398,7 @@ export const StudioProjectFilesSheet: React.FC<StudioProjectFilesSheetProps> = (
     <div className="px-4 py-2 text-[11px]" style={{ color: 'var(--md-on-surface-variant)' }}>
       Kuota coding hari ini: {quota.used}/{quota.limit} aksi
       {storage === 'memory' ? ' · penyimpanan server sementara (memory)' : ''}
-      {workspace ? ` · workspace ${workspace.id}` : ''}
+      {workspace ? ' · proyek tersimpan di server' : ''}
     </div>
   ) : null;
 
@@ -463,14 +476,14 @@ export const StudioProjectFilesSheet: React.FC<StudioProjectFilesSheetProps> = (
       </div>
 
       {quotaLine}
-      {error && tab !== 'berkas' && (
+      {error && !authBlocked && tab !== 'berkas' && (
         <div className="px-4 py-2 text-xs" style={{ color: 'var(--md-error)' }} role="alert">
           {error}
         </div>
       )}
       {loading && tab !== 'berkas' && (
         <div className="p-4 text-xs inline-flex items-center gap-2">
-          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Memuat workspace server…
+          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Memuat proyek di server…
         </div>
       )}
 
@@ -509,7 +522,7 @@ export const StudioProjectFilesSheet: React.FC<StudioProjectFilesSheetProps> = (
                 <input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari teks di workspace server…"
+                  placeholder="Cari teks di proyek server…"
                   className="flex-1 h-8 px-3 rounded-full text-xs focus:outline-none"
                   style={{
                     backgroundColor: 'var(--md-surface-container)',
@@ -533,7 +546,7 @@ export const StudioProjectFilesSheet: React.FC<StudioProjectFilesSheetProps> = (
                 <div className="mt-2 max-h-28 overflow-y-auto space-y-1">
                   {searchHits.length === 0 && (
                     <p className="text-xs" style={{ color: 'var(--md-on-surface-variant)' }}>
-                      Tidak ada hasil di workspace server.
+                      Tidak ada hasil di proyek server.
                     </p>
                   )}
                   {searchHits.map((hit, i) => (
@@ -572,7 +585,7 @@ export const StudioProjectFilesSheet: React.FC<StudioProjectFilesSheetProps> = (
           ) : (
             <div className="p-4 space-y-3">
               <p className="text-xs" style={{ color: 'var(--md-on-surface-variant)' }}>
-                Perbedaan berkas lokal di HP ini dibanding workspace server terakhir.
+                Perbedaan berkas lokal di HP ini dibanding proyek tersimpan di server terakhir.
               </p>
               {localDiff && (
                 <DiffList diff={localDiff} emptyText="Tidak ada perubahan. Berkas lokal sama dengan server." />

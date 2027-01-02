@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
   diffStudioFiles,
   findAdoptableWorkspace,
+  isStudioAuthBlockedError,
   isEmptyDiff,
   parseWorkspaceMap,
   studioFilesErrorMessage,
@@ -63,6 +64,10 @@ test('P1 adopsi workspace hanya bila nama dan path sama persis dan unik', () => 
 
 test('P1 pesan error jujur: tamu, kuota, konflik patch', () => {
   assert.match(studioFilesErrorMessage(new Error('GUEST_NOT_ALLOWED')), /akun terdaftar/);
+  assert.ok(!studioFilesErrorMessage(new Error('AUTH_REQUIRED')).includes('workspace'));
+  assert.equal(isStudioAuthBlockedError(new Error('AUTH_REQUIRED')), true);
+  assert.equal(isStudioAuthBlockedError(new Error('GUEST_NOT_ALLOWED')), true);
+  assert.equal(isStudioAuthBlockedError(new Error('CODING_QUOTA_EXCEEDED')), false);
   assert.match(studioFilesErrorMessage(new Error('CODING_QUOTA_EXCEEDED')), /Kuota coding/);
   assert.match(studioFilesErrorMessage(new Error('PATCH_CONFLICT')), /persis satu kali/);
 });
@@ -88,6 +93,12 @@ test('P1 sheet terhubung route nyata, bukan gimmick', () => {
   ]) {
     assert.ok(sheet.includes(needle), `sheet wajib memakai ${needle}`);
   }
+  // Fix wording: tamu diajak masuk tanpa tombol simpan yang bertentangan,
+  // akun terdaftar tombolnya bahasa sehari-hari, tanpa kata workspace.
+  assert.ok(sheet.includes('Simpan proyek ke server NawakAi'));
+  assert.ok(sheet.includes('Masuk dengan akun terdaftar dulu untuk menyimpan proyek ini'));
+  assert.ok(!sheet.includes('Hubungkan ke server'));
+  assert.ok(!sheet.toLowerCase().includes('workspace server'));
   assert.ok(!sheet.includes('Sparkles'));
   assert.ok(!sheet.includes('color-mix'));
   const client = readFileSync(

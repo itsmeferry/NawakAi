@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   buildAggregatedImageErrorMessage,
   extractGeminiInlineImage,
@@ -43,29 +44,40 @@ describe('Bing RSS fallback parser', () => {
 });
 
 describe('aggregated image error message', () => {
-  it('lists every provider with its reason in Indonesian', () => {
+  it('is one friendly sentence without raw provider errors', () => {
     const msg = buildAggregatedImageErrorMessage(
       [
         { provider: 'Cloudflare', reason: 'HTTP 403 token tidak valid' },
-        { provider: 'OmniRoute', reason: 'HTTP 503 akun upstream tidak aktif' },
-        { provider: 'Gemini', reason: 'kuota habis' },
-        { provider: 'OpenAI', reason: 'belum terkonfigurasi di server' },
+        { provider: 'OmniRoute', reason: 'belum terkonfigurasi di server' },
+        { provider: 'Gemini', reason: '429 quota exceeded' },
+        { provider: 'OpenAI', reason: 'HTTP 429 no credits' },
       ],
       'generate'
     );
-    assert.match(msg, /^Semua layanan gambar gagal: /);
-    assert.match(msg, /Cloudflare \(HTTP 403/);
-    assert.match(msg, /OmniRoute \(HTTP 503/);
-    assert.match(msg, /Gemini \(kuota habis\)/);
-    assert.match(msg, /OpenAI \(belum terkonfigurasi/);
+    assert.equal(
+      msg,
+      'Buat gambar belum bisa sekarang, kuota layanan gambar habis. Coba lagi nanti.'
+    );
+    for (const raw of ['Cloudflare', 'OmniRoute', 'Gemini', 'OpenAI', '403', '429']) {
+      assert.ok(!msg.includes(raw), `pesan pengguna tidak boleh memuat ${raw}`);
+    }
   });
 
-  it('edit mode states the original image is not replaced', () => {
+  it('edit mode states the original image stays safe', () => {
     const msg = buildAggregatedImageErrorMessage(
       [{ provider: 'Gemini', reason: 'timeout 45 detik' }],
       'edit'
     );
-    assert.match(msg, /Gambar asli tidak diganti/);
+    assert.equal(
+      msg,
+      'Edit gambar belum bisa sekarang, kuota layanan gambar habis. Gambar asli tetap aman, coba lagi nanti.'
+    );
+  });
+
+  it('denied Cloudflare edit model route is removed and unconfigured providers are skipped silently', () => {
+    const src = readFileSync(new URL('../imagePipeline.ts', import.meta.url), 'utf8');
+    assert.ok(!src.includes('@cf/runwayml/stable-diffusion-v1-5-img2img'));
+    assert.ok(!src.includes("reason: 'belum terkonfigurasi di server'"));
   });
 });
 
