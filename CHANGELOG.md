@@ -7,18 +7,29 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-v0.13.5--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.5-rc" />
+  <img src="https://img.shields.io/badge/VERSION-v0.13.6--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.6-rc" />
   <img src="https://img.shields.io/badge/FORMAT-RIWAYAT%20RILIS-6E0F22?style=for-the-badge&labelColor=231B1F" alt="Riwayat Rilis" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-5A1222?style=for-the-badge&labelColor=231B1F" alt="Android and Web PWA" />
 </p>
 
 <p align="center">
   <a href="README.md"><img src="docs/branding/readme/nav-cl-readme.svg" alt="README.md" height="30" /></a>
-  <a href="#0135-rc--2027-01-02-build-146"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.13.5-rc)" height="30" /></a>
+  <a href="#0136-rc--2027-01-02-build-147"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.13.6-rc)" height="30" /></a>
   <a href="#versi-lawas"><img src="docs/branding/readme/nav-cl-legacy.svg" alt="Versi Lawas" height="30" /></a>
 </p>
 
 ---
+
+## [0.13.6-rc] · 2027-01-02 (Build 147)
+
+### Cara Berpikir T1–T6 & Perbaikan Berkas Proyek
+- **Pemeriksa jawaban:** jawaban Tier 2 Berpikir dan Tier 3 Agentik diperiksa isinya; temuan nyata memicu satu perbaikan, kegagalan pemeriksa dinyatakan jujur tidak terperiksa.
+- **Kandidat paralel:** permintaan Tier 3 kompleks dibandingkan dari sudut alternatif dan kritis secara paralel, lalu penilai memilih atau menggabungkan tanpa menambah fakta baru.
+- **Rencana Tugas:** rencana tugas umum ditampilkan dulu dan bisa diedit, ditambah, dihapus, serta diurutkan sebelum dijalankan.
+- **Alat Studio lebih luas:** preview patch, antrean build worker terisolasi dengan persetujuan, dan status job di registry alat; build nyata jujur menunggu worker.
+- **Ringkasan cara berpikir:** timeline menampilkan langkah nyata yang benar-benar terjadi, bukan rantai pikir internal model.
+- **Memori semantik:** status aktif/nonaktif, penyedia, dan biaya kuota terlihat di Pengaturan Privasi; data sensitif tidak pernah dikirim ke penyedia embedding.
+- **Berkas Proyek & gambar:** tamu diajak masuk tanpa tombol bertentangan, tombol akun terdaftar menjadi Simpan proyek ke server NawakAi, dan error edit/buat gambar menjadi satu kalimat ramah tanpa error mentah penyedia.
 
 ## [0.13.5-rc] · 2027-01-02 (Build 146)
 
