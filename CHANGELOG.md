@@ -7,18 +7,28 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-v0.13.4--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.4-rc" />
+  <img src="https://img.shields.io/badge/VERSION-v0.13.5--rc-7F142A?style=for-the-badge&labelColor=231B1F" alt="Version v0.13.5-rc" />
   <img src="https://img.shields.io/badge/FORMAT-RIWAYAT%20RILIS-6E0F22?style=for-the-badge&labelColor=231B1F" alt="Riwayat Rilis" />
   <img src="https://img.shields.io/badge/PLATFORM-ANDROID%20%2B%20WEB%20PWA-5A1222?style=for-the-badge&labelColor=231B1F" alt="Android and Web PWA" />
 </p>
 
 <p align="center">
   <a href="README.md"><img src="docs/branding/readme/nav-cl-readme.svg" alt="README.md" height="30" /></a>
-  <a href="#0134-rc--2026-12-30-build-145"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.13.4-rc)" height="30" /></a>
+  <a href="#0135-rc--2027-01-02-build-146"><img src="docs/branding/readme/nav-cl-latest.svg" alt="Terbaru (v0.13.5-rc)" height="30" /></a>
   <a href="#versi-lawas"><img src="docs/branding/readme/nav-cl-legacy.svg" alt="Versi Lawas" height="30" /></a>
 </p>
 
 ---
+
+## [0.13.5-rc] · 2027-01-02 (Build 146)
+
+### Berkas Proyek, Riset Mendalam, Skill Pribadi, Tugas Terjadwal, Multi-File, Aplikasi Terhubung & Live
+- **Berkas Proyek lima tab:** Berkas, Perubahan, Versi, Perbaikan, dan Build terhubung workspace server; diff, snapshot, pulihkan versi, patch dengan persetujuan, dan status build jujur menunggu worker.
+- **Riset Mendalam:** rencana riset ditampilkan dan bisa diedit sebelum berjalan; laporan bersitasi bisa diunduh dan disalin.
+- **NawakSkill pribadi:** pengguna terdaftar bisa opt-in, membuat, mengedit, menonaktifkan, dan menghapus skill sendiri, lalu memanggilnya lewat @handle di Ngobrol.
+- **Tugas Terjadwal:** jadwal sekali, harian, atau mingguan dengan jeda, hapus, jalankan sekarang, hasil terakhir, dan notifikasi sistem; tugas catch-up saat aplikasi dibuka.
+- **Multi-file & NawakVoice:** lampiran maks. 10 berkas/25 MB dengan alasan penolakan per berkas, kirim tertahan selama ekstraksi, dan pemberitahuan kuota suara persisten.
+- **Aplikasi Terhubung & Live:** opt-in per aplikasi untuk kontak, kalender .ics, berkas, bagikan, dan papan klip resmi perangkat; Live kamera/layar hanya setelah izin eksplisit, ambil frame ke lampiran Voice, tanpa rekaman diam-diam.
 
 ## [0.13.4-rc] · 2026-12-30 (Build 145)
 
