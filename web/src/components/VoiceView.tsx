@@ -74,6 +74,7 @@ import {
   triggerHapticLight,
 } from '../utils/nativeBridge';
 import { CameraCaptureModal } from './CameraCaptureModal';
+import { LiveCameraSheet } from './LiveCameraSheet';
 import { MediaLightboxViewer, type LightboxMediaPayload } from './MediaLightboxViewer';
 import { VoiceCalibrationDrawer } from './VoiceCalibrationDrawer';
 import { VoiceOrb } from './VoiceOrb';
@@ -149,6 +150,7 @@ export const VoiceView: React.FC = () => {
   const [calibrationOpen, setCalibrationOpen] = useState(false);
   const [voiceSettingsOpen, setVoiceSettingsOpen] = useState(false);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
+  const [liveCameraOpen, setLiveCameraOpen] = useState(false);
   const [cameraAttachment, setCameraAttachment] = useState<{
     name: string;
     previewUrl: string;
@@ -2389,7 +2391,7 @@ export const VoiceView: React.FC = () => {
             <button
               type="button"
               tabIndex={isTextRowOpen ? 0 : -1}
-              onClick={() => setCameraModalOpen(true)}
+              onClick={() => setLiveCameraOpen(true)}
               aria-label={isEn ? 'Share camera frame' : 'Bagikan frame kamera'}
               className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 text-white/75 hover:text-white touch-manipulation"
             >
@@ -2517,6 +2519,8 @@ export const VoiceView: React.FC = () => {
         onCaptureFile={handleAttachCameraFile}
         onFallbackInput={() => cameraFallbackInputRef.current?.click()}
       />
+
+      <LiveCameraSheet open={liveCameraOpen} isEn={isEn} onClose={() => setLiveCameraOpen(false)} onFrame={(file) => { handleAttachCameraFile(file); setLiveCameraOpen(false); }} />
 
       <VoiceCalibrationDrawer
         open={calibrationOpen}
