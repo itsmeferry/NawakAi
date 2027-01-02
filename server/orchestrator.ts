@@ -24,6 +24,10 @@ import {
 import { sanitizeHistory } from './inputSanitize.ts';
 import { runResearchToolLoop, type ToolLoopDeps } from './toolLoop.ts';
 import { shouldVerifyAnswer, verifyAnswerWithModel } from './answerVerifier.ts';
+import {
+  runParallelCandidates,
+  shouldUseParallelCandidates,
+} from './parallelCandidates.ts';
 import { summarizedTurnCount } from './contextCompaction.ts';
 import { recordRunSummary } from './runTelemetry.ts';
 
@@ -937,6 +941,71 @@ export async function runMultiAgentOrchestrator(params: {
       }
       break;
     }
+  }
+
+  // T2 kandidat paralel Tier 3: draf utama dibandingkan dengan dua
+  // kandidat sudut berbeda yang dibuat paralel, penilai memilih atau
+  // mensintesis. Hasil hanya diterima bila QA heuristiknya tidak lebih
+  // buruk dari draf. Berjalan sebelum T1 agar pemeriksa memeriksa
+  // jawaban akhir. Riset bersitasi dikecualikan agar sitasi tidak
+  // tercampur antar kandidat.
+  if (
+    routeSource !== 'local-safe' &&
+    qaResult.approved &&
+    shouldUseParallelCandidates({
+      executionMode: mode,
+      intent,
+      prompt: params.prompt,
+      output,
+      isReformatTask,
+      preferLowLatency: params.options?.preferLowLatency,
+      hasImages: Boolean(params.images?.length),
+    })
+  ) {
+    params.onPhase?.('qa');
+    const tCandidates = Date.now();
+    const compared = await runParallelCandidates({
+      userPrompt: params.prompt,
+      draft: output,
+      generate: async (prompt) => {
+        const res = await generateChatCompletion({
+          userId: params.userId,
+          prompt,
+          history: [],
+          systemInstruction: enrichedSystem.systemInstruction || undefined,
+          comboTier: 'combo-structured',
+          templateSlug: enrichedSystem.appliedTemplateSlug,
+        });
+        return { text: scrubInternalText(res.text), routeSource: res.routeSource };
+      },
+    });
+    let candidateNote = compared.note;
+    if (compared.output !== output) {
+      const candidateQa = verifyOutput({
+        output: compared.output,
+        intent,
+        executionMode: mode,
+        citations,
+        templateSlug: enrichedSystem.appliedTemplateSlug,
+        userPrompt: params.prompt,
+      });
+      const errorCount = (r: typeof qaResult) =>
+        r.issues.filter((i) => i.severity === 'error').length;
+      if (errorCount(candidateQa) <= errorCount(qaResult)) {
+        output = compared.output;
+        qaResult = candidateQa;
+      } else {
+        candidateNote =
+          'Kandidat paralel Tier 3 dibandingkan penilai, tetapi hasil pilihan gagal QA heuristik sehingga draf utama yang dikirim.';
+      }
+    }
+    qaResult = { ...qaResult, notes: [...qaResult.notes, candidateNote] };
+    trace.push({
+      agent: 'QA Reviewer',
+      action: candidateNote,
+      status: compared.status === 'tidak-tersedia' ? 'retried' : 'done',
+      durationMs: Math.max(1, Date.now() - tCandidates),
+    });
   }
 
   // T1 pemeriksa jawaban Tier 2-3: di atas QA heuristik, isi draf
