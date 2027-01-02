@@ -276,6 +276,12 @@ export interface MemoryStatus {
   enabled: boolean;
   storage: MemoryStorageMode;
   items: MemoryItem[];
+  semantic?: {
+    enabled: boolean;
+    provider: 'openai' | 'gemini' | null;
+    model: string | null;
+    costNote: string;
+  };
 }
 
 // P1 Berkas Proyek: workspace persisten NawakStudio (C1-C3b).

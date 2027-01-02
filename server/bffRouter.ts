@@ -155,6 +155,7 @@ import {
 } from './memoryStore.ts';
 import { deleteCorrection, listCorrections, submitCorrection } from './correctionStore.ts';
 import { deleteLesson, listLessons, submitLesson } from './memoryLessons.ts';
+import { memoryEmbeddingStatus } from './memoryEmbedding.ts';
 import { reviewLesson, summarizeDailyLearning } from './memoryLessonReview.ts';
 import { buildContextualStudioSteps, runMultiAgentOrchestrator, sanitizeActiveAgents, sanitizeActiveProjectContext, sanitizeConversationHistory, type ExecutionMode } from './orchestrator.ts';
 import {
@@ -2260,7 +2261,7 @@ export function createBffRouter(): express.Router {
   router.get('/memory', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const snapshot = await getMemorySnapshot(req.auth!.sub);
-      res.json(snapshot);
+      res.json({ ...snapshot, semantic: memoryEmbeddingStatus() });
     } catch {
       res.status(500).json({ error: 'MEMORY_ERROR', message: 'Gagal membaca memory.' });
     }

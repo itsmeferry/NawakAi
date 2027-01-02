@@ -1814,6 +1814,18 @@ export const SettingsView: React.FC = () => {
               </p>
             ) : null}
 
+            {memoryStatus?.semantic && (
+              <p style={{ color: 'var(--md-on-surface-variant)' }} className="text-xs">
+                {memoryStatus.semantic.enabled
+                  ? isEn
+                    ? `Semantic memory: on (${memoryStatus.semantic.provider}/${memoryStatus.semantic.model}). Uses the server provider embedding quota; sensitive memories are never sent, and failure falls back to plain word search.`
+                    : `Memori semantik: aktif (${memoryStatus.semantic.provider}/${memoryStatus.semantic.model}). Memakai kuota embedding penyedia server; memori sensitif tidak pernah dikirim, gagal jatuh ke pencarian kata biasa.`
+                  : isEn
+                    ? 'Semantic memory: off. Memory search uses plain words with no embedding cost; the server switch MEMORY_EMBEDDING_ENABLED=true turns it on.'
+                    : 'Memori semantik: nonaktif. Pencarian memori memakai kata biasa tanpa biaya embedding; saklar server MEMORY_EMBEDDING_ENABLED=true yang mengaktifkannya.'}
+              </p>
+            )}
+
             {memoryError && (
               <p role="alert" style={{ color: 'var(--md-error)' }} className="text-xs font-medium">
                 {memoryError}

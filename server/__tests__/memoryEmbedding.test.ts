@@ -4,6 +4,8 @@ import {
   clearMemoryEmbeddingCacheForTest,
   cosineSimilarity,
   semanticMemoryScores,
+  memoryEmbeddingStatus,
+  isSensitiveMemoryText,
 } from '../memoryEmbedding.ts';
 import { rankMemories, type RankableMemory } from '../memoryRanking.ts';
 
@@ -106,6 +108,27 @@ describe('memory embedding hybrid', () => {
     assert.deepEqual(ranked.map((row) => row.item.id), ['apel']);
     // Tanpa skor semantik, query ini tidak menemukan apa-apa (lexical lama).
     assert.deepEqual(rankMemories(items, 'alamat tempat menetap', 3, new Date('2026-12-26T00:00:00Z')), []);
+  });
+
+  it('status jujur dan teks sensitif tidak dikirim ke provider', async () => {
+    assert.equal(memoryEmbeddingStatus().enabled, false);
+    assert.match(memoryEmbeddingStatus().costNote, /tanpa biaya embedding/);
+    assert.equal(isSensitiveMemoryText('password: rahasia123'), true);
+    assert.equal(isSensitiveMemoryText('tinggal di Malang'), false);
+    process.env.MEMORY_EMBEDDING_ENABLED = 'true';
+    process.env.OPENAI_API_KEY = 'test-key';
+    let sent = '';
+    const scores = await semanticMemoryScores('domisili', [
+      { content: 'password: rahasia123' },
+      { content: 'tinggal di Malang' },
+    ], (async (_url: unknown, init?: RequestInit) => {
+      sent = String(init?.body ?? '');
+      const body = JSON.parse(sent) as { input: string[] };
+      return Response.json({ data: body.input.map((text, index) => ({ index, embedding: text.includes('Malang') || text.includes('domisili') ? [1, 0] : [0, 1] })) });
+    }) as typeof fetch);
+    assert.equal(sent.includes('rahasia123'), false);
+    assert.deepEqual(scores, [0, 1]);
+    assert.equal(memoryEmbeddingStatus().enabled, true);
   });
 
   it('cosine handles zero and mismatched vectors', () => {
