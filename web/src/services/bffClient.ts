@@ -148,6 +148,7 @@ export interface BffOrchestratorResult {
   requiresApproval?: boolean;
   activeAgents?: string[];
   trace?: Array<{ agent: string; action: string; status: string; durationMs: number }>;
+  thinkingSummary?: { summary: string; steps: Array<{ title: string; detail: string; kind: 'intent' | 'context' | 'tool' | 'compose' }> };
   steps?: string[];
   route?: AgentRouteMeta;
 }
