@@ -186,6 +186,7 @@ import {
   sanitizeDeepResearchSteps,
 } from './deepResearch.ts';
 import { buildTaskExecutionPrompt, buildTaskPlan, sanitizeTaskPlanSteps } from './taskPlanner.ts';
+import { buildThinkingSummary } from './thinkingSummary.ts';
 
 const SAFE_ORIGIN_RE = /^https?:\/\/[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
 const SAFE_HOST_RE = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
@@ -893,6 +894,13 @@ export function createBffRouter(): express.Router {
       appliedTemplateSlug: enriched.appliedTemplateSlug,
       appliedPersonalSkill: personalSkill ? { id: personalSkill.id, handle: personalSkill.handle, name: personalSkill.name } : null,
       usedMemoryCount: memory.count,
+      thinkingSummary: buildThinkingSummary({
+        tierLabel: 'Tier 1 Cepat',
+        qaApproved: qa.qaApproved,
+        qaNotes: qa.qaNotes,
+        usedMemoryCount: memory.count,
+        appliedSkillName: personalSkill?.name ?? null,
+      }),
       route: sanitizeAgentRoute(req.body?.route, { surface: 'Ngobrol', tier: 'fast_agent', branch: 'chat' }),
     });
   });

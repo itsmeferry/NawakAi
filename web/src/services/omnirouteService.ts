@@ -438,6 +438,14 @@ export async function sendChatViaOmniRoute(params: {
         });
         const tierShort = AGENT_TIER_SHORT[actualMode];
         params.onStepProgress?.(2, `NawakAgent · ${tierShort} · memeriksa kesimpulan`);
+        // T5: ringkasan langkah nyata dari server (bukan rantai pikir
+        // internal) menang atas langkah rencana generik klien.
+        const serverSteps: ThinkingStep[] = (orch.thinkingSummary?.steps ?? []).map((step, idx) => ({
+          id: `thinking-summary-${idx + 1}`,
+          kind: step.kind,
+          title: step.title,
+          detail: scrubClientInternalTerms(step.detail),
+        }));
         const traceSteps: ThinkingStep[] = (orch.trace ?? [])
           .filter((step) => step.status !== 'skipped')
           .slice(0, 5)
@@ -460,12 +468,15 @@ export async function sendChatViaOmniRoute(params: {
           routeLabel: actualRoute.label,
           route: actualRoute,
           thinkingSteps:
-            traceSteps.length > 0
-              ? traceSteps
-              : buildRouteThinkingSteps(decision, 'omniroute', attachments),
-          thinkingSummary: orch.qaApproved
-            ? `NawakAgent · ${tierShort} · terverifikasi QA`
-            : `NawakAgent · ${tierShort} · selesai dengan catatan QA`,
+            serverSteps.length > 0
+              ? serverSteps
+              : traceSteps.length > 0
+                ? traceSteps
+                : buildRouteThinkingSteps(decision, 'omniroute', attachments),
+          thinkingSummary: orch.thinkingSummary?.summary
+            || (orch.qaApproved
+              ? `NawakAgent · ${tierShort} · terverifikasi QA`
+              : `NawakAgent · ${tierShort} · selesai dengan catatan QA`),
           codeBlock: extractFirstCodeBlock(orchOutput),
           citations: orch.citations,
           executionMode: actualMode,

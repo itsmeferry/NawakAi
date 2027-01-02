@@ -30,6 +30,7 @@ import {
 } from './parallelCandidates.ts';
 import { summarizedTurnCount } from './contextCompaction.ts';
 import { recordRunSummary } from './runTelemetry.ts';
+import { buildThinkingSummary, type ThinkingSummary } from './thinkingSummary.ts';
 
 export type ExecutionMode =
   | 'fast_agent'
@@ -86,6 +87,7 @@ export interface OrchestratorRunResult {
   usedMemoryCount: number;
   appliedTemplateSlug?: string | null;
   trace: OrchestratorStepTrace[];
+  thinkingSummary: ThinkingSummary;
 }
 
 const MAX_HISTORY_TURNS = 14;
@@ -1135,5 +1137,15 @@ export async function runMultiAgentOrchestrator(params: {
     usedMemoryCount: memory.count,
     appliedTemplateSlug: enrichedSystem.appliedTemplateSlug,
     trace,
+    thinkingSummary: buildThinkingSummary({
+      tierLabel: mode === 'agentic_full' || mode === 'nawak_clone_11_stage'
+        ? 'Tier 3 Agentik'
+        : mode === 'thinking_agent' ? 'Tier 2 Berpikir' : 'Tier 1 Cepat',
+      trace,
+      qaApproved: finalized.qaApproved,
+      qaNotes: finalized.notes,
+      usedMemoryCount: memory.count,
+      citationsCount: citations?.length ?? 0,
+    }),
   };
 }

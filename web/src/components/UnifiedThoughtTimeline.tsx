@@ -115,7 +115,7 @@ export const UnifiedThoughtTimeline:React.FC<{
                   style={{color:isError?'var(--md-error)':isActive?'#ffffff':'rgba(255,255,255,0.52)'}}>
                   {dot(isError?'error':isActive?'active':'done')}
                   {ev.label}
-                  {isActive&&ev.detail&&<span className="mt-px block text-[11.5px] font-normal" style={{color:'rgba(255,255,255,0.42)'}}>{ev.detail}</span>}
+                  {(isActive||isComplete)&&ev.detail&&<span className="mt-px block text-[11.5px] font-normal" style={{color:'rgba(255,255,255,0.42)'}}>{ev.detail}</span>}
                 </div>
               </div>
             </div>;
